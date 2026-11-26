@@ -12,6 +12,7 @@
 // Everything in it is words and a URL — text for the
 // speech bubble, a src for an <audio> — never anything that runs.
 const FEED='./yoto-daily.json';
+const FRESH_FOR=5*60*1000;
 // The 5x5 face on the front: a smiley sitting there waiting, a note playing.
 const SMILEY=['.....','.#.#.','.....','#...#','.###.'];
 const NOTE  =['...##','...#.','...#.','.##..','.##..'];
@@ -33,10 +34,10 @@ const PLAYERS=[
 
 const UTC_DATE=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 
-function publicEpisodeLabel(episode){
+function publicEpisodeLabel(episode,offline=false){
   const time=typeof episode.date==='string'&&episode.date.trim()?Date.parse(episode.date):NaN;
   const date=Number.isFinite(time)?` (${UTC_DATE.format(time)})`:'';
-  return `Most recent public episode${date}: ${episode.title.trim().slice(0,90)}`;
+  return `${offline?'Last loaded public episode':'Most recent public episode'}${date}: ${episode.title.trim().slice(0,90)}`;
 }
 
 function playableEpisode(j){
@@ -52,14 +53,22 @@ export function yotoInteractions(ctx){
   // One player at a time, one element between them all: switching rooms
   // switches the card rather than starting a second copy of the episode.
   const audio=new Audio();audio.preload='none';audio.volume=.85;
-  let playing=null,session=null,episode=null,pending=null;
-  // Share a fetch across all four players and cache only a playable result.
-  // An unavailable card is retried on the next press, never in the background.
+  let playing=null,session=null,episode=null,pending=null,loadedAt=null;
+  // Recheck on demand, including in a house tab left open overnight.
+  // All four players share one in-flight fetch and a briefly fresh result.
+  function freshEpisode(){
+    const now=Date.now();
+    return episode&&now>=loadedAt&&now-loadedAt<FRESH_FOR&&UTC_DATE.format(now)===UTC_DATE.format(loadedAt)
+      ?episode:null;
+  }
   function loadEpisode(){
-    if(episode)return Promise.resolve(episode);
     return pending??=Promise.resolve().then(()=>fetch(FEED+'?v='+Date.now(),{cache:'no-store'}))
       .then(r=>r.ok?r.json():null)
-      .then(j=>episode=playableEpisode(j))
+      .then(playableEpisode)
+      .then(current=>{
+        if(current){episode=current;loadedAt=Date.now();}
+        return current;
+      })
       .catch(()=>null)
       .finally(()=>{pending=null;});
   }
@@ -112,14 +121,21 @@ export function yotoInteractions(ctx){
         if(playing===p){stop();life.say('Paused.',1200);return;}
         stop();playing=p;draw(p,NOTE);
         const started=session=Symbol();
-        loadEpisode().then(current=>{
+        function play(current,offline=false){
           if(session!==started)return;                 // another press or pause since starting
           if(!current){life.say('No public Yoto Daily episode loaded. Try again.',2800);stop();return;}
-          // Only ever text and a src — the title goes in the speech bubble.
+          // A warm tap calls play directly, preserving the browser's user gesture.
           if(audio.src!==current.audio){audio.src=current.audio;audio.load();}
-          Promise.resolve(audio.play()).catch(()=>{if(session===started){life.say("The Yoto won't start.",2400);stop();}});
-          life.say(publicEpisodeLabel(current),5000);
-        });
+          Promise.resolve(audio.play()).catch(error=>{
+            if(session!==started)return;
+            life.say(error?.name==='NotAllowedError'?'Episode loaded. Press again to play.':"The Yoto won't start.",2600);
+            stop();
+          });
+          life.say(publicEpisodeLabel(current,offline),5000);
+        }
+        const ready=freshEpisode();
+        if(ready)play(ready);
+        else loadEpisode().then(current=>play(current??episode,!current));
       }});
     ticking.push(dt=>{
       if(playing!==p)return;

@@ -124,6 +124,59 @@ for(const date of [null,'not a date']){
   assert.equal(a.label(),'Pause the Yoto');
   assert.equal(b.label(),'Play a public Yoto Daily episode');
 }
+// Leaving the house open across a day boundary or cache expiry must not
+// preserve yesterday's selection or interrupt a track that's already playing.
+{
+  const priorNow=Date.now;
+  const older={...valid,title:'Early episode',audio:'https://example.test/early.mp3'};
+  const newer={...valid,title:'Later episode',audio:'https://example.test/later.mp3'};
+  let now=Date.parse('2026-11-26T23:59:00Z'),calls=0;
+  Date.now=()=>now;
+  try{
+    const {list,said}=fixture(async()=>{
+      calls++;
+      if(calls===1)return loaded(older);
+      if(calls===2||calls===4)return loaded(newer);
+      throw new TypeError('offline');
+    });
+    const [a,b]=list;
+    a.start();await flush();
+    assert.match(said.at(-1),/Early episode$/);
+    now+=120_000;await flush();
+    assert.equal(calls,1,'rollover must not refresh or interrupt active listening');
+    assert.equal(a.label(),'Pause the Yoto');
+    b.start();await flush();
+    assert.equal(calls,2,'the next press after rollover must fetch');
+    assert.match(said.at(-1),/Later episode$/);
+    now+=300_000;
+    a.start();await flush();
+    assert.equal(calls,3,'a daytime press must also recheck after five minutes');
+    assert.match(said.at(-1),/^Last loaded public episode.*Later episode$/);
+    b.start();await flush();
+    assert.equal(calls,4,'failure must not extend freshness');
+    assert.match(said.at(-1),/^Most recent public episode.*Later episode$/);
+  }finally{Date.now=priorNow;}
+}
+{
+  const oldAudio=globalThis.Audio;
+  let inGesture=false;
+  globalThis.Audio=class extends oldAudio{
+    play(){
+      if(!inGesture)return Promise.reject(Object.assign(new Error('gesture needed'),{name:'NotAllowedError'}));
+      return super.play();
+    }
+  };
+  try{
+    const {list,said}=fixture(async()=>loaded(valid));
+    inGesture=true;list[0].start();inGesture=false;
+    await flush();
+    assert.equal(said.at(-1),'Episode loaded. Press again to play.');
+    assert.equal(list[0].label(),'Play a public Yoto Daily episode');
+    inGesture=true;list[0].start();inGesture=false;
+    await flush();
+    assert.equal(list[0].label(),'Pause the Yoto','a retry with a warm episode must preserve the gesture');
+  }finally{globalThis.Audio=oldAudio;}
+}
 const html=fs.readFileSync(new URL('../house-test/index.html',import.meta.url),'utf8');
 assert.match(html,/<a href="https:\/\/us\.yotoplay\.com\/yoto-daily" target="_blank" rel="noopener noreferrer">See the official Yoto Daily schedule<\/a>/);
-console.log('PASS yoto: UTC date, public schedule, valid playback, failed-request recovery, pause/switch races, no automatic retries');
+console.log('PASS yoto: UTC date, public schedule, valid playback, failed-request recovery, pause/switch races, rollover/expiry, offline label, gesture retry');
