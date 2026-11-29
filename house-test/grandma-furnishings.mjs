@@ -1,3 +1,4 @@
+import {buildGrandmaCurio} from './grandma-curio.mjs?v=20261129-grandma-entry';
 // Grandma's house: additive, hand-built room dressing and real window openings.
 // Design coordinates below are the original model export in metres; all vertical
 // dimensions are above its ground floor. There are no photographs or downloaded textures.
@@ -497,7 +498,7 @@ function softExtras(K){
 export function installGrandmaFurnishings(group){
  const existing=group.children.find(o=>o.name==='Grandma furnishings');if(existing)return existing.userData.furnishings;
  const cut=carve(group),extras=new T.Group();extras.name='Grandma furnishings';extras.position.set(S.x,Y,S.z);
- const K=kit(extras);windowLedgers(K);toyCorner(K);seating(K);worktop(K);bedrooms(K);closetsAndBath(K);garage(K);softExtras(K);
+ const K=kit(extras);windowLedgers(K);toyCorner(K);seating(K);worktop(K);bedrooms(K);closetsAndBath(K);garage(K);softExtras(K);buildGrandmaCurio(K);
  const report={...K.pack(),...cut,windowCount:glazing.length,blockers:grandmaFurnishingBoxes.length};
  extras.userData.furnishings=report;group.add(extras);return report;
 }

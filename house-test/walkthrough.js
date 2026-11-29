@@ -17,9 +17,11 @@ import {glazingBoxes} from './glazing.mjs';
 import {createMonitor} from './monitor.mjs?v=20260916-use3';
 import {createMaraudersMap} from './marauders-map.mjs?v=20261129-grandma-detail';
 import {grandmaBoxes} from './grandma-layout.mjs?v=20261129-grandma-detail';
-import {loadGrandmaHouse,createGrandmaHouse} from './grandma-house.mjs?v=20261129-grandma-detail';
+import {loadGrandmaHouse,createGrandmaHouse} from './grandma-house.mjs?v=20261129-grandma-entry';
 import {createInteractions} from './interactions.mjs?v=20261129-grandma-detail';
-import {grandmaFurnishingBoxes} from './grandma-furnishings.mjs?v=20261129-grandma-detail';
+import {grandmaEntryBenchBox,withoutGrandmaEntryBench} from './grandma-entry-bench.mjs?v=20261129-grandma-entry';
+import {grandmaCurioWalkBoxes} from './grandma-curio.mjs?v=20261129-grandma-entry';
+import {grandmaFurnishingBoxes} from './grandma-furnishings.mjs?v=20261129-grandma-entry';
 import {createGrandmaToads} from './grandma-toads.mjs?v=20261129-grandma-detail';
 import {grandmaWalkBoxes} from './grandma-basement.mjs?v=20261129-grandma-detail';
 import {createMasterKim,combineGuards} from './master-kim.mjs?v=20261103-studio-life';
@@ -626,7 +628,7 @@ async function load(){
       lighting.useBakedLight(bakedLight.houseLightBlend.value);
     }
     performance.mark('house:baked-light');
-    const grandmaCollision=[...grandmaWalkBoxes(grandmaBoxes),...grandmaFurnishingBoxes];
+    const grandmaCollision=[...grandmaCurioWalkBoxes(grandmaWalkBoxes(withoutGrandmaEntryBench(grandmaBoxes))),...grandmaFurnishingBoxes,grandmaEntryBenchBox];
     const shelter=createShelterMask([...data.colliders,...neighborhoodBoxes,...grandmaCollision]);
     for(const g of data.groups){
       const array=new Float32Array(binary,g.offset,g.count*6),buffer=new THREE.InterleavedBuffer(array,6);

@@ -3,7 +3,9 @@ import {createHouseMaterial} from './materials.mjs?v=20260916-light';
 import {createCameraGuard,guardGroups} from './camera-guard.mjs?v=20261103-studio-life';
 import {GRANDMA_SHIFT,shiftGrandmaLights} from './grandma-layout.mjs?v=20261129-grandma-detail';
 import {createGrandmaBasement,isOldBasementTriangle} from './grandma-basement.mjs?v=20261129-grandma-detail';
-import {installGrandmaFurnishings} from './grandma-furnishings.mjs?v=20261129-grandma-detail';
+import {installGrandmaFurnishings} from './grandma-furnishings.mjs?v=20261129-grandma-entry';
+import {isOldEntryBenchTriangle,createGrandmaEntryBench} from './grandma-entry-bench.mjs?v=20261129-grandma-entry';
+import {isOldCurioGroup,isOldCurioTriangle} from './grandma-curio.mjs?v=20261129-grandma-entry';
 const asset=name=>new URL('./grandma/'+name+'?v=20261129-grandma-detail',import.meta.url);
 export async function loadGrandmaHouse(){
   const [m,r]=await Promise.all([fetch(asset('house.json')),fetch(asset('house.mesh.gz'))]);
@@ -26,10 +28,10 @@ export function createGrandmaHouse(scene,{data,binary:source},shelter){
   for(const g of data.groups){
     const sourceVertices=new Float32Array(binary,g.offset,g.count*6);
     let vertices=sourceVertices;
-    if(/Painted white trim|Opaque wood gate|Dark walnut cabinet/.test(g.name)){
+    if(/Painted white trim|Opaque wood gate|Dark walnut cabinet/.test(g.name)||isOldCurioGroup(g.name)){
       let ii=0;const filtered=new Float32Array(sourceVertices.length);
       for(let i=0;i<sourceVertices.length;i+=18){
-        if(isOldBasementTriangle(g.name,sourceVertices,i))continue;
+        if(isOldBasementTriangle(g.name,sourceVertices,i)||isOldEntryBenchTriangle(g.name,sourceVertices,i)||isOldCurioTriangle(g.name,sourceVertices,i))continue;
         filtered.set(sourceVertices.subarray(i,i+18),ii);ii+=18;
       }
       if(!ii)continue;
@@ -54,6 +56,7 @@ export function createGrandmaHouse(scene,{data,binary:source},shelter){
     group.add(mesh);
   }
   installGrandmaFurnishings(group);
+  createGrandmaEntryBench(group);
   const basement=createGrandmaBasement(group);
   scene.add(group);
   const guardVertices=new Float32Array(guardBytes/4);let at=0;

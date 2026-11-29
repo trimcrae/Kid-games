@@ -1,3 +1,4 @@
+import {grandmaCurioWalkBoxes} from '../house-test/grandma-curio.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -10,6 +11,7 @@ import {grandmaBoxes,grandmaAssetBoxes,grandmaRooms,grandmaPoint,restoreGrandmaP
 import {rooms} from '../house-test/rooms.mjs';
 import {createGrandmaHouse} from '../house-test/grandma-house.mjs';
 import {createGrandmaGate,grandmaWalkBoxes} from '../house-test/grandma-basement.mjs';
+import {grandmaEntryBenchBox,withoutGrandmaEntryBench} from '../house-test/grandma-entry-bench.mjs';
 import {grandmaFurnishingBoxes} from '../house-test/grandma-furnishings.mjs';
 import {nearPlaneReach,orbitCamera} from '../house-test/camera-guard.mjs';
 import {Scene} from '../house-test/vendor/three.module.min.js';
@@ -27,7 +29,7 @@ let roof=0;
 const model=createGrandmaHouse(scene,{data,binary:raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)},{addRoof(){roof++}});
 assert(roof>0&&model.basement&&model.group.children.length>=data.groups.length&&model.guard.triangles>=5000);
 const world=new WalkingWorld(main.colliders,{height:1.05});
-world.addBoxes([...neighborhoodBoxes,...grandmaWalkBoxes(grandmaBoxes),...grandmaFurnishingBoxes]);
+world.addBoxes([...neighborhoodBoxes,...grandmaCurioWalkBoxes(grandmaWalkBoxes(withoutGrandmaEntryBench(grandmaBoxes))),...grandmaFurnishingBoxes,grandmaEntryBenchBox]);
 createGrandmaGate(world);
 const floorOf=createFloorFinder(world);
 for(const room of grandmaRooms){
