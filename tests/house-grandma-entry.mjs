@@ -17,13 +17,14 @@ let old=0;
 for(const g of data.groups){const v=new Float32Array(positioned,g.offset,g.count*6);for(let i=0;i<v.length;i+=18){if(isOldEntryBenchTriangle(g.name,v,i))old++;}}
 assert.equal(old,12,'Remove only the original bench blocker mesh');
 const model=createGrandmaHouse(new THREE.Scene(),{data,binary});
-const bench=model.group.getObjectByName('Entry bench with turned legs and shoe shelf');
+const bench=model.group.getObjectByName('Entry bench with dark end panels and wood seat');
 assert(bench&&bench.children.length>=25);
 const seat=bench.getObjectByName('Honey oak seat'),l=seat.geometry.parameters;
 assert(l.depth>2.5*l.width,'Seat long side follows north-south return wall');
 assert(bench.getObjectByName('Soft bullnose front').position.x<0,'Seating face opens toward the aisle, not the wall');
 const bbox=new THREE.Box3().setFromObject(bench);
-assert(Math.abs(bbox.min.y+.82)<.004,'Feet meet floor');
+assert(Math.abs(bbox.min.y+.82)<.004,'End panels meet floor');
+assert.equal(bench.children.filter(x=>x.name==='Dark slab end support').length,2,'Tour shows dark slab ends, not four turned legs');
 assert(bbox.max.x<=grandmaPoint(14.604,0)[0],'Does not intrude into the GG bedroom wall');
 const world=new WalkingWorld([...grandmaCurioWalkBoxes(grandmaWalkBoxes(withoutGrandmaEntryBench(grandmaBoxes))),...grandmaFurnishingBoxes,grandmaEntryBenchBox],{height:1.05});
 const local=(x,z)=>{const [a,b]=grandmaPoint(x,z);return {x:a,z:b,y:-.82};};
@@ -32,4 +33,4 @@ for(const [a,b] of [[local(13.19,34.48),local(13.19,35.33)],[local(13.81,35.04),
  assert(walkable(world,a,b.x,b.z),'Approach around entry furniture '+JSON.stringify([a,b]));
  assert(walkable(world,b,a.x,a.z),'Reverse entry approach');
 }
-console.log('Grandma entry: one revised bench, 12 old triangles removed, legs grounded, long side along return wall, and three walking approaches both ways.');
+console.log('Grandma entry: one revised bench, 12 old triangles removed, slab ends grounded, long side along return wall, and three walking approaches both ways.');

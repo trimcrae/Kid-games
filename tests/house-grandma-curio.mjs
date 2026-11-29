@@ -41,7 +41,7 @@ const rays=(p,d,far=1.8)=>{
 // Two separated clear openings looking towards East from the kitchen: first
 // see the glass doors, but then the independent objects and/or back. Facing
 // south as in the old export would give dark wood at both locations.
-for(const p of [[12.22,1.222,35.937],[12.22,.719,36.171]]){
+for(const p of [[12.22,1.222,35.937],[12.22,.719,36.171],[12.22,.320,35.920]]){
  const h=rays(p,[1,0,0]);assert(h[0]?.object.name.endsWith('/ glass'),JSON.stringify(h.slice(0,6).map(hit=>[hit.object.name,hit.distance])));
  assert(h.slice(1).some(a=>!a.object.material.transparent),'front is not a glazed opening');
 }

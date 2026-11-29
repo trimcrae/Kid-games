@@ -1,4 +1,4 @@
-import {buildGrandmaCurio} from './grandma-curio.mjs?v=20261129-grandma-entry';
+import {buildGrandmaCurio} from './grandma-curio.mjs?v=20261129-grandma-tour-entry';
 // Grandma's house: additive, hand-built room dressing and real window openings.
 // Design coordinates below are the original model export in metres; all vertical
 // dimensions are above its ground floor. There are no photographs or downloaded textures.

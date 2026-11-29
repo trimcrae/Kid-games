@@ -27,7 +27,7 @@ export function isOldCurioTriangle(name,a,i){
 }
 
 const PI=Math.PI, TAU=2*PI;
-const walnut='#56362a', molding='#764b35', edge='#93664a', recess='#332820', deep='#392b25',
+const walnut='#3e251f', molding='#502b20', edge='#6a4334', recess='#281d1a', deep='#302520',
  brass='#c4a26c', pale='#f2ead0', ivory='#f6f0de', green='#487e59', emerald='#2f6248',
  lightGreen='#94a66d', mint='#b2c2a2', amber='#c2a169', crystal='#ccd9cf', slate='#677a72', clay='#dac28e';
 const curve=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n));
@@ -57,53 +57,41 @@ export function buildGrandmaCurio(K){
  };
  setRoom('Irish keepsakes cabinet');
  local(C.x,0,C.z,C.yaw,()=>{
-  // Antique walnut furniture: feet and lower paneled doors, bowed front,
-  // varnished side stiles, pale reflective backing and filleted crown.
+  // The original tour at 1:47 and 2:01 shows glass and keepsakes all the
+  // way to the dark plinth, rather than a pair of solid lower doors.
+  const bottom=.205, topGlass=1.674, glassMid=(bottom+topGlass)/2;
   for(const s of [-1,1])for(const t of [-1,1]){
    pad(s*.246,.062,t*.145,.083,.124,.086,.016,walnut,'solid');
    box(s*.246,.023,t*.145,.088,.030,.093,molding);
   }
   pad(0,.134,-.000,.673,.065,.490,.013,molding,'solid');
-  box(0,.313,-.035,.615,.332,.387,walnut);
-  box(0,.305,.166,.600,.314,.023,recess);
-  for(const s of [-1,1]){
-   const x=s*.151;pad(x,.310,.183,.286,.289,.040,.008,molding,'solid');
-   box(x,.311,.208,.230,.224,.016,deep);
-   pad(x,.313,.217,.207,.200,.018,.008,walnut,'solid');
-   for(const t of [-1,1]){
-    box(x+t*.106,.313,.223,.013,.209,.008,edge);
-    box(x,.313+t*.106,.223,.198,.013,.008,edge);
-   }
-   drum(s*.034,.315,.240,.016,.016,.017,brass,'metal',PI/2,0,0,12);
-   ball(s*.034,.315,.250,.013,.020,.012,brass,'metal');
-  }
-  pad(0,.488,-.012,.662,.063,.463,.014,molding,'solid');
-  box(0,.514,-.003,.623,.021,.413,edge);
-  box(0,1.128,-.191,.627,1.226,.062,walnut);
+  pad(0,.176,-.012,.650,.048,.463,.014,molding,'solid');
+  box(0,.208,-.003,.623,.020,.413,edge);
+  box(0,.976,-.191,.627,1.530,.062,walnut);
   // A satin mirrored field gives useful contrasting silhouettes and a soft
   // highlight without a second real-time house render inside each cabinet.
-  box(0,1.119,-.155,.548,1.190,.012,'#a6b6a7','glaze');
-  surface([[-.270,.552,-.147],[-.187,.552,-.147],[-.038,1.680,-.147],[-.114,1.692,-.147]],[0,1,2,0,2,3],'#c8cdb9','glaze');
-  surface([[.109,.552,-.146],[.137,.552,-.146],[.264,1.652,-.146],[.264,1.690,-.146]],[0,1,2,0,2,3],'#b7c6b3','glaze');
+  box(0,.960,-.155,.548,1.476,.012,'#939f91','glaze');
+  surface([[-.270,.224,-.147],[-.187,.224,-.147],[-.038,1.680,-.147],[-.114,1.692,-.147]],[0,1,2,0,2,3],'#c8cdb9','glaze');
+  surface([[.109,.224,-.146],[.137,.224,-.146],[.264,1.652,-.146],[.264,1.690,-.146]],[0,1,2,0,2,3],'#b7c6b3','glaze');
   for(const s of [-1,1]){
-   box(s*.306,1.112,-.175,.042,1.210,.083,walnut);
-   box(s*.302,1.114,.112,.043,1.239,.072,molding);
-   box(s*.281,1.114,.144,.019,1.221,.021,edge);
-   box(s*.317,1.117,-.028,.022,1.219,.299,'#a5bfab','glass');
-   box(s*.307,.547,-.029,.039,.048,.330,molding);
+   box(s*.306,.960,-.175,.042,1.520,.083,walnut);
+   box(s*.302,.955,.112,.043,1.557,.072,molding);
+   box(s*.281,.955,.144,.019,1.498,.021,edge);
+   box(s*.317,.960,-.028,.022,1.477,.299,'#a5bfab','glass');
+   box(s*.307,.216,-.029,.039,.048,.330,molding);
    box(s*.307,1.701,-.029,.042,.042,.330,molding);
-   for(let i=0;i<3;i++){const h=.626+i*.457;box(s*.300,h,.141,.040,.030,.073,walnut);drum(s*.300,h,.179,.011,.011,.036,brass,'metal',0,0,0,10);}
+   for(let i=0;i<3;i++){const h=.306+i*.600;box(s*.300,h,.141,.040,.030,.073,walnut);drum(s*.300,h,.179,.011,.011,.036,brass,'metal',0,0,0,10);}
   }
   // Two slightly bowed glass doors open visually into the true shelf cavity.
   const front=x=>.205+.031*(1-(x/.317)**2);
   for(const s of [-1,1]){
    const u=s*.012,v=s*.281,pts=[],ix=[];
-   for(let j=0;j<=9;j++){const x=u+j*(v-u)/9;pts.push([x,.544,front(x)],[x,1.674,front(x)]);
+   for(let j=0;j<=9;j++){const x=u+j*(v-u)/9;pts.push([x,bottom,front(x)],[x,topGlass,front(x)]);
     if(j){const a=2*(j-1),b=a+2;ix.push(...(s>0?[a,b,b+1,a,b+1,a+1]:[a,b+1,b,a,a+1,b+1]));}}
    surface(pts,ix,'#d2e0d8','glass');
-   for(const y of [.534,1.684])line(curve(13,t=>{const x=.30*s*t;return [x,y,front(x)];}),.020,molding);
-   box(s*.012,1.112,front(.012)+.008,.024,1.155,.033,molding);
-   rod([s*.012,.573,front(.012)+.026],[s*.012,1.645,front(.012)+.026],.003,.003,edge,'solid',7);
+   for(const y of [bottom,1.684])line(curve(13,t=>{const x=.30*s*t;return [x,y,front(x)];}),.020,molding);
+   box(s*.012,glassMid,front(.012)+.008,.024,topGlass-bottom,.033,molding);
+   rod([s*.012,.236,front(.012)+.026],[s*.012,1.645,front(.012)+.026],.003,.003,edge,'solid',7);
    const x=s*.041;rod([x,1.031,.251],[x,1.136,.255],.010,.010,brass,'metal');
    for(const y of [1.032,1.135])rod([x,y,.224],[x,y,.255],.006,.006,brass,'metal',8);
    ball(x,.994,.240,.007,.010,.004,recess);
@@ -198,5 +186,14 @@ export function buildGrandmaCurio(K){
    return [-.19+r*Math.cos(a+angle)+i*.001,1.448+r*Math.sin(a+angle),.044+.001*i];}),.0032,i===1?mint:pale,'glaze');}
   for(let j=0;j<2;j++)crystalCup(-.002+j*.098,1.368,.041,.80+j*.12);
   crock(.200,1.369,-.036,.72,slate,false);
+  // Mixed rows of little objects, with shorter pieces in front. Silhouettes
+  // are modeled after the tour's density and colors, not asserted identities.
+  house(-.156,.218,-.029,1.08);crock(.014,.218,-.060,.96,emerald,false);
+  faceDisc(.157,.311,-.040,.086,.015,ivory,18);faceDisc(.157,.311,-.028,.068,.010,lightGreen,16);
+  bell(-.217,.219,.107);crystalCup(.039,.218,.103,.65);
+  for(const [x,y,z,h,c] of [[-.035,.563,.105,.027,amber],[.060,.839,.104,.042,ivory],[-.217,1.128,.055,.067,slate],[.012,1.105,.103,.021,brass],[-.081,1.401,.106,.074,green],[.219,.248,.107,.058,pale]]){
+   drum(x,y,z,.017,.026,h,c,'glaze',0,0,0,10);
+   ball(x,y+h*.54,z,.015,.012,.015,c,'glaze');
+  }
  });
 }

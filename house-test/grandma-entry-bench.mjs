@@ -17,30 +17,24 @@ export function isOldEntryBenchTriangle(name,a,offset){
 }
 
 export function createGrandmaEntryBench(group){
-  const bench=new THREE.Group();bench.name='Entry bench with turned legs and shoe shelf';
+  const bench=new THREE.Group();bench.name='Entry bench with dark end panels and wood seat';
   bench.position.set(...shift(X,Y,Z));group.add(bench);
   const std=(color,roughness=.74)=>new THREE.MeshStandardMaterial({color,roughness});
-  const oak=std('#98613e',.66),grain=std('#a77a50',.76),dark=std('#593d33'),edge=std('#c09061');
-  const fabric=std('#53666a',.94),shoe=std('#5b4341'),sole=std('#382f2e');
+  const oak=std('#a76538',.66),grain=std('#b17c4d',.76),dark=std('#302522'),edge=std('#bd8758');
+  const fabric=std('#394b50',.94),shoe=std('#362c2c'),sole=std('#292527');
   function part(name,g,m,x,y,z,rx=0,ry=0,rz=0){
     const b=new THREE.Mesh(g,m);b.position.set(x,y,z);b.rotation.set(rx,ry,rz);
     b.name=name;b.layers.enable(1);bench.add(b);return b;
   }
   const box=(name,m,x,y,z,w,h,d)=>part(name,new THREE.BoxGeometry(w,h,d),m,x,y,z);
-  const cyl=(name,m,x,y,z,t,b,h)=>part(name,new THREE.CylinderGeometry(t,b,h,10),m,x,y,z);
-  box('Honey oak seat',oak,0,.435,0,.416,.082,1.095);
-  box('Soft bullnose front',edge,-.205,.454,0,.014,.024,1.07);
+  box('Honey oak seat',oak,0,.456,0,.416,.040,1.095);
+  box('Soft bullnose front',edge,-.205,.460,0,.014,.023,1.07);
   for(const z of [-.40,-.14,.13,.39])box('Seat grain ridge',grain,.004,.476,z,.36,.002,.009);
   for(const z of [-.47,.47]){
-    box('Bench solid end apron',dark,0,.364,z,.36,.126,.052);
-    for(const x of [-.157,.147]){
-      cyl('Tapered dark bench leg',dark,x,.165,z,.028,.035,.33);
-      cyl('Leg collar',oak,x,.309,z,.042,.039,.034);
-      cyl('Protective foot',dark,x,.025,z,.037,.038,.05);
-    }
+    box('Dark slab end support',dark,0,.218,z,.380,.436,.052);
   }
   for(const x of [-.144,.147]){
-    box('Long bench rail',dark,x,.357,0,.039,.094,.933);
+    box('Long bench rail',dark,x,.405,0,.039,.062,.933);
     box('Shoe shelf support',dark,x,.121,0,.033,.048,.946);
   }
   for(const x of [-.123,-.061,0,.061,.123])box('Open shoe shelf oak slat',oak,x,.149,0,.048,.027,.924);
