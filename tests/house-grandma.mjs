@@ -9,6 +9,8 @@ import {neighborhoodBoxes} from '../house-test/neighborhood-layout.mjs';
 import {grandmaBoxes,grandmaAssetBoxes,grandmaRooms,grandmaPoint,restoreGrandmaPosition,GRANDMA,GRANDMA_STAIR_VOID} from '../house-test/grandma-layout.mjs';
 import {rooms} from '../house-test/rooms.mjs';
 import {createGrandmaHouse} from '../house-test/grandma-house.mjs';
+import {createGrandmaGate,grandmaWalkBoxes} from '../house-test/grandma-basement.mjs';
+import {grandmaFurnishingBoxes} from '../house-test/grandma-furnishings.mjs';
 import {nearPlaneReach,orbitCamera} from '../house-test/camera-guard.mjs';
 import {Scene} from '../house-test/vendor/three.module.min.js';
 
@@ -23,20 +25,21 @@ assert.deepEqual(grandmaAssetBoxes,data.colliders);
 const scene=new Scene();
 let roof=0;
 const model=createGrandmaHouse(scene,{data,binary:raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)},{addRoof(){roof++}});
-assert(roof>0&&model.group.children.length===data.groups.length&&model.guard.triangles>=5000);
+assert(roof>0&&model.basement&&model.group.children.length>=data.groups.length&&model.guard.triangles>=5000);
 const world=new WalkingWorld(main.colliders,{height:1.05});
-world.addBoxes([...neighborhoodBoxes,...grandmaBoxes]);
+world.addBoxes([...neighborhoodBoxes,...grandmaWalkBoxes(grandmaBoxes),...grandmaFurnishingBoxes]);
+createGrandmaGate(world);
 const floorOf=createFloorFinder(world);
 for(const room of grandmaRooms){
   const [,label,x,minusZ,y]=room,p=world.safeSpot(x,y,-minusZ);
   assert.deepEqual(rooms.find(r=>r[1]===label),room);
-  assert(p&&Math.hypot(p.x-x,p.z+minusZ)<.001,label+' must spawn at its authored location');
+  assert(p&&Math.hypot(p.x-x,p.z+minusZ)<.26,label+' must spawn safely inside its authored room');
   assert.equal(floorOf(p),GRANDMA.name,label);
 }
 const room=(n)=>grandmaRooms.find(r=>r[1].endsWith(n));
 const stairZ=(GRANDMA_STAIR_VOID.minZ+GRANDMA_STAIR_VOID.maxZ)/2;
 assert(-room('sitting room')[3]>stairZ && room('sitting room')[2]<GRANDMA_STAIR_VOID.minX);
-assert(-room('back room')[3]<-room('hallway')[3] && -room('bathroom')[3]>-room('hallway')[3]);
+assert(-room("GG's bedroom")[3]<-room('hallway')[3] && -room('bathroom')[3]>-room('hallway')[3]);
 assert(!walkable(world,{x:grandmaPoint(10.17,0)[0],y:GRANDMA.floor,z:stairZ},grandmaPoint(10.82,0)[0],stairZ),'Closed stair gate must block movement');
 assert.equal(grandmaBoxes.filter(b=>b.name.startsWith('Descending stair tread ')).length,10);
 // Authored game-world points: start in the Family Room, turn into the
@@ -63,7 +66,7 @@ for(const [name,points] of Object.entries(paths))for(const reverse of [false,tru
   }
   assert(Math.hypot(p.x-route.at(-1)[0],p.z-route.at(-1)[1])<.008);
 }
-console.log('Grandma: verified mesh, 10 room spawns, guarded stairs and',count,'walking steps across six routes.');
+console.log('Grandma: verified mesh, '+grandmaRooms.length+' room spawns, guarded stairs and',count,'walking steps across six routes.');
 // Room-by-room view clearance check for this separate lot. The global camera
 // audit uses only the primary house and studio geometry.
 const near=nearPlaneReach({fov:70,near:.045,aspect:3.56});

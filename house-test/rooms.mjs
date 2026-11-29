@@ -5,9 +5,10 @@
 // a clear view into the room rather than a doorway or a jamb. Arrival spots
 // were chosen with the real camera guard (clear boom, pet unobstructed, the
 // view staying inside the room).
-import {neighborhoodRooms} from './neighborhood-layout.mjs?v=20261129-grandma-west';
+import {neighborhoodRooms} from './neighborhood-layout.mjs?v=20261129-grandma-detail';
 import {kimRooms} from './master-kim-layout.mjs?v=20261103-studio-life';
-import {grandmaRooms} from './grandma-layout.mjs?v=20261129-grandma-west';
+import {grandmaRooms} from './grandma-layout.mjs?v=20261129-grandma-detail';
+import {grandmaBasementRoom} from './grandma-basement.mjs?v=20261129-grandma-detail';
 export const rooms=[
   ['Main floor','Front entry',5.65,.7,0,0,[6.2,1.4,.35]],
   ['Main floor','Living room',5.8,2.0,0,-1.25,[5.8,2.0,.95]],
@@ -36,5 +37,6 @@ export const rooms=[
   ...neighborhoodRooms,
   ...kimRooms,
   ...grandmaRooms,
+  grandmaBasementRoom,
 ];
 export const familyRooms={cory:"Cory's bedroom",kieran:"Kieran's bedroom",ellie:"Ellie's bedroom",jeannie:"Jeannie's bedroom",shannon:"Mom & Dad's office",tristan:"Mom & Dad's office",guest:'Living room'};

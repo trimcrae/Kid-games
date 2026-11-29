@@ -75,7 +75,8 @@ export function createNeighborhood(scene,world){
   props.push(box(47,.02,1.5,8,GROUND+.019,20.25,'#e5dac4'));
   for(const z of [16.08,19.12])props.push(box(47,.06,.12,8,GROUND+.03,z,'#d9d4c9'));
   // Extend the lane and sidewalk as one continuous route to the west.
-  mesh(new THREE.BoxGeometry(...grandmaStreetGround.max.map((v,i)=>v-grandmaStreetGround.min[i])),plain('#86ad55')).position.set(...grandmaStreetGround.max.map((v,i)=>(v+grandmaStreetGround.min[i])/2));
+  // Keep turf just below the porch and path tops; walking surface is unchanged.
+  mesh(new THREE.BoxGeometry(...grandmaStreetGround.max.map((v,i)=>v-grandmaStreetGround.min[i])),plain('#86ad55')).position.set(...grandmaStreetGround.max.map((v,i)=>(v+grandmaStreetGround.min[i])/2-(i===1?.009:0)));
   props.push(box(20,.02,3.04,-25.5,GROUND+.012,17.60,'#636765'));
   props.push(box(20,.02,1.5,-25.5,GROUND+.019,20.25,'#e5dac4'));
   for(const z of [16.08,19.12])props.push(box(20,.06,.12,-25.5,GROUND+.03,z,'#d9d4c9'));

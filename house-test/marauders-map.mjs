@@ -7,16 +7,17 @@
 // with "Mischief managed". Static ink (floors, walls, furniture, room names)
 // is drawn once per floor and kept; only the prints are redrawn while it's
 // open, a dozen times a second.
-import {rooms as houseRooms} from './rooms.mjs?v=20261129-grandma-west';
+import {rooms as houseRooms} from './rooms.mjs?v=20261129-grandma-detail';
 import {inKim,KIM} from './master-kim-layout.mjs?v=20261103-studio-life';
-import {inGrandma,GRANDMA} from './grandma-layout.mjs?v=20261129-grandma-west';
-export const mapBounds=name=>name===GRANDMA.name?{x0:GRANDMA.x-.18,x1:GRANDMA.x+GRANDMA.w+.18,y0:-(GRANDMA.z+GRANDMA.d+.18),y1:-GRANDMA.z+.18}:name==="Master Kim's"?{x0:31.8,x1:52.2,y0:-(KIM.z+KIM.depth+.2),y1:-20.8}:name==='Outside'?{x0:-12,x1:24,y0:-9,y1:28}:{x0:-4,x1:19,y0:-3,y1:12};
+import {inGrandma,GRANDMA} from './grandma-layout.mjs?v=20261129-grandma-detail';
+import {BASEMENT_NAME,BASEMENT_Y,basementBounds,inGrandmaBasement} from './grandma-basement.mjs?v=20261129-grandma-detail';
+export const mapBounds=name=>name===BASEMENT_NAME?basementBounds:name===GRANDMA.name?{x0:GRANDMA.x-.18,x1:GRANDMA.x+GRANDMA.w+.18,y0:-(GRANDMA.z+GRANDMA.d+.18),y1:-GRANDMA.z+.18}:name==="Master Kim's"?{x0:31.8,x1:52.2,y0:-(KIM.z+KIM.depth+.2),y1:-20.8}:name==='Outside'?{x0:-12,x1:24,y0:-9,y1:28}:{x0:-4,x1:19,y0:-3,y1:12};
 const $=id=>document.getElementById(id);
 const INK='#3d2510',INK_SOFT='rgba(61,37,16,.45)',INK_FAINT='rgba(61,37,16,.16)',FLOOR='rgba(120,78,28,.10)';
 const SCRIPT='"Brush Script MT","Segoe Script","Snell Roundhand","Bradley Hand","Apple Chancery","URW Chancery L",cursive';
 // The house's floors, by the level the walking boxes put them at. Outside is
 // the lawn level; the porch and the back step are within its reach.
-export const FLOORS=[['Main floor',0],['Upstairs',1.26],['Downstairs',-1.05],['Basement',-3.15],['Outside',-.82],["Master Kim's",-.82],[GRANDMA.name,GRANDMA.floor]];
+export const FLOORS=[['Main floor',0],['Upstairs',1.26],['Downstairs',-1.05],['Basement',-3.15],['Outside',-.82],["Master Kim's",-.82],[GRANDMA.name,GRANDMA.floor],[BASEMENT_NAME,BASEMENT_Y]];
 // Which floor someone is on. Indoors, the highest floor whose footprint
 // (its floor boxes, porches and paths not counted) they are standing on or a
 // little above — so a pet asleep up on a downstairs bed is downstairs, not
@@ -24,9 +25,10 @@ export const FLOORS=[['Main floor',0],['Upstairs',1.26],['Downstairs',-1.05],['B
 // somewhere in between (the stairs) goes by the nearest room.
 const OUTDOORS=/porch|deck|patio|step|lawn|path|drive|apron|walk strip|paver|mulch|yard|street|ground|grass|garden/i;
 export function createFloorFinder(world){
-  const footprints=FLOORS.filter(f=>!['Outside',"Master Kim's",GRANDMA.name].includes(f[0])).map(([name,L])=>[name,L,world.boxes.filter(b=>classify(b,L)==='floor'&&!OUTDOORS.test(b.name||''))]);
+  const footprints=FLOORS.filter(f=>!['Outside',"Master Kim's",GRANDMA.name,BASEMENT_NAME].includes(f[0])).map(([name,L])=>[name,L,world.boxes.filter(b=>classify(b,L)==='floor'&&!OUTDOORS.test(b.name||''))]);
   return function floorOf(p){
     if(inKim(p)&&p.y>=-.97&&p.y<2.8)return "Master Kim's";
+    if(inGrandmaBasement(p))return BASEMENT_NAME;
     if(inGrandma(p))return GRANDMA.name;
     let best=null;
     for(const [name,L,boxes] of footprints){
@@ -38,7 +40,7 @@ export function createFloorFinder(world){
     for(const r of houseRooms){const dy=p.y-r[4],d=Math.hypot(p.x-r[2],p.z+r[3])+(dy<0?-dy*12:dy*4);if(d<bd){bd=d;room=r;}}
     // The school has an explicit footprint above: a nearby school room must
     // not classify the pavement or removed gear annex as indoors.
-    const f=room?room[0]:'Main floor';return ['Craepet street',"Master Kim's",GRANDMA.name].includes(f)?'Outside':f;
+    const f=room?room[0]:'Main floor';return ['Craepet street',"Master Kim's",GRANDMA.name,BASEMENT_NAME].includes(f)?'Outside':f;
   };
 }
 // What each box is, seen from a floor at height L: a floor to walk on, a wall

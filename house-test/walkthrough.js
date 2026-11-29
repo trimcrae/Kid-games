@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
 import {WalkingWorld,Body} from './physics.mjs?v=20260925-motion';
-import {createHouseLife} from './house-life.mjs?v=20261129-grandma-west';
-import {rooms} from './rooms.mjs?v=20261129-grandma-west';
+import {createHouseLife} from './house-life.mjs?v=20261129-grandma-detail';
+import {rooms} from './rooms.mjs?v=20261129-grandma-detail';
 import {createHouseMaterial} from './materials.mjs?v=20260916-light';
 import {createHouseLighting} from './lighting.mjs?v=20261113-rochester';
-import {createJungle} from './jungle.mjs?v=20261129-grandma-west';
+import {createJungle} from './jungle.mjs?v=20261129-grandma-detail';
 import {createContactShadows} from './contact-shadows.mjs';
 import {createGpuTimer} from './gpu-timer.mjs';
 import {installPostPass} from './post-aa.mjs?v=20260916-use3';
@@ -15,14 +15,17 @@ import {warmupCast} from './creatures.mjs?v=20261001-visuals';
 import {createCameraGuard,guardGroups,nearPlaneReach,createFollowRig,arrivalHeading} from './camera-guard.mjs?v=20261103-studio-life';
 import {glazingBoxes} from './glazing.mjs';
 import {createMonitor} from './monitor.mjs?v=20260916-use3';
-import {createMaraudersMap} from './marauders-map.mjs?v=20261129-grandma-west';
-import {grandmaBoxes} from './grandma-layout.mjs?v=20261129-grandma-west';
-import {loadGrandmaHouse,createGrandmaHouse} from './grandma-house.mjs?v=20261129-grandma-west';
-import {createInteractions} from './interactions.mjs?v=20261126-yoto-refresh';
+import {createMaraudersMap} from './marauders-map.mjs?v=20261129-grandma-detail';
+import {grandmaBoxes} from './grandma-layout.mjs?v=20261129-grandma-detail';
+import {loadGrandmaHouse,createGrandmaHouse} from './grandma-house.mjs?v=20261129-grandma-detail';
+import {createInteractions} from './interactions.mjs?v=20261129-grandma-detail';
+import {grandmaFurnishingBoxes} from './grandma-furnishings.mjs?v=20261129-grandma-detail';
+import {createGrandmaToads} from './grandma-toads.mjs?v=20261129-grandma-detail';
+import {grandmaWalkBoxes} from './grandma-basement.mjs?v=20261129-grandma-detail';
 import {createMasterKim,combineGuards} from './master-kim.mjs?v=20261103-studio-life';
 import {prepareGarageDoor} from './garage-door.mjs?v=20261103-studio-life';
 import {kimBoxes} from './master-kim-layout.mjs?v=20261103-studio-life';
-import {neighborhoodBoxes} from './neighborhood-layout.mjs?v=20261129-grandma-west';
+import {neighborhoodBoxes} from './neighborhood-layout.mjs?v=20261129-grandma-detail';
 import {createButtonBinder} from './button-input.mjs';
 import {createWeatherClient,createRochesterEnvironment,weatherLabel} from './rochester-weather.mjs?v=20261113-rochester';
 import {createPrecipitation,createShelterMask} from './precipitation.mjs?v=20261113-rochester';
@@ -144,7 +147,7 @@ refreshWeather();
 let guard=null,cameraClearance=lensClearance(),monitor=null,map=null,interactions=null,masterKim=null;
 // The movable parts of the house (export_walkthrough.py props), by key.
 const propMeshes={};
-let world,life,player={x:5.65,y:.03,z:-.7},yaw=0,pitch=0,focusY=.03,active=false,ready=false,failed=false;
+let world,life,grandmaToads,player={x:5.65,y:.03,z:-.7},yaw=0,pitch=0,focusY=.03,active=false,ready=false,failed=false;
 // A graphics reset (the driver restarting) loses the 3D context: the house
 // would stay blank, or wait for ever on shaders that can no longer finish.
 // Say so and offer a reload instead. Saves are untouched (the game saves as
@@ -562,6 +565,7 @@ function animate(now){
     if(++frames%15===0&&!riding)updateLocation();
   }
   life?.tick(dt,now/1000,active);
+  grandmaToads?.tick(dt,player,active);
   render();
 }
 let shading={};
@@ -622,7 +626,8 @@ async function load(){
       lighting.useBakedLight(bakedLight.houseLightBlend.value);
     }
     performance.mark('house:baked-light');
-    const shelter=createShelterMask([...data.colliders,...neighborhoodBoxes,...grandmaBoxes]);
+    const grandmaCollision=[...grandmaWalkBoxes(grandmaBoxes),...grandmaFurnishingBoxes];
+    const shelter=createShelterMask([...data.colliders,...neighborhoodBoxes,...grandmaCollision]);
     for(const g of data.groups){
       const array=new Float32Array(binary,g.offset,g.count*6),buffer=new THREE.InterleavedBuffer(array,6);
       const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));geometry.setAttribute('normal',new THREE.InterleavedBufferAttribute(buffer,3,3));
@@ -642,10 +647,11 @@ async function load(){
       if(g.prop){(propMeshes[g.prop]??=[]).push(mesh);mesh.frustumCulled=false;material.userData.houseFinish=false;}
     }
     const grandma=createGrandmaHouse(scene,await loadGrandmaHouse(),shelter);
+    grandmaToads=createGrandmaToads(scene,{reducedMotion});
     precipitation.setShelter(shelter);
     performance.mark('house:meshes');
     masterKim=await createMasterKim(scene,{mobile:matchMedia('(pointer:coarse)').matches});
-    lighting.load({...data,lights:[...(data.lights||[]),...masterKim.lights,...grandma.lights],colliders:[...data.colliders,...kimBoxes,...grandmaBoxes]});
+    lighting.load({...data,lights:[...(data.lights||[]),...masterKim.lights,...grandma.lights],colliders:[...data.colliders,...kimBoxes,...grandmaCollision]});
     // The living-room computer, playing Craepets (monitor.mjs). Its screen is
     // the 'Monitor screen' box in build.py: on the desk in the front-window
     // corner, facing +x into the room.
@@ -664,12 +670,12 @@ async function load(){
     const cast=warmupCast();scene.add(cast);
     const warming=warmShaders();lighting.warm();
     performance.mark('house:compile-issued');
-    guard=combineGuards(createCameraGuard(binary,guardGroups(data.groups)),masterKim.guard,grandma.guard);
+    guard=combineGuards(createCameraGuard(binary,guardGroups(data.groups)),masterKim.guard,grandma.guard,grandma.basement.guard);
     world=new WalkingWorld(data.colliders,{height:1.05});
     body=new Body(world);
     // The sunroom's glass walls block walking too (see glazing.mjs).
     world.addBoxes(glazingBoxes(binary,data.groups,world));
-    world.addBoxes(grandmaBoxes);
+    world.addBoxes(grandmaCollision);
     performance.mark('house:guard');
     await warming;scene.remove(cast);
     performance.mark('house:shaders');
@@ -688,7 +694,7 @@ async function load(){
       onClose(){$('map-button').setAttribute('aria-expanded','false');if(ready)resume();}});
     bindButton($('map-button'),()=>map.toggle());
     // Things to use with E (interactions.mjs): swings, the car, the fridge…
-    interactions=createInteractions({scene,world,renderer,data,propMeshes,player,keys,life,body,bindButton,reducedMotion,masterKim,
+    interactions=createInteractions({scene,world,renderer,data,propMeshes,player,keys,life,body,bindButton,reducedMotion,masterKim,grandmaBasement:grandma.basement,
       getDriveInput:()=>({throttle:-joy.y,steer:-joy.x}),
       tour:{camera,suspend,resume,get active(){return active;},setCameraRig(r){followRig.setRig(r);},hint(text,show){
         if(text){

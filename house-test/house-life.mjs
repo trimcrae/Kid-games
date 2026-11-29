@@ -8,7 +8,8 @@ import {restoreGrandmaPosition,grandmaLayoutVersion} from './grandma-layout.mjs?
 import {restoreKimPosition,kimLayoutVersion} from './master-kim-layout.mjs?v=20261103-studio-life';
 import {uniformFor,dobokParts} from './taekwondo-uniform.mjs?v=20261103-studio-life';
 import {setupSaves} from './save-panel.mjs';
-import {createNeighborhood} from './neighborhood.mjs?v=20261129-grandma-west';
+import {createNeighborhood} from './neighborhood.mjs?v=20261129-grandma-detail';
+import {GRANDMA_RESIDENTS,residentCompanion,residentClothes,tickResident} from './grandma-residents.mjs?v=20261129-household';
 import {ROUTINES,HOUSE_CATS,isFamily,resolveSpots,createCompanion,updateCompanion,seenFrom,freeSpot,plan,lineOfSight,callOver} from './companions.mjs?v=20260925-motion2';
 import {createGround} from './pet-ground.mjs?v=20260925-motion2';
 import {createPetBehaviour,angleTo,needsOf,needValue} from './pet-behaviour.mjs?v=20260925-motion2';
@@ -222,7 +223,7 @@ export async function createHouseLife(tour){
     const box=new THREE.Box3().setFromObject(avatar);avatarSize=box.getSize(new THREE.Vector3());
     avatarBounds={minY:box.min.y,maxY:box.max.y,radius:Math.max(avatarSize.x,avatarSize.z)/2};
   }
-  // The family's other pets, and only theirs (companions.mjs): each family
+  // The family's saved pets (companions.mjs): each family
   // member's own saved pet except the one you're playing. api.family() reads
   // every save afresh from this edition's slots (the house's own, or the
   // game's with ?from=game), so a pet adopted, renamed or dressed in another
@@ -233,8 +234,8 @@ export async function createHouseLife(tour){
   // it was), a switch of player adds and removes only the pets that changed
   // hands, and a body that leaves is disposed with its name and bubble.
   function updateRoamers(){
-    // …and the house cats, who are always home (companions.mjs HOUSE_CATS).
-    const family=[...api.family().filter(p=>isFamily(p.id)&&p.id!==engine.who()&&p.pet&&typeof p.pet==='object'),...HOUSE_CATS];
+    // House cats and the three hosts at Grandma's live in the world, not player saves.
+    const family=[...api.family().filter(p=>isFamily(p.id)&&p.id!==engine.who()&&p.pet&&typeof p.pet==='object'),...HOUSE_CATS,...GRANDMA_RESIDENTS];
     const looks=family.map(p=>JSON.stringify([p.pet.name,p.pet.species,p.pet.colour,p.pet.wear,!!p.pet.egg]));
     const key=JSON.stringify(family.map((p,i)=>[p.id,looks[i]]));if(key===roamKey)return;roamKey=key;
     const was=new Map(roamers.map(r=>[r.id,r]));roamers=[];
@@ -249,6 +250,7 @@ export async function createHouseLife(tour){
   function dropRoamer(r){r.label.material.map.dispose();r.emote?.dispose();disposeCreature(r.mesh);}
   function makeRoamer(p,look,c){
     if(c)c.egg=!!p.pet.egg; // hatched (or dressed) elsewhere: same place, same routine
+    else if(p.resident){c=residentCompanion(p,{world,avoid:keepClear,rooms});if(!c)return null;}
     else{
       const homeName=familyRooms[p.id]||'Living room',home=rooms.find(r=>r[1]===homeName);
       const where={world,colliders:world.boxes,rooms,avoid:keepClear},routine=ROUTINES[p.id];
@@ -256,7 +258,7 @@ export async function createHouseLife(tour){
       if(!day.length){const f=freeSpot(world,home[2],-home[3],home[4],keepClear);if(!f)return null;day=[{room:homeName,act:'look',up:false,...f,stand:f,face:null}];}
       c=createCompanion({id:p.id,egg:!!p.pet.egg,day,night});
     }
-    const mesh=creature(p.pet,p.palette||api.palette(p.pet.colour));mesh.scale.setScalar(PET_SCALE);
+    const mesh=creature(p.pet,p.palette||api.palette(p.pet.colour),residentClothes(p.resident?.id));mesh.scale.setScalar(PET_SCALE);
     // Cache the body bounds before adding the name sprite. A floor-origin
     // distance misses tall ears/heads even when they intersect the camera.
     const bounds=new THREE.Box3().setFromObject(mesh);
@@ -266,11 +268,11 @@ export async function createHouseLife(tour){
     // The name tag rides on the pet but keeps its readable world size,
     // floating just above the tallest ears.
     // A constant on-screen size, so a pet right by the camera doesn't wear a giant tag.
-    const label=labelSprite(p.pet.name||p.name);label.material.sizeAttenuation=false;label.center.set(.5,0);label.scale.set(.044*label.userData.aspect/PET_SCALE,.044/PET_SCALE,1);label.position.y=.78/PET_SCALE;mesh.add(label);scene.add(mesh);
+    const label=labelSprite(p.pet.name||p.name);label.material.sizeAttenuation=false;label.center.set(.5,0);label.scale.set(.044*label.userData.aspect/PET_SCALE,.044/PET_SCALE,1);label.position.y=(p.resident?Math.max(.78,cameraBounds.maxY+.045):.78)/PET_SCALE;mesh.add(label);scene.add(mesh);
     // Drawn over the scene (a door frame never cuts it in half); it's only
     // shown while its anchor is in plain sight (see the companion loop).
     label.material.depthTest=false;label.renderOrder=6;
-    return {id:p.id,name:p.pet.name||p.name,kind:p.pet.species==='cat'?'cat':'pet',look,mesh,label,labelY:label.position.y,cameraBounds,c,emote:null,los:false,losAt:0,losWas:null,near:false,drawn:false,visY:null};
+    return {id:p.id,name:p.pet.name||p.name,kind:p.resident?'resident':p.pet.species==='cat'?'cat':'pet',look,mesh,label,labelY:label.position.y,cameraBounds,c,emote:null,los:false,losAt:0,losWas:null,near:false,drawn:false,visY:null};
   }
   let lastPlace=null,arriveAt=0,lifeClock=0;const _ndc=new THREE.Vector3();
   function inSight(r){const cam=tour.camera,p=r.c.point,h=r.cameraBounds.maxY;_ndc.set(p.x,r.mesh.position.y+h*.6,p.z).project(cam);
@@ -596,7 +598,8 @@ export async function createHouseLife(tour){
         r.logicAt=(r.logicAt||0)+dt;
         if(!inView&&r.logicAt<.5){r.mesh.visible=r.label.visible=r.near=false;r.emote?.update(dt,null,null,false,true);continue;}
         const hold=inView&&!active,step=hold?0:inView?dt:r.logicAt;r.logicAt=0;
-        const {out,gap}=updateCompanion(c,step,{world,player,night,reduced,seen:point=>seenFrom(player,point,r.drawn?.5:0),camera:tour.camera.position});
+        const update=r.kind==='resident'?tickResident:updateCompanion;
+        const {out,gap}=update(c,step,{world,player,night,reduced,seen:point=>seenFrom(player,point,r.drawn?.5:0),camera:tour.camera.position});
         // Feet on the visible floor finish (found per 25 cm patch): eased over
         // a rug's edge or a threshold rather than popping a few centimetres
         // (quicker going up, so feet don't sink into the step); a hop onto
@@ -688,7 +691,7 @@ export async function createHouseLife(tour){
     },
     // The top of your pet's head (above its ears), for anchoring a speech bubble.
     // Everyone in the house for the Marauder's Map: you (your pet), the
-    // family's pets and the cats — where they are, which way they face and
+    // family's pets, the cats and Grandma's hosts: where they are, which way they face and
     // whether they're on the move or asleep.
     everyone(){
       const list=[],pet=engine.state().pet;

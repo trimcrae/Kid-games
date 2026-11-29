@@ -6,7 +6,7 @@ const overlaps=(a,b)=>a.min.every((n,i)=>n<b.max[i]&&a.max[i]>b.min[i]);
 export function touchesPlayer(b,p,r=.17,h=1.05){return p.y<b.max[1]&&p.y+h>b.min[1]&&Math.hypot(p.x-Math.max(b.min[0],Math.min(p.x,b.max[0])),p.z-Math.max(b.min[2],Math.min(p.z,b.max[2])))<r+.035;}
 // Register the whole swept area once, then update the same indexed boxes.
 // Both collision and the camera use each leaf's current pose, not its old one.
-export function createDoorMotion({world,originals=[],sample,apply=()=>{},player,obstacles=()=>[],initial=0,onSettled=()=>{}}){
+export function createDoorMotion({world,originals=[],sample,apply=()=>{},player,obstacles=()=>[],initial=0,onSettled=()=>{},playerObstructed=(b,p)=>touchesPlayer(b,p,world.radius,world.height)}){
   let fraction=initial,target=initial,blocked=false,revision=0;
   const poses=Array.from({length:21},(_,i)=>sample(i/20));
   const boxes=poses[0].map((b,i)=>({name:b.name,min:b.min.map((v,k)=>Math.min(...poses.map(p=>p[i].min[k]))-.02),max:b.max.map((v,k)=>Math.max(...poses.map(p=>p[i].max[k]))+.02)}));
@@ -18,7 +18,7 @@ export function createDoorMotion({world,originals=[],sample,apply=()=>{},player,
     setOpen(open){target=open?1:0;blocked=false;},toggle(){target=target>.5?0:1;blocked=false;},
     update(dt,reduced=false){if(fraction===target)return;const next=reduced?target:fraction+Math.sign(target-fraction)*Math.min(Math.abs(target-fraction),dt*1.6);
       const steps=Math.max(1,Math.ceil(Math.abs(next-fraction)/.025));blocked=false;
-      for(let i=1;i<=steps;i++){const f=fraction+(next-fraction)*i/steps;if(sample(f).some(b=>(player&&touchesPlayer(b,player,world.radius,world.height))||obstacles().some(o=>overlaps(b,o)))){blocked=true;break;}}
+      for(let i=1;i<=steps;i++){const f=fraction+(next-fraction)*i/steps;if(sample(f).some((b,i)=>(player&&playerObstructed(b,player,f,i))||obstacles().some(o=>overlaps(b,o)))){blocked=true;break;}}
       if(blocked)return;fraction=next;place(fraction);if(fraction===target)onSettled();
     }};
 }
