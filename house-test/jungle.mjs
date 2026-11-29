@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import {kimClearing} from './master-kim-layout.mjs?v=20261103-studio-life';
+import {grandmaClearing,GRANDMA_STAIR_VOID} from './grandma-layout.mjs?v=20261129-grandma-quality';
 // (The same URL as walkthrough.js and lighting.mjs, so the shared light
 // uniforms — the exterior dim and the leaf fill — are one copy.)
 import {EXTERIOR,FOLIAGE} from './materials.mjs?v=20260916-light';
@@ -226,7 +227,7 @@ export function createJungle(scene,{reducedMotion=false}={}){
     // Generate as before to preserve the random sequence everywhere else,
     // then remove whole plants whose crowns would enter the new school.
     const at=p.solid[0]?.matrix?.elements||p.leaf[0]?.matrix?.elements;
-    if(at&&kimClearing(at[12],at[14],7)){for(const q of [...p.solid,...p.leaf])q.geo.dispose();return;}
+    if(at&&(kimClearing(at[12],at[14],7)||grandmaClearing(at[12],at[14],4))){for(const q of [...p.solid,...p.leaf])q.geo.dispose();return;}
     solid.push(...p.solid);leaf.push(...p.leaf);if(p.perch)perches.push(p.perch);
   }
   function undergrowth(x,z,k){
@@ -321,8 +322,10 @@ export function createJungle(scene,{reducedMotion=false}={}){
   // seam shows) with the basement's footprint cut out.
   const R=170,shape=new THREE.Shape();
   shape.moveTo(-R,-R);shape.lineTo(R,-R);shape.lineTo(R,R);shape.lineTo(-R,R);shape.closePath();
-  const hole=new THREE.Path();hole.moveTo(CELLAR.minX,-CELLAR.maxZ);hole.lineTo(CELLAR.maxX,-CELLAR.maxZ);hole.lineTo(CELLAR.maxX,-CELLAR.minZ);hole.lineTo(CELLAR.minX,-CELLAR.minZ);hole.closePath();
-  shape.holes.push(hole);
+  for(const cut of [CELLAR,GRANDMA_STAIR_VOID]){
+    const hole=new THREE.Path();hole.moveTo(cut.minX,-cut.maxZ);hole.lineTo(cut.maxX,-cut.maxZ);hole.lineTo(cut.maxX,-cut.minZ);hole.lineTo(cut.minX,-cut.minZ);hole.closePath();
+    shape.holes.push(hole);
+  }
   const groundGeo=new THREE.ShapeGeometry(shape);groundGeo.rotateX(-Math.PI/2);groundGeo.translate(0,GROUND-.015,0);
   // Same material as the trunks (vertex colours, the exterior dim): it needs a
   // colour and a zero sway per vertex.
@@ -339,7 +342,7 @@ export function createJungle(scene,{reducedMotion=false}={}){
     const rx=14+r()*14,ry=6+r()*9,rz=10+r()*10;
     const g=new THREE.SphereGeometry(1,14,8);g.scale(rx,ry,rz);
     const p=part(g,cx,GROUND-ry*.3,cz,k%2?'#4a7a55':'#41704e',{yaw:r()*Math.PI,shade:['#3d6647',k%2?'#5a8a5e':'#527f58']});
-    if(kimClearing(cx,cz,Math.max(rx,rz)))g.dispose();else hills.push(p);
+    if(kimClearing(cx,cz,Math.max(rx,rz))||grandmaClearing(cx,cz,Math.max(rx,rz)))g.dispose();else hills.push(p);
   }
   const hillMesh=mesh(merge(hills),new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{shadow:false});
   hillMesh.geometry.deleteAttribute('sway');

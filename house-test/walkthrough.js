@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
 import {WalkingWorld,Body} from './physics.mjs?v=20260925-motion';
 import {createHouseLife} from './house-life.mjs?v=20261113-rochester';
-import {rooms} from './rooms.mjs?v=20261103-studio-life';
+import {rooms} from './rooms.mjs?v=20261129-grandma-quality';
 import {createHouseMaterial} from './materials.mjs?v=20260916-light';
 import {createHouseLighting} from './lighting.mjs?v=20261113-rochester';
-import {createJungle} from './jungle.mjs?v=20261103-studio-life';
+import {createJungle} from './jungle.mjs?v=20261129-grandma-quality';
 import {createContactShadows} from './contact-shadows.mjs';
 import {createGpuTimer} from './gpu-timer.mjs';
 import {installPostPass} from './post-aa.mjs?v=20260916-use3';
@@ -15,7 +15,9 @@ import {warmupCast} from './creatures.mjs?v=20261001-visuals';
 import {createCameraGuard,guardGroups,nearPlaneReach,createFollowRig,arrivalHeading} from './camera-guard.mjs?v=20261103-studio-life';
 import {glazingBoxes} from './glazing.mjs';
 import {createMonitor} from './monitor.mjs?v=20260916-use3';
-import {createMaraudersMap} from './marauders-map.mjs?v=20261103-studio-life';
+import {createMaraudersMap} from './marauders-map.mjs?v=20261129-grandma-quality';
+import {grandmaBoxes} from './grandma-layout.mjs?v=20261129-grandma-quality';
+import {loadGrandmaHouse,createGrandmaHouse} from './grandma-house.mjs?v=20261129-grandma-quality';
 import {createInteractions} from './interactions.mjs?v=20261126-yoto-refresh';
 import {createMasterKim,combineGuards} from './master-kim.mjs?v=20261103-studio-life';
 import {prepareGarageDoor} from './garage-door.mjs?v=20261103-studio-life';
@@ -620,7 +622,7 @@ async function load(){
       lighting.useBakedLight(bakedLight.houseLightBlend.value);
     }
     performance.mark('house:baked-light');
-    const shelter=createShelterMask([...data.colliders,...neighborhoodBoxes]);
+    const shelter=createShelterMask([...data.colliders,...neighborhoodBoxes,...grandmaBoxes]);
     for(const g of data.groups){
       const array=new Float32Array(binary,g.offset,g.count*6),buffer=new THREE.InterleavedBuffer(array,6);
       const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));geometry.setAttribute('normal',new THREE.InterleavedBufferAttribute(buffer,3,3));
@@ -639,10 +641,11 @@ async function load(){
       // the depth prepass, whose merged depth would stay where it was modelled.
       if(g.prop){(propMeshes[g.prop]??=[]).push(mesh);mesh.frustumCulled=false;material.userData.houseFinish=false;}
     }
+    const grandma=createGrandmaHouse(scene,await loadGrandmaHouse(),shelter);
     precipitation.setShelter(shelter);
     performance.mark('house:meshes');
     masterKim=await createMasterKim(scene,{mobile:matchMedia('(pointer:coarse)').matches});
-    lighting.load({...data,lights:[...(data.lights||[]),...masterKim.lights],colliders:[...data.colliders,...kimBoxes]});
+    lighting.load({...data,lights:[...(data.lights||[]),...masterKim.lights,...grandma.lights],colliders:[...data.colliders,...kimBoxes,...grandmaBoxes]});
     // The living-room computer, playing Craepets (monitor.mjs). Its screen is
     // the 'Monitor screen' box in build.py: on the desk in the front-window
     // corner, facing +x into the room.
@@ -661,11 +664,12 @@ async function load(){
     const cast=warmupCast();scene.add(cast);
     const warming=warmShaders();lighting.warm();
     performance.mark('house:compile-issued');
-    guard=combineGuards(createCameraGuard(binary,guardGroups(data.groups)),masterKim.guard);
+    guard=combineGuards(createCameraGuard(binary,guardGroups(data.groups)),masterKim.guard,grandma.guard);
     world=new WalkingWorld(data.colliders,{height:1.05});
     body=new Body(world);
     // The sunroom's glass walls block walking too (see glazing.mjs).
     world.addBoxes(glazingBoxes(binary,data.groups,world));
+    world.addBoxes(grandmaBoxes);
     performance.mark('house:guard');
     await warming;scene.remove(cast);
     performance.mark('house:shaders');
