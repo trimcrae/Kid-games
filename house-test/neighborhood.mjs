@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import {lots,neighborhoodBoxes} from './neighborhood-layout.mjs?v=20261103-studio-life';
+import {lots,neighborhoodBoxes,grandmaStreetGround} from './neighborhood-layout.mjs?v=20261129-grandma-west';
 import {disposeCreature} from './creatures.mjs?v=20261001-visuals';
 import {furnishing} from './furnishings.mjs?v=20261001-visuals';
 // Craepet Street: an imaginary lane of little cottages beyond the real front
@@ -74,6 +74,15 @@ export function createNeighborhood(scene,world){
   // asphalt from the export); this adds its curbs and the cottages' pavement.
   props.push(box(47,.02,1.5,8,GROUND+.019,20.25,'#e5dac4'));
   for(const z of [16.08,19.12])props.push(box(47,.06,.12,8,GROUND+.03,z,'#d9d4c9'));
+  // Extend the lane and sidewalk as one continuous route to the west.
+  mesh(new THREE.BoxGeometry(...grandmaStreetGround.max.map((v,i)=>v-grandmaStreetGround.min[i])),plain('#86ad55')).position.set(...grandmaStreetGround.max.map((v,i)=>(v+grandmaStreetGround.min[i])/2));
+  props.push(box(20,.02,3.04,-25.5,GROUND+.012,17.60,'#636765'));
+  props.push(box(20,.02,1.5,-25.5,GROUND+.019,20.25,'#e5dac4'));
+  for(const z of [16.08,19.12])props.push(box(20,.06,.12,-25.5,GROUND+.03,z,'#d9d4c9'));
+  for(let x=-34;x<=-16;x+=3)props.push(box(1.3,.008,.065,x,GROUND+.029,17.60,'#dfd39c'));
+  props.push(box(1.38,.024,.52,-24.83,GROUND+.018,21.23,'#d4c6b1'));
+  const grandmaSign=signBoard(1.8,.38,[-.70,.70],props,new THREE.Vector3(-22.70,GROUND+.02,20.72));
+  group.add(grandmaSign.board);grandmaSign.draw("Grandma's house");
   const homes=new Map();
   lots.forEach((p,i)=>{
     const {x,z}=p,front=z-2.5,door=DOORS[i%DOORS.length];

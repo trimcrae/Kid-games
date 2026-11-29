@@ -8,6 +8,7 @@ import {gunzipSync} from 'node:zlib';
 import {WalkingWorld} from '../house-test/physics.mjs';
 import {rooms} from '../house-test/rooms.mjs';
 import {neighborhoodBoxes} from '../house-test/neighborhood-layout.mjs';
+import {placeGrandmaMesh} from '../house-test/grandma-house.mjs';
 import {grandmaBoxes} from '../house-test/grandma-layout.mjs';
 import {kimGuardData,combineGuards} from '../house-test/master-kim.mjs';
 import {createCameraGuard,guardGroups,nearPlaneReach,orbitCamera,arrivalHeading,createFollowRig,lookDown} from '../house-test/camera-guard.mjs';
@@ -24,7 +25,7 @@ const grandma=JSON.parse(fs.readFileSync(new URL('../house-test/grandma/house.js
 const grandmaMesh=gunzipSync(fs.readFileSync(new URL('../house-test/grandma/house.mesh.gz',import.meta.url)));
 const grandmaBinary=grandmaMesh.buffer.slice(grandmaMesh.byteOffset,grandmaMesh.byteOffset+grandmaMesh.byteLength);
 const guard=combineGuards(createCameraGuard(binary,guardGroups(data.groups)),
-  createCameraGuard(kim.binary,kim.groups),createCameraGuard(grandmaBinary,guardGroups(grandma.groups)));
+  createCameraGuard(kim.binary,kim.groups),createCameraGuard(placeGrandmaMesh(grandmaBinary),guardGroups(grandma.groups)));
 const built=performance.now()-began;
 // The walkthrough's own walking world: the exported colliders, the sunroom's
 // glass walls and the neighbourhood.

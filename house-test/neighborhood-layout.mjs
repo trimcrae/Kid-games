@@ -6,7 +6,9 @@ export const lots=['jeannie','cory','ellie','kieran','shannon','tristan','guest'
 }));
 export const neighborhoodRooms=[['Craepet street','Craepet street',8,-21,-.82,Math.PI],...lots.map(p=>['Craepet street',p.room,p.x,-25.6,-.82,Math.PI])];
 const box=(name,x,y,z,w,h,d)=>({name,min:[x-w/2,y-h/2,z-d/2],max:[x+w/2,y+h/2,z+d/2]});
-export const neighborhoodBoxes=[box('Neighborhood ground',8,-.94,24,47,.24,17),...kimBoxes];
+// Walkable west extension, ending before the below-grade staircase.
+export const grandmaStreetGround=box('Grandma west street ground',-25.5,-.94,19.35,20,.24,7.7);
+export const neighborhoodBoxes=[box('Neighborhood ground',8,-.94,24,47,.24,17),grandmaStreetGround,...kimBoxes];
 for(const p of lots){
   neighborhoodBoxes.push(
     box(p.id+' left wall',p.x-2.3,.43,p.z,.16,2.5,5),

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import {kimClearing} from './master-kim-layout.mjs?v=20261103-studio-life';
-import {grandmaClearing,GRANDMA_STAIR_VOID} from './grandma-layout.mjs?v=20261129-grandma-quality';
+import {grandmaClearing,GRANDMA_STAIR_VOID} from './grandma-layout.mjs?v=20261129-grandma-west';
 // (The same URL as walkthrough.js and lighting.mjs, so the shared light
 // uniforms — the exterior dim and the leaf fill — are one copy.)
 import {EXTERIOR,FOLIAGE} from './materials.mjs?v=20260916-light';

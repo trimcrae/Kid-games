@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import {createHouseMaterial} from './materials.mjs?v=20260916-light';
 import {createCameraGuard,guardGroups} from './camera-guard.mjs?v=20261103-studio-life';
-const asset=name=>new URL('./grandma/'+name+'?v=20261129-grandma-quality',import.meta.url);
+import {GRANDMA_SHIFT,shiftGrandmaLights} from './grandma-layout.mjs?v=20261129-grandma-west';
+const asset=name=>new URL('./grandma/'+name+'?v=20261129-grandma-west',import.meta.url);
 export async function loadGrandmaHouse(){
   const [m,r]=await Promise.all([fetch(asset('house.json')),fetch(asset('house.mesh.gz'))]);
   if(!m.ok||!r.ok||!r.body)throw Error("Grandma's house export is unavailable");
@@ -10,7 +11,13 @@ export async function loadGrandmaHouse(){
     throw Error("Grandma's house manifest is invalid");
   return {data,binary};
 }
-export function createGrandmaHouse(scene,{data,binary},shelter){
+export function placeGrandmaMesh(source){
+  const binary=source.slice(0), vertices=new Float32Array(binary);
+  for(let i=0;i<vertices.length;i+=6){vertices[i]+=GRANDMA_SHIFT.x;vertices[i+2]+=GRANDMA_SHIFT.z;}
+  return binary;
+}
+export function createGrandmaHouse(scene,{data,binary:source},shelter){
+  const binary=placeGrandmaMesh(source);
   const group=new THREE.Group();
   group.name="Grandma's house";
   for(const g of data.groups){
@@ -33,5 +40,5 @@ export function createGrandmaHouse(scene,{data,binary},shelter){
     group.add(mesh);
   }
   scene.add(group);
-  return {group,lights:data.lights,guard:createCameraGuard(binary,guardGroups(data.groups))};
+  return {group,lights:shiftGrandmaLights(data.lights),guard:createCameraGuard(binary,guardGroups(data.groups))};
 }

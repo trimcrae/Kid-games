@@ -4,10 +4,11 @@ import {creature,petpet,disposeCreature,labelSprite,PET_SCALE} from './creatures
 import {createPetpetFollow} from './petpet-follow.mjs?v=20260925-motion2';
 import {furnishing} from './furnishings.mjs?v=20261001-visuals';
 import {familyRooms} from './rooms.mjs?v=20261103-studio-life';
+import {restoreGrandmaPosition,grandmaLayoutVersion} from './grandma-layout.mjs?v=20261129-grandma-west';
 import {restoreKimPosition,kimLayoutVersion} from './master-kim-layout.mjs?v=20261103-studio-life';
 import {uniformFor,dobokParts} from './taekwondo-uniform.mjs?v=20261103-studio-life';
 import {setupSaves} from './save-panel.mjs';
-import {createNeighborhood} from './neighborhood.mjs?v=20261103-studio-life';
+import {createNeighborhood} from './neighborhood.mjs?v=20261129-grandma-west';
 import {ROUTINES,HOUSE_CATS,isFamily,resolveSpots,createCompanion,updateCompanion,seenFrom,freeSpot,plan,lineOfSight,callOver} from './companions.mjs?v=20260925-motion2';
 import {createGround} from './pet-ground.mjs?v=20260925-motion2';
 import {createPetBehaviour,angleTo,needsOf,needValue} from './pet-behaviour.mjs?v=20260925-motion2';
@@ -69,9 +70,9 @@ export async function createHouseLife(tour){
   const positionKey=id=>'craepets.house.position.'+id;
   // The view direction is saved alongside the spot (an additive field; older
   // saves without it still load), so a reload doesn't stare at a wall.
-  function savePosition(){try{localStorage.setItem(positionKey(engine.who()),JSON.stringify({x:player.x,y:player.y,z:player.z,yaw:tour.yaw,kimLayout:kimLayoutVersion}));}catch{}}
+  function savePosition(){try{localStorage.setItem(positionKey(engine.who()),JSON.stringify({x:player.x,y:player.y,z:player.z,yaw:tour.yaw,kimLayout:kimLayoutVersion,grandmaLayout:grandmaLayoutVersion}));}catch{}}
   function restorePosition(id,switching=false){
-    try{const p=restoreKimPosition(JSON.parse(localStorage.getItem(positionKey(id))));if(p&&[p.x,p.y,p.z].every(Number.isFinite)){const safe=world.safeSpot(p.x,p.y,p.z);if(safe){tour.place(safe,p.yaw);return;}}}catch{}
+    try{const p=restoreGrandmaPosition(restoreKimPosition(JSON.parse(localStorage.getItem(positionKey(id)))));if(p&&[p.x,p.y,p.z].every(Number.isFinite)){const safe=world.safeSpot(p.x,p.y,p.z);if(safe){tour.place(safe,p.yaw);return;}}}catch{}
     // Switching to someone who hasn't played here yet: their pet is waiting in
     // their own room, not back at the front door.
     tour.teleport((switching&&rooms.find(r=>r[1]===familyRooms[id]))||rooms[0]);

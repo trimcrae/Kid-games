@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {WalkingWorld} from '../house-test/physics.mjs';
-import {walkable} from '../house-test/route-search.mjs';
+import {routeSearch,walkable} from '../house-test/route-search.mjs';
 import {createFloorFinder} from '../house-test/marauders-map.mjs';
 import {neighborhoodBoxes} from '../house-test/neighborhood-layout.mjs';
-import {grandmaBoxes,grandmaRooms,GRANDMA,GRANDMA_STAIR_VOID} from '../house-test/grandma-layout.mjs';
+import {grandmaBoxes,grandmaAssetBoxes,grandmaRooms,grandmaPoint,restoreGrandmaPosition,GRANDMA,GRANDMA_STAIR_VOID} from '../house-test/grandma-layout.mjs';
 import {rooms} from '../house-test/rooms.mjs';
 import {createGrandmaHouse} from '../house-test/grandma-house.mjs';
 import {nearPlaneReach,orbitCamera} from '../house-test/camera-guard.mjs';
@@ -19,7 +19,7 @@ const gzip=fs.readFileSync(at('grandma/house.mesh.gz')), raw=gunzipSync(gzip);
 assert.equal(createHash('sha256').update(raw).digest('hex'),data.meshSha256);
 assert.equal(data.groups.reduce((size,g)=>{assert.equal(g.offset,size);assert.equal(g.count%3,0);return size+g.count*24},0),raw.length);
 assert(data.sourceObjects>=400&&data.groups.length<100&&data.lights.length>=5&&gzip.length<1_000_000);
-assert.deepEqual(grandmaBoxes,data.colliders);
+assert.deepEqual(grandmaAssetBoxes,data.colliders);
 const scene=new Scene();
 let roof=0;
 const model=createGrandmaHouse(scene,{data,binary:raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)},{addRoof(){roof++}});
@@ -37,7 +37,7 @@ const room=(n)=>grandmaRooms.find(r=>r[1].endsWith(n));
 const stairZ=(GRANDMA_STAIR_VOID.minZ+GRANDMA_STAIR_VOID.maxZ)/2;
 assert(-room('sitting room')[3]>stairZ && room('sitting room')[2]<GRANDMA_STAIR_VOID.minX);
 assert(-room('back room')[3]<-room('hallway')[3] && -room('bathroom')[3]>-room('hallway')[3]);
-assert(!walkable(world,{x:10.17,y:GRANDMA.floor,z:stairZ},10.82,stairZ),'Closed stair gate must block movement');
+assert(!walkable(world,{x:grandmaPoint(10.17,0)[0],y:GRANDMA.floor,z:stairZ},grandmaPoint(10.82,0)[0],stairZ),'Closed stair gate must block movement');
 assert.equal(grandmaBoxes.filter(b=>b.name.startsWith('Descending stair tread ')).length,10);
 // Authored game-world points: start in the Family Room, turn into the
 // carpeted sitting room, take the stair-side corridor, pass the kitchen
@@ -50,7 +50,7 @@ const paths={
 };
 let count=0;
 for(const [name,points] of Object.entries(paths))for(const reverse of [false,true]){
-  const route=reverse?points.slice().reverse():points;
+  const route=(reverse?points.slice().reverse():points).map(([x,z])=>grandmaPoint(x,z));
   const p={x:route[0][0],z:route[0][1],y:GRANDMA.floor};
   for(const [toX,toZ] of route.slice(1)){
     const fromX=p.x,fromZ=p.z,n=Math.ceil(Math.hypot(toX-fromX,toZ-fromZ)/.045);
@@ -78,3 +78,27 @@ for(const [,label,x,minusZ,y] of grandmaRooms){
  }
 }
 console.log('Grandma: verified camera clearance at',checked,'room angles.');
+
+const entry=room('entry'),studio=rooms.find(r=>r[1]==="Master Kim's entrance");
+const street=rooms.find(r=>r[1]==='Craepet street');
+assert(entry[2]<street[2]&&street[2]<studio[2]&&-entry[3]>-street[3]&&-studio[3]>-street[3]);
+const spot=r=>world.safeSpot(r[2],r[4],-r[3]);
+for(const start of [street,studio]){
+ for(const [from,to] of [[start,entry],[entry,start]]){
+   const route=routeSearch(world,spot(from),spot(to));let state;
+   for(let i=0;i<2000&&(state=route.run(50))==='searching';i++);
+   assert.equal(state,'found',from[1]+' to '+to[1]);
+   for(let i=1;i<route.path.length;i++){
+    const a=route.path[i-1],b=route.path[i];
+    for(let j=0;j<=10;j++){
+      const x=a.x+(b.x-a.x)*j/10,z=a.z+(b.z-a.z)*j/10;
+      assert(walkable(world,a,x,z),'Street route leaves the walking surface at '+x+','+z);
+    }
+   }
+ }
+}
+const old={x:12.432,z:43.317,y:-.82,yaw:0},moved=restoreGrandmaPosition(old);
+assert.deepEqual([moved.x,moved.z],grandmaPoint(old.x,old.z));
+assert.equal(restoreGrandmaPosition(moved),moved);
+const unrelated={x:8,z:21,y:-.82};assert.equal(restoreGrandmaPosition(unrelated),unrelated);
+console.log('Grandma: same-side west street placement, four real walking directions and old position recovery verified.');

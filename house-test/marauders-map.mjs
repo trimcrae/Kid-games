@@ -7,9 +7,9 @@
 // with "Mischief managed". Static ink (floors, walls, furniture, room names)
 // is drawn once per floor and kept; only the prints are redrawn while it's
 // open, a dozen times a second.
-import {rooms as houseRooms} from './rooms.mjs?v=20261129-grandma-quality';
+import {rooms as houseRooms} from './rooms.mjs?v=20261129-grandma-west';
 import {inKim,KIM} from './master-kim-layout.mjs?v=20261103-studio-life';
-import {inGrandma,GRANDMA} from './grandma-layout.mjs?v=20261129-grandma-quality';
+import {inGrandma,GRANDMA} from './grandma-layout.mjs?v=20261129-grandma-west';
 export const mapBounds=name=>name===GRANDMA.name?{x0:GRANDMA.x-.18,x1:GRANDMA.x+GRANDMA.w+.18,y0:-(GRANDMA.z+GRANDMA.d+.18),y1:-GRANDMA.z+.18}:name==="Master Kim's"?{x0:31.8,x1:52.2,y0:-(KIM.z+KIM.depth+.2),y1:-20.8}:name==='Outside'?{x0:-12,x1:24,y0:-9,y1:28}:{x0:-4,x1:19,y0:-3,y1:12};
 const $=id=>document.getElementById(id);
 const INK='#3d2510',INK_SOFT='rgba(61,37,16,.45)',INK_FAINT='rgba(61,37,16,.16)',FLOOR='rgba(120,78,28,.10)';
