@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f1ff">
+  <title>Number Wheel · McRae Family Arcade</title>
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261001-improvements">
+  <link rel="stylesheet" href="wheel.css">
+  <script type="module" src="wheel.mjs"></script>
+</head>
+<body class="number-wheel">
+  <a class="skip-link" href="#spin">Skip to spin</a>
+  <a class="back-link" href="../../">← Back to the Arcade</a>
+  <header class="hero wheel-heading">
+    <p class="wheel-kicker">McRae Family Arcade</p>
+    <h1>Number Wheel</h1>
+    <p>Who goes first? Give it a spin!</p>
+  </header>
+  <main class="wheel-panel">
+    <div class="wheel-stage" aria-hidden="true">
+      <svg class="wheel-rotor" viewBox="0 0 320 320" focusable="false">
+        <circle cx="160" cy="160" r="156" fill="#241a47"/>
+        <g id="sectors"></g>
+        <circle cx="160" cy="160" r="24" fill="#fff9e8" stroke="#241a47" stroke-width="5"/>
+        <path d="M160 146l3.6 10.4L174 160l-10.4 3.6L160 174l-3.6-10.4L146 160l10.4-3.6Z" fill="#6e3fce"/>
+      </svg>
+      <svg class="wheel-pointer" viewBox="0 0 48 48" focusable="false">
+        <path d="M5 7h38L24 40Z" fill="#fff9e8" stroke="#241a47" stroke-width="5" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="wheel-controls">
+      <p class="wheel-result" role="status" aria-atomic="true" id="wheel-result">Ready to spin</p>
+      <button class="wheel-spin" id="spin" type="button">Spin!</button>
+      <label class="wheel-range" for="wheel-max">Numbers
+        <select id="wheel-max">
+          <option value="2">1–2</option><option value="3">1–3</option>
+          <option value="4" selected>1–4</option><option value="5">1–5</option>
+          <option value="6">1–6</option><option value="7">1–7</option>
+          <option value="8">1–8</option><option value="9">1–9</option>
+          <option value="10">1–10</option><option value="11">1–11</option>
+          <option value="12">1–12</option>
+        </select>
+      </label>
+      <p class="wheel-odds" id="wheel-odds">Every number has a 1 in 4 chance on each spin.</p>
+    </div>
+    <noscript><p>Turn on JavaScript to spin the wheel.</p></noscript>
+  </main>
+</body>
+</html>

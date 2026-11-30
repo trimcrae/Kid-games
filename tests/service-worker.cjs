@@ -18,6 +18,12 @@ async function waitForCache(predicate) {
 }
 
 const worker = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+const wheelPath = "/kid-games/games/number-wheel/";
+const wheelFixture = new Map([
+  ["", ["index.html", "text/html"]],
+  ["wheel.css", ["wheel.css", "text/css"]],
+  ["wheel.mjs", ["wheel.mjs", "text/javascript"]],
+].map(([url, [file, mime]]) => [wheelPath + url, [mime, fs.readFileSync(path.join(__dirname, "..", "games", "number-wheel", file))]]));
 const requests = [];
 let revision = "one";
 let activeWarm = 0;
@@ -82,7 +88,7 @@ const server = http.createServer((req, res) => {
     }, 8);
     return;
   }
-  const fixture = fixtures[url.pathname];
+  const fixture = fixtures[url.pathname] || wheelFixture.get(url.pathname);
   if (fixture) {
     res.writeHead(200, { "Content-Type": fixture[0] }).end(fixture[1]);
     return;
@@ -175,6 +181,10 @@ const server = http.createServer((req, res) => {
     assert(peakWarm <= 4, `Warming exceeded its concurrency bound: ${peakWarm}`);
 
     await context.setOffline(true);
+    // Never warmed or visited: these files must already be in the new install cache.
+    await page.goto(base + wheelPath);
+    await page.getByRole("button", { name: "Spin!" }).click();
+    await page.getByRole("status").getByText(/^You spun [1-4]!$/).waitFor();
     await page.goto(base + "/kid-games/games/fixture/");
     await page.waitForFunction(() => window.playedLabel === "learning-works" && window.sideEffectWorked);
     assert.equal(await page.evaluate(async () => (await window.loadBonus()).bonus), 7, "A warmed dynamic import failed offline");

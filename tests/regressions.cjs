@@ -8,6 +8,8 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 
 const suites = [
+  { file: "number-wheel.mjs", timeout: 15000 },
+  { file: "number-wheel-browser.cjs", timeout: 60000, browser: true },
   { file: "house-upholstery-browser.cjs", timeout: 120000, browser: true },
   { file: "storybook-ellie.cjs", timeout: 15000 },
   { file: "storybook-ellie-browser.cjs", timeout: 120000, browser: true },

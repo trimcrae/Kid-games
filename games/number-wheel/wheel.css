@@ -1,0 +1,88 @@
+.number-wheel {
+  background: radial-gradient(ellipse at 15% 0%, #ffebd2, transparent 52%),
+    radial-gradient(ellipse at 100% 65%, #e7e6ff, transparent 58%), #faf4ff;
+  min-height: 100svh;
+}
+.wheel-heading { padding: 0.7rem 1rem 1rem; }
+.wheel-heading h1 {
+  color: #241a47;
+  font-size: clamp(2.3rem, 8vw, 4.3rem);
+  letter-spacing: -0.055em;
+  line-height: 1;
+  margin: .25rem 0 .5rem;
+}
+.wheel-heading p { margin: 0; }
+.wheel-kicker {
+  color: #6230bd;
+  font-size: .76rem;
+  font-weight: 900;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.wheel-panel {
+  width: min(46rem, calc(100% - 2rem));
+  margin: 0 auto 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.6rem, 3vw, 2.5rem);
+  padding: clamp(.8rem, 3vw, 2rem);
+  border-radius: 2rem;
+  background: #fffaf7;
+  border: 2px solid #e6dafb;
+  box-shadow: 0 .65rem 0 #e6dafb, 0 1rem 2.5rem #41247d15;
+}
+.wheel-stage { width: min(100%, 22rem); margin: 0 auto; position: relative; padding-top: 1.15rem; }
+.wheel-rotor { display: block; width: 100%; aspect-ratio: 1; }
+.wheel-pointer {
+  position: absolute;
+  z-index: 1;
+  width: 14%;
+  left: 50%;
+  top: .05rem;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 0 #241a4740);
+}
+#sectors text {
+  font-family: var(--font);
+  font-weight: 900;
+  fill: #241a47;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+.wheel-controls { display: grid; justify-items: center; gap: .65rem; text-align: center; }
+.wheel-result { margin: 0; min-height: 1.35em; font-size: clamp(1.3rem, 5vw, 2rem); font-weight: 900; }
+.wheel-result[data-win] { color: #5321a8; }
+.wheel-spin {
+  width: min(100%, 14rem);
+  min-height: 3.25rem;
+  border: 2px solid #32177c;
+  border-radius: 1rem;
+  background: #6736ca;
+  color: white;
+  box-shadow: 0 4px 0 #32177c;
+  font: 900 1.37rem var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wheel-spin:hover:not([aria-disabled="true"]) { background: #5526af; }
+.wheel-spin:active:not([aria-disabled="true"]) { transform: translateY(3px); box-shadow: 0 1px 0 #32177c; }
+.wheel-spin[aria-disabled="true"] { cursor: wait; background: #62557d; }
+.wheel-range { margin-top: .35rem; display: flex; align-items: center; gap: .65rem; font-weight: 800; }
+.wheel-range select {
+  min-height: 44px;
+  padding: .35rem .6rem;
+  border: 2px solid #9076bb;
+  border-radius: .65rem;
+  background: white;
+  color: #241a47;
+  font: inherit;
+  touch-action: manipulation;
+}
+.wheel-odds { margin: 0; max-width: 24ch; font-size: .91rem; line-height: 1.35; }
+@media (max-width: 600px) {
+  .wheel-panel { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+  .wheel-stage { width: min(100%, 18rem); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

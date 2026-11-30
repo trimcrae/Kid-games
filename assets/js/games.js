@@ -25,6 +25,16 @@
 
 const GAMES = [
   {
+    title: "Number Wheel",
+    emoji: "🎡",
+    blurb: "Spin to pick a random number, starting with 1–4. Count the equal slices and see what a one-in-four chance means. Handy for picking who goes first!",
+    url: "games/number-wheel/",
+    ages: "3+",
+    kids: ["jeannie", "cory", "ellie", "kieran", "shannon", "tristan"],
+    color: "#8054e2",
+    ready: true
+  },
+  {
     title: "Sudoku Garden",
     emoji: "🌷",
     flag: "NEW · Made for Jeannie",
