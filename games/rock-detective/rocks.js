@@ -63,10 +63,10 @@
       id: "hard", title: "💪 Hardness (scratch test)", single: true,
       help: "Find the softest thing that still scratches it.",
       clues: [
-        { key: "h1", label: "🖐️ A fingernail scratches it" },
+        { key: "h1", label: "🖐️ As soft as a fingernail or softer" },
         { key: "h2", label: "🪙 A copper coin scratches it" },
-        { key: "h3", label: "🔩 An iron nail scratches it" },
-        { key: "h4", label: "🪟 It scratches glass" },
+        { key: "h3", label: "🪙 Harder than a copper coin, softer than glass" },
+        { key: "h4", label: "🪟 About as hard as glass or a little harder" },
         { key: "h5", label: "💎 As hard as quartz" },
         { key: "h6", label: "👑 It scratches quartz" }
       ]
@@ -84,7 +84,7 @@
     },
     {
       id: "tests", title: "🧪 Lab tests", single: false,
-      help: "Real geologists carry vinegar and a magnet!",
+      help: "Ask an adult before trying a test on a real rock. Never taste or sniff a found rock.",
       clues: [
         { key: "t-fizz",   label: "🫧 Fizzes in vinegar" },
         { key: "t-magnet", label: "🧲 A magnet sticks" },
@@ -93,8 +93,6 @@
         { key: "t-light",  label: "🪶 Very light for its size" },
         { key: "t-soapy",  label: "🧼 Feels soapy or greasy" },
         { key: "t-marks",  label: "✏️ It marks paper" },
-        { key: "t-smell",  label: "👃 Rotten-egg smell" },
-        { key: "t-salty",  label: "🧂 Tastes salty" },
         { key: "t-double", label: "👀 Makes a double image" },
         { key: "t-glow",   label: "🔦 Glows under UV light" }
       ]
@@ -118,10 +116,10 @@
   // ---- Hardness bands, the way a real field kit works ------------
   // fingernail 2.5 · copper coin 3.5 · iron nail 4.5 · glass 5.5
   var BANDS = [
-    { key: "h1", max: 2.5,      name: "1–2½ · a fingernail scratches it" },
+    { key: "h1", max: 2.5,      name: "1–2½ · as soft as a fingernail or softer" },
     { key: "h2", max: 3.5,      name: "3 · a copper coin scratches it" },
-    { key: "h3", max: 5.49,     name: "4–5 · an iron nail scratches it" },
-    { key: "h4", max: 6.99,     name: "5½–6½ · it scratches glass" },
+    { key: "h3", max: 5.49,     name: "4–5 · harder than a copper coin, softer than glass" },
+    { key: "h4", max: 6.99,     name: "5½–6½ · about as hard as glass or a little harder" },
     { key: "h5", max: 7.99,     name: "7 · as hard as quartz" },
     { key: "h6", max: 10,       name: "8–10 · it scratches quartz" }
   ];
@@ -396,20 +394,20 @@
       c1: "#f7e04a", c2: "#c9a91a", mohs: 2,
       streak: "Pale yellow", lustre: "Resinous, like hard honey",
       breaks: "Brittle — crumbles easily",
-      k: ["g-big", "l-wax", "c-bright", "h1", "s-yellow", "t-smell"],
-      fact: "Blazing yellow crystals that smell like rotten eggs.",
+      k: ["g-big", "l-wax", "c-bright", "h1", "s-yellow"],
+      fact: "Look for bright yellow crystals and a pale yellow streak.",
       forms: "Grows straight out of volcanic gas around hot vents and craters.",
-      more: "It's one of the few minerals that is a <b>single element</b> (just S). Warm it in your hand and the smell gets stronger. 🌋"
+      more: "It's one of the few minerals that is a <b>single element</b> (just S). Pure sulfur has no smell. 🌋"
     },
     {
       name: "Halite", type: "Mineral", pattern: "cubes",
       c1: "#eef0f2", c2: "#d5d0e0", mohs: 2.5,
       streak: "White", lustre: "Glassy",
       breaks: "Perfect cleavage in 3 directions — it breaks into little CUBES",
-      k: ["g-cube", "l-glass", "c-pale", "h1", "s-white", "t-salty"],
-      fact: "Rock SALT — clear cubes, and yes, it tastes salty.",
+      k: ["g-cube", "l-glass", "c-pale", "h1", "s-white"],
+      fact: "Rock salt often forms clear or white cubes.",
       forms: "An ancient sea evaporated and left its salt behind in thick underground beds.",
-      more: "It is exactly the same stuff as the salt on your chips. Because its atoms sit in a cube grid, it <b>breaks into cubes</b> too. (Geologists really do taste it — but never lick a rock you don't know!) 🧂"
+      more: "It is exactly the same stuff as the salt on your chips. Because its atoms sit in a cube grid, it <b>breaks into cubes</b> too. 🧂"
     },
     {
       name: "Galena", type: "Mineral", pattern: "cubes",
