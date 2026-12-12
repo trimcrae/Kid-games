@@ -1,6 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses} from "./rigid-playback.mjs?v=20261212-rigid1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses} from "./rigid-playback.mjs?v=20261212-rigid2";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -55,11 +55,12 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-rigid1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-rigid2").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
         tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode});
+        by("flight-layer").replaceChildren();delete stage.dataset.flatRest;
         if(state)tray.settle(state.dice,state.held,settledPose);
       }catch{flatMode();}
     };
@@ -119,6 +120,7 @@ function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
   by("lobby").hidden=Boolean(state); game.hidden=!state;
   by("restart").hidden=!state;
+  if(!state||(!state.rolls&&!shuffling)){by("flight-layer").replaceChildren();delete stage.dataset.flatRest;}
   if(!state)return;
   const end=done(), wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
@@ -199,14 +201,15 @@ rollButton.addEventListener("click",async ()=>{
     persist();
     motion.waiting=false;render();
     const scene=tray, easeMotion=reduced();
-    stage.dataset.toss=easeMotion?"reduced":"full";
     if(easeMotion){
+      stage.dataset.toss="reduced";
       stage.dataset.presentation="reduced";
       scene?.settle(state.dice,state.held,settledPose);
       await new Promise(r=>setTimeout(r,175));
     }else if(!scene||touchScreen.matches||onAppleTouch){
       await animateCompositor({layer:by("flight-layer"),stage,tray:scene,plan:result,held,impact:sound.impact});
     }else{
+      stage.dataset.toss="full";
       const duration=playbackMs(result);
       await Promise.race([
         scene.playPhysics(result,held,duration),

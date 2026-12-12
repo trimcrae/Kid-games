@@ -1,6 +1,7 @@
+import {makeSprite} from "./phone-dice.mjs?v=20261212-rigid2";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
-const workerURL=new URL("./physics-worker.js?v=20261212-rigid1",import.meta.url);
+const workerURL=new URL("./physics-worker.js?v=20261212-rigid2",import.meta.url);
 const vendorURL=new URL("./vendor/cannon-0.6.2.min.js",import.meta.url);
 function mainThreadSolver(){
   if(!mainSolver)mainSolver=(async()=>{
@@ -11,7 +12,7 @@ function mainThreadSolver(){
         document.head.append(tag);
       });
     }
-    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-rigid1");
+    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-rigid2");
     return (held,previous)=>rollWithRetries(window.CANNON,held,previous);
   })().catch(e=>{mainSolver=null;throw e;});
   return mainSolver;
@@ -80,37 +81,70 @@ function transform(p){
   const [x,y,side,m]=p,scale=side/40;
   return "translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+scale.toFixed(4)+") matrix3d("+m.map(v=>v.toFixed(5)).join(",")+")";
 }
-export function animateCompositor({layer,stage,tray,plan,held,impact}){
-  const count=plan.poses.length/35, duration=playbackMs(plan);
+export async function animateCompositor({layer,stage,tray,plan,held,impact}){
+  const count=plan.poses.length/35, samples=Math.min(97,count), duration=playbackMs(plan);
   const toScreen=tray?.projectPose??((...pose)=>fallbackProjection(stage,...pose));
-  stage.dataset.presentation="compositor";
-  tray?.hideMoving(held,true);
-  let frames=[];
+  const tracks=[],decodes=[],retire=[];
   for(let index=0;index<5;index++){
     if(held[index])continue;
-    const cube=makeCube(), list=[];
-    for(let i=0;i<count;i++){
-      const base=i*35+index*7;
-      list.push({offset:i/(count-1),transform:transform(toScreen(...plan.poses.subarray(base,base+7)))});
+    layer.querySelector('[data-seat="'+index+'"]')?.remove();
+    const set=document.createElement('span');set.dataset.seat=String(index);layer.append(set);
+    retire.push(set);
+    const track=[],ground=[];
+    for(let i=0;i<samples;i++){
+      const k=Math.round(i/(samples-1)*(count-1))*35+index*7;
+      const pose=[...plan.poses.subarray(k,k+7)];
+      track.push(toScreen(...pose));
+      const p=toScreen(pose[0],.02,pose[2],...pose.slice(3));
+      ground.push([p[0],p[1],Math.max(.36,1-(pose[1]-.57)*.35),p[2]/38]);
     }
-    layer.append(cube);frames.push([cube,list]);
+    let atlas=null;
+    try{atlas=makeSprite(track);}catch{}
+    if(atlas){
+      const die=document.createElement("span");die.className="flying-cube solid";
+      die.append(atlas.sprite);set.append(die);
+      const decode=new Image();decode.src=atlas.url;
+      if(decode.decode)decodes.push(decode.decode().catch(()=>{}));
+      const frames=track.map(([x,y,side],i)=>({offset:i/(samples-1),transform:"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+(side/34).toFixed(4)+")"}));
+      tracks.push([die,"transform",frames]);
+      tracks.push([atlas.sprite,"backgroundPosition",atlas.frames]);
+    }else{
+      const die=makeCube();set.append(die);
+      tracks.push([die,"transform",track.map((p,i)=>({offset:i/(samples-1),transform:transform(p)}))]);
+    }
+    const shade=document.createElement("span");shade.className="fly-shadow";set.prepend(shade);
+    tracks.unshift([shade,"transform",ground.map(([x,y,a,b],i)=>({offset:i/(samples-1),transform:"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+b.toFixed(3)+")",opacity:a}))]);
   }
+  if(decodes.length)await Promise.race([Promise.all(decodes),new Promise(r=>setTimeout(r,300))]);
+  stage.dataset.presentation="compositor";stage.dataset.toss="full";
+  tray?.hideMoving(held,true);
   const impacts=plan.impactTimes.map(([time,strength])=>setTimeout(()=>impact(strength),Math.min(duration,time/plan.duration*duration)));
-  const rule=document.createElement("style");
-  const token="rigid"+Date.now().toString(36);
-  const tracks=frames.map(([cube,frame],i)=>{
-    if(typeof cube.animate==="function"){
-      try{return cube.animate(frame,{duration,easing:"linear",fill:"both"}).finished.catch(()=>{});}catch{}
+  const rule=document.createElement("style"),token="rigid"+Date.now().toString(36);
+  const running=tracks.map(([el,property,frames],i)=>{
+    if(!el.parentNode)layer.append(el);
+    if(typeof el.animate==="function"){
+      try{return el.animate(frames,{duration,easing:"linear",fill:"both"}).finished.catch(()=>{});}catch{}
     }
-    const name=token+"_"+i;
-    rule.textContent+="@keyframes "+name+"{"+frame.map(k=>(k.offset*100).toFixed(4)+"%{transform:"+k.transform+"}").join("")+"}";
-    cube.style.animation=name+" "+duration+"ms linear both";
-    return new Promise(resolve=>cube.addEventListener("animationend",resolve,{once:true}));
+    const name=token+"_"+i, css=property==="backgroundPosition"?"background-position":property;
+    rule.textContent+="@keyframes "+name+"{"+frames.map(k=>(k.offset*100).toFixed(4)+"%{"+css+":"+k[property]+(k.opacity!==undefined?";opacity:"+k.opacity:"")+"}").join("")+"}";
+    el.style.animation=name+" "+duration+"ms "+(property==="backgroundPosition"?"steps(1,end)":"linear")+" both";
+    return new Promise(resolve=>el.addEventListener("animationend",resolve,{once:true}));
   });
   if(rule.textContent)document.head.append(rule);
   let timeout;
-  return Promise.race([Promise.all(tracks),new Promise(resolve=>{timeout=setTimeout(resolve,duration+130);})]).finally(()=>{
-    clearTimeout(timeout);impacts.forEach(clearTimeout);rule.remove();layer.replaceChildren();tray?.hideMoving(held,false);
+  return Promise.race([Promise.all(running),new Promise(resolve=>{timeout=setTimeout(resolve,duration+130);})]).finally(()=>{
+    clearTimeout(timeout);impacts.forEach(clearTimeout);rule.remove();
+    if(tray){retire.forEach(s=>s.remove());tray.hideMoving(held,false);}
+    else{
+      for(const [el,property,frames] of tracks){
+        const end=frames[frames.length-1];
+        el.style[property]=end[property];
+        if(end.opacity!==undefined)el.style.opacity=String(end.opacity);
+        el.getAnimations().forEach(a=>a.cancel());
+        el.style.animation="";
+      }
+      stage.dataset.flatRest='true';
+    }
   });
 }
 export function finalPoses(plan,held,previous){

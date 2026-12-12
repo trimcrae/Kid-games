@@ -1,6 +1,7 @@
 
 const { chromium, webkit } = require('playwright-core');
 const webKit=process.env.YAHTZEE_WEBKIT==='1';
+const live=process.env.YAHTZEE_LIVE_URL;
 const { createServer } = require('node:http');
 const { createReadStream, statSync } = require('node:fs');
 const { resolve, sep, extname } = require('node:path');
@@ -21,10 +22,10 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
 
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
-  const url='http://127.0.0.1:'+server.address().port+'/games/yahtzee/';
+  const url=live||('http://127.0.0.1:'+server.address().port+'/games/yahtzee/');
   const browser=webKit?await webkit.launch({headless:true}):await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
-    for (const mode of webKit?['phone','fallback']:['desktop','phone','fallback']) {
+    for (const mode of live?['phone','warm']:webKit?['phone','fallback']:['desktop','phone','fallback']) {
       const mobile=mode!=='desktop';
       const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1'}:{viewport:{width:1366,height:900}});
       const errors=[];
@@ -34,7 +35,18 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
         const get=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(key,...args){return /^webgl/.test(key)?null:get.call(this,key,...args);};
       });
-      await page.goto(url);
+      if(mode==='warm'){
+        await page.goto(new URL('../../',url).href);
+        const tile=page.locator('a[href*="games/yahtzee/"]').first();
+        await tile.click({timeout:15000});
+      }else await page.goto(url);
+      if(live){
+        for(let attempt=0;attempt<7;attempt++){
+          if(await page.locator('script[src*="rigid2"]').count())break;
+          if(attempt===6)throw Error('Expected live build is not visible.');
+          await new Promise(r=>setTimeout(r,5500));await page.reload();
+        }
+      }
       await page.locator('#count').selectOption('2');
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.locator('#stage').waitFor({state:'visible'});
@@ -45,12 +57,14 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       assert.ok(fit.bottom<=fit.h,mode+' action dock not visible: '+JSON.stringify(fit));
       assert.equal(await page.locator('#lobby').isVisible(),false);
       const roll=page.locator('#roll');
+      const clickedAt=Date.now();
       await roll.click();
       await page.locator('#stage[data-toss="full"]').waitFor({state:'visible',timeout:10000});
       assert.equal(await page.locator('#score-open').isDisabled(),true);
       assert.equal(await page.locator('#roll').innerText(),'Rolling…');
       if(mobile){
-        await page.locator('#flight-layer .flying-cube').first().waitFor({state:'visible',timeout:5000});
+        await page.locator('#flight-layer .flying-cube.solid').first().waitFor({state:'visible',timeout:5000});
+        console.log(mode+' tap to first painted transform (test runner): '+(Date.now()-clickedAt)+' ms');
         const stamp=await page.evaluate(()=>performance.now());
         const transform=await page.locator('#flight-layer .flying-cube').first().evaluate(x=>getComputedStyle(x).transform);
         assert.notEqual(transform,'none');
@@ -62,8 +76,9 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else{
         await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3);
       }
-      if(mode==='phone')await page.screenshot({path:'/tmp/yahtzee-aurora-phone-roll.png'});
+      if(mobile&&mode!=='fallback'){await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-roll.png'});await page.waitForTimeout(210);if(await page.locator('#stage[data-toss]').count())await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-later.png'});}
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:8000});
+      if(mode==='fallback')assert.equal(await page.locator('#flight-layer .flying-cube.solid').count(),5);
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
       assert.match(initial,/^[1-6]$/);

@@ -3,7 +3,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{background:#131c28}
 body{min-height:100vh;margin:0;color:var(--white);font:16px/1.45 var(--body);isolation:isolate}
-.observatory{position:fixed;z-index:-1;inset:0;background:#101b2a url('observatory.webp?v=20261212-rigid1') center 42%/cover no-repeat;pointer-events:none}
+.observatory{position:fixed;z-index:-1;inset:0;background:#101b2a url('observatory.webp?v=20261212-rigid2') center 42%/cover no-repeat;pointer-events:none}
 .observatory::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#07111bd6 0%,#07111b49 18%,#07111b06 44%,#0a0c14a8 74%,#070c14f5 100%),radial-gradient(ellipse at 49% 35%,transparent 40%,#08101b64 85%);}
 .room{width:min(1520px,100%);margin:auto;padding:0 clamp(14px,4vw,62px) max(12px,env(safe-area-inset-bottom));}
 h1,h2,h3,p{margin-top:0}a{color:inherit}a,button,summary{touch-action:manipulation}
@@ -88,3 +88,10 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 .flying-cube .tile:nth-child(2n){background:linear-gradient(145deg,#f4dec0,#d9b28e)}
 .flying-cube .tile i{background:#273235}
 .stage[data-presentation="compositor"][data-toss="full"] .die[aria-pressed="false"] .cube{visibility:hidden}
+
+.flying-cube.solid{width:72px;height:72px;left:-36px;top:-36px;transform-style:flat;-webkit-transform-style:flat;filter:drop-shadow(0 1px 1px #2d22195e)}
+.cube-sprite{position:absolute;inset:0;background-repeat:no-repeat}
+.fly-shadow{position:absolute;left:-22px;top:-11px;width:44px;height:22px;border-radius:50%;background:radial-gradient(ellipse,#07121991,transparent 68%);pointer-events:none;will-change:transform,opacity}
+
+.stage[data-flat-rest] .die .cube{visibility:hidden}
+#flight-layer>[data-seat]{visibility:visible}
