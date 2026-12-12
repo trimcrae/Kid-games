@@ -22,3 +22,14 @@ test('scales selected recipes and validates the structured import format',()=>{
   assert.throws(()=>parseLine('1/0 | cups | water'));
   assert.throws(()=>parseLine('1 | cups'));
 });
+
+test('scales compact units and package counts without merging package sizes',()=>{
+  const r=recipe('a',4,'400g tofu','2 (15 oz) cans chickpeas','1 | can | chickpeas (28 oz)','1/2tsp pepper');
+  const labels=aggregate([r],{a:8}).map(x=>x.label);
+  for(const wanted of ['800 g tofu','4 cans chickpeas (15 oz)','2 cans chickpeas (28 oz)','1 tsp pepper'])assert.ok(labels.includes(wanted),wanted);
+});
+test('flags ambiguous changed quantities, but not ordinary to-taste additions',()=>{
+  const r=recipe('a',4,'1–2 tbsp olive oil','salt to taste');
+  assert.deepEqual(aggregate([r],{a:8}).map(x=>x.label),['1–2 tbsp olive oil (check quantity: not scaled)','salt to taste']);
+  assert.deepEqual(aggregate([r],{a:4}).map(x=>x.label),['1–2 tbsp olive oil','salt to taste']);
+});

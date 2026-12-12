@@ -43,7 +43,17 @@ function ingredient(name, amount=null, unit='', original='') {
 }
 export function parseLine(value) {
   const raw=clean(value.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, ''));
-  const s=fractionText(raw);
+  let s=fractionText(raw);
+  if (!s.includes('|')) {
+    // Insert one separator for compact, unambiguous kitchen units only.
+    s=s.replace(/^((?:\d+\s+)?\d+\/\d+|\d+(?:\.\d+)?|\.\d+)(?=(?:kg|g|ml|l|oz|lb|tsp|tbsp)\.?\s)/i,'$1 ');
+    // Preserve package size in the shopping name, while scaling the can count.
+    const pack=s.match(/^(\d+)\s*\((\d+(?:\.\d+)?)[ -]*((?:fl\s+)?oz|g|ml)\)\s*cans?\s+(.+)$/i);
+    if (pack) {
+      const count=qty(pack[1]);
+      if (count!==null) return ingredient(pack[4]+' ('+pack[2]+' '+simplify(pack[3])+')',count,'can');
+    }
+  }
   if (s.includes('|')) {
     const fields=s.split('|').map(clean);
     if (fields.length !== 3 || !fields[2]) throw new Error('Use amount | unit | ingredient on each line with a “|”.');
@@ -92,14 +102,15 @@ export function aggregate(recipes, selected) {
     for(const i of r.ingredients) {
       const key=canonical(i.name), u=unitFor(i.unit), measured=i.amount!==null;
       const id=JSON.stringify([key,measured?u.family:'unmeasured',i.original||'']);
-      if(!map.has(id))map.set(id,{id,key,name:i.name,u,a:measured?0:null,original:i.original||'',seen:new Set(),largest:0});
+      if(!map.has(id))map.set(id,{id,key,name:i.name,u,a:measured?0:null,original:i.original||'',seen:new Set(),largest:0,review:false});
       const g=map.get(id);g.seen.add(r.title);
+      if(!measured && n!==r.serves && /^[\d.½⅓⅔¼¾⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚]/.test(i.original||i.name))g.review=true;
       if(measured){g.a+=i.amount*u.factor*n/r.serves; if(u.factor>=g.largest){g.u=u;g.largest=u.factor;}}
     }
   }
   return [...map.values()].map(g=>{
     const a=g.a===null?null:g.a/g.u.factor;
-    const label=g.original || amountLabel(a,g.u,g.name,g.key);
+    const label=(g.original || amountLabel(a,g.u,g.name,g.key))+(g.review?' (check quantity: not scaled)':'');
     return {id:g.id,label,signature:label,section:aisle(g.name),recipes:[...g.seen]};
   }).sort((a,b)=>a.section.localeCompare(b.section)||a.label.replace(/^[0-9. /]+\s+/,'').localeCompare(b.label.replace(/^[0-9. /]+\s+/,'')));
 }
@@ -118,6 +129,10 @@ function readState(){
     const s=JSON.parse(localStorage.getItem(KEY));
     if(!s || !Array.isArray(s.custom))throw Error();
     const custom=s.custom.filter(r=>r && /^local-/.test(r.id) && typeof r.title==='string' && Number.isInteger(r.serves) && r.serves>0 && r.serves<=60 && Array.isArray(r.ingredients) && r.ingredients.every(i=>i&&typeof i.name==='string' && typeof i.unit==='string' && (i.amount===null || Number.isFinite(i.amount))));
+    // Read legacy recipe text with the current parser without deleting or replacing user input.
+    for(const r of custom) if(typeof r.source==='string') {
+      try {const lines=r.source.split('\n').map(s=>s.trim()).filter(Boolean);if(lines.length)r.ingredients=lines.map(parseLine);}catch{/* keep the saved ingredients */}
+    }
     const picks=Object.create(null), checked=Object.create(null);
     for (const r of [...starter,...custom]) {const n=s.picks?.[r.id]; if(Number.isInteger(n)&&n>=1&&n<=60)picks[r.id]=n;}
     if (s.checked && typeof s.checked==='object') for (const k of Object.keys(s.checked)) if(typeof s.checked[k]==='string')checked[k]=s.checked[k];
