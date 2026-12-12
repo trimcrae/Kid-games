@@ -36,6 +36,17 @@ jobs:
       - name: Select installed Chromium
         run: |
           node -e 'const { chromium } = require("playwright-core"); const fs = require("node:fs"); const executable = chromium.executablePath(); fs.accessSync(executable, fs.constants.X_OK); fs.appendFileSync(process.env.GITHUB_ENV, `CHROMIUM_PATH=${executable}\n`);'
+      - name: Check Yahtzee at desktop and phone sizes
+        timeout-minutes: 4
+        run: node yahtzee-aurora.cjs
+      - name: Keep Yahtzee phone previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yahtzee-phone-previews
+          path: /tmp/yahtzee-aurora-phone-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       # Fail early on the new game and make its screenshots available while
       # the broader arcade gate continues. The aggregate gate still runs all suites.
       - name: Check Sudoku interactions
