@@ -42,7 +42,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="rigid2"]').count())break;
+          if(await page.locator('script[src*="solid1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -57,6 +57,8 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       assert.ok(fit.bottom<=fit.h,mode+' action dock not visible: '+JSON.stringify(fit));
       assert.equal(await page.locator('#lobby').isVisible(),false);
       const roll=page.locator('#roll');
+      let movingNode=null,movingImage=null;
+      if(mobile){await page.locator('#flight-layer [data-seat="0"] .solid').waitFor({state:'visible'});assert.equal(await page.locator('#stage').getAttribute('data-phone-dice'),'true');}
       const clickedAt=Date.now();
       await roll.click();
       await page.locator('#stage[data-toss="full"]').waitFor({state:'visible',timeout:10000});
@@ -73,16 +75,24 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
           return x&&performance.now()-stamp>145&&getComputedStyle(x).transform!==transform;
         },{stamp,transform},{timeout:5000});
         assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'compositor');
+        movingNode=await page.locator('#flight-layer [data-seat="0"] .solid').elementHandle();
+        movingImage=await movingNode.evaluate(el=>getComputedStyle(el.firstElementChild).backgroundImage);
       }else{
         await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3);
       }
       if(mobile&&mode!=='fallback'){await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-roll.png'});await page.waitForTimeout(210);if(await page.locator('#stage[data-toss]').count())await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-later.png'});}
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:8000});
-      if(mode==='fallback')assert.equal(await page.locator('#flight-layer .flying-cube.solid').count(),5);
+      if(mobile){
+        assert.equal(await page.locator('#flight-layer .flying-cube.solid').count(),5);
+        assert.equal(await movingNode.evaluate(el=>el.isConnected&&document.querySelector('#flight-layer [data-seat="0"] .solid')===el),true,mode+' swapped the die at landing');
+        assert.equal(await movingNode.evaluate(el=>getComputedStyle(el.firstElementChild).backgroundImage),movingImage,mode+' swapped the sprite sheet at landing');
+        if(mode!=='fallback')await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png'});
+      }
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
       assert.match(initial,/^[1-6]$/);
       await die.click();
+      assert.equal(await die.getAttribute('aria-pressed'),'true',mode+' did not hold the tapped die');
       await roll.click();
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:8000});
       assert.equal(await die.getAttribute('data-face'),initial,mode+' held die changed');

@@ -1,6 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses} from "./rigid-playback.mjs?v=20261212-rigid2";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-solid1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -18,8 +18,10 @@ function cheer(){
   cheerTimer=setTimeout(clearCheer,1350);
 }
 const touchScreen=matchMedia("(pointer: coarse) and (hover: none)"), preference="mcrae-yahtzee-motion";
+const layer=by("flight-layer");
 const onAppleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const sheet=by("score-dialog"), settings=by("settings"), scoreOpen=by("score-open"), motionButton=by("motion"), settingsOpen=by("settings-open");
+const composited=()=>!tray||touchScreen.matches||onAppleTouch;
 const reduced=()=>read(preference)==="reduced";
 function syncMotion(){
   motionButton.textContent=reduced()?"Animation: Reduced":"Animation: Full";
@@ -55,18 +57,36 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-rigid2").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-solid1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
         tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode});
-        by("flight-layer").replaceChildren();delete stage.dataset.flatRest;
-        if(state)tray.settle(state.dice,state.held,settledPose);
+        if(state&&!shuffling)drawTray();
       }catch{flatMode();}
     };
     if(!shuffling)mountTray();
   }).catch(flatMode);
 }
+function drawTray(){
+  if(!state||state.handoff||done()||by("rolling").hidden||shuffling)return;
+  const overlay=composited();
+  tray?.settle(state.dice,state.held,settledPose,overlay);
+  if(overlay)renderPhoneRest({layer,stage,tray,values:state.dice,held:state.held,final:settledPose});
+  else{delete stage.dataset.phoneDice;if(layer.childElementCount)layer.replaceChildren();}
+}
+if(typeof ResizeObserver==="function"){
+  const reposition=new ResizeObserver(drawTray);reposition.observe(stage);
+}
+stage.addEventListener("click",e=>{
+  if(!stage.dataset.phoneDice||shuffling||e.target.closest?.(".die"))return;
+  const bounds=stage.getBoundingClientRect(),x=e.clientX-bounds.left,y=e.clientY-bounds.top;
+  const candidates=[...layer.children].map(item=>{
+    const [cx,cy,r]=(item.dataset.hit||"").split(",").map(Number);
+    return {i:Number(item.dataset.seat),r,d:Math.hypot(cx-x,cy-y)};
+  }).filter(d=>d.d<=d.r).sort((a,b)=>a.d-b.d);
+  if(candidates.length)hold(candidates[0].i);
+});
 function hold(i){
   if(shuffling||!state?.rolls||state.rolls===3||state.handoff||done())return;
   sound.prepare();state.held[i]=!state.held[i];sound.lock(state.held[i]);persist();render();
@@ -120,8 +140,7 @@ function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
   by("lobby").hidden=Boolean(state); game.hidden=!state;
   by("restart").hidden=!state;
-  if(!state||(!state.rolls&&!shuffling)){by("flight-layer").replaceChildren();delete stage.dataset.flatRest;}
-  if(!state)return;
+  if(!state){layer.replaceChildren();delete stage.dataset.phoneDice;return;}
   const end=done(), wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
   const ready=state.rolls>0&&!wait&&!end&&!shuffling;
@@ -148,7 +167,7 @@ function render(message=""){
   by("dice-info").textContent=shuffling?(motion?.waiting?"Setting up the roll":"Dice in motion"):state.held.filter(Boolean).length+" held · "+left+" "+(left===1?"roll":"rolls")+" left";
   by("live-total").textContent=end?high:total(player).total;
   by("restart").disabled=shuffling;
-  if(!shuffling&&!wait&&!end)tray?.settle(state.dice,state.held,settledPose);
+  if(wait||end)layer.replaceChildren();else if(!shuffling)drawTray();
   dice.forEach(({b,paint,label},i)=>{
     const n=(shuffling&&motion?motion.previous:state.dice)[i], held=state.held[i];
     b.dataset.face=String(n);[n||i+1,n%6+1,(n+1)%6+1,6,5,3].forEach(paint);label.textContent=held?"Held "+n:!n?"Die "+(i+1):shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold "+n;
@@ -204,10 +223,10 @@ rollButton.addEventListener("click",async ()=>{
     if(easeMotion){
       stage.dataset.toss="reduced";
       stage.dataset.presentation="reduced";
-      scene?.settle(state.dice,state.held,settledPose);
+      scene?.settle(state.dice,state.held,settledPose,composited());
       await new Promise(r=>setTimeout(r,175));
-    }else if(!scene||touchScreen.matches||onAppleTouch){
-      await animateCompositor({layer:by("flight-layer"),stage,tray:scene,plan:result,held,impact:sound.impact});
+    }else if(composited()){
+      await animateCompositor({layer,stage,tray:scene,plan:result,held,impact:sound.impact});
     }else{
       stage.dataset.toss="full";
       const duration=playbackMs(result);

@@ -145,7 +145,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   }
   const landedZ=[-.15,.23,-.22,.33,-.08];
   const landedX=[-.08,.13,-.11,.08,-.10];
-  function settle(values,held,final=null){
+  function settle(values,held,final=null,hideDice=false){
     if(dead)return;
     for(let i=0;i<5;i++){
       const d=cubes[i], h=Boolean(held[i]), n=values[i];
@@ -156,7 +156,8 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
         locate(d,positions[i]+(h?0:landedX[i]),size/2,h?1.68:landedZ[i]);
       }
       d.die.material.color.setHex(h?0xffcc75:n?0xffead0:0xd9bfa6);
-      d.marker.visible=h;
+      d.group.visible=d.shadow.visible=!hideDice;
+      d.marker.visible=h&&!hideDice;
     }
     resize();draw();
   }

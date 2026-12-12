@@ -1,7 +1,7 @@
-import {makeSprite} from "./phone-dice.mjs?v=20261212-rigid2";
+import {makeSprite} from "./phone-dice.mjs?v=20261212-solid1";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
-const workerURL=new URL("./physics-worker.js?v=20261212-rigid2",import.meta.url);
+const workerURL=new URL("./physics-worker.js?v=20261212-solid1",import.meta.url);
 const vendorURL=new URL("./vendor/cannon-0.6.2.min.js",import.meta.url);
 function mainThreadSolver(){
   if(!mainSolver)mainSolver=(async()=>{
@@ -12,7 +12,7 @@ function mainThreadSolver(){
         document.head.append(tag);
       });
     }
-    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-rigid2");
+    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-solid1");
     return (held,previous)=>rollWithRetries(window.CANNON,held,previous);
   })().catch(e=>{mainSolver=null;throw e;});
   return mainSolver;
@@ -77,6 +77,47 @@ function fallbackProjection(stage,x,y,z,qx,qy,qz,qw){
   return [w*.5+x*unit,h*.57+(s*z-c*y)*unit,unit*1.14,m];
 }
 export const playbackMs=roll=>Math.max(1650,Math.min(4100,roll.duration*785));
+const faceNormals=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
+const parked=[-3.92,-1.96,0,1.96,3.92];
+const laneX=[-.08,.13,-.11,.08,-.10],laneZ=[-.15,.23,-.22,.33,-.08];
+function restingPose(value,held,final,i){
+  if(final&&!held)return final;
+  const v=value||[2,5,3,6,4][i],n=faceNormals[v],w=Math.sqrt((1+n[1])*.5);
+  const rot=w<.000001?[1,0,0,0]:[-n[2]/(2*w),0,n[0]/(2*w),w];
+  const yaw=((i-2)*.083+(held?.13:0))*.5,a=Math.cos(yaw),b=Math.sin(yaw);
+  const q=[a*rot[0]+b*rot[2],b*rot[3],a*rot[2]-b*rot[0],a*rot[3]];
+  return [parked[i]+(held?0:laneX[i]),.575,held?1.68:laneZ[i],...q];
+}
+const poseKey=(stage,tray,pose,finish)=>[stage.clientWidth,stage.clientHeight,Number(Boolean(tray)),finish,...pose.map(v=>v.toFixed(4))].join(':');
+const placement=([x,y,side],edge)=>"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+(side/edge).toFixed(4)+")";
+const hitArea=([x,y,s])=>[x,y,s*.74].map(v=>v.toFixed(2)).join(",");
+function atlasCube(atlas){
+  const die=document.createElement("span");die.className="flying-cube solid";
+  die.style.setProperty("--atlas-tile",atlas.tile+"px");die.append(atlas.sprite);return die;
+}
+function shadowAt(toScreen,pose){
+  const p=toScreen(pose[0],.02,pose[2],...pose.slice(3));
+  return {transform:"translate3d("+p[0].toFixed(2)+"px,"+p[1].toFixed(2)+"px,0) scale("+(p[2]/38).toFixed(3)+")",opacity:Math.max(.29,1-(pose[1]-.57)*.38)};
+}
+export function renderPhoneRest({layer,stage,tray,values,held,final}){
+  if(!stage.clientWidth||!stage.clientHeight)return;
+  const toScreen=tray?.projectPose??((...p)=>fallbackProjection(stage,...p));
+  stage.dataset.phoneDice="true";
+  for(let i=0;i<5;i++){
+    const p=restingPose(values[i],held[i],final?.[i],i),f=held[i]?"held":values[i]?"ivory":"idle",key=poseKey(stage,tray,p,f);
+    const previous=layer.querySelector('[data-seat="'+i+'"]');
+    if(previous?.dataset.poseKey===key)continue;
+    const item=document.createElement('span');item.dataset.seat=String(i);item.dataset.poseKey=key;
+    const projected=toScreen(...p),cast=shadowAt(toScreen,p),shade=document.createElement('span');shade.className="fly-shadow";
+    item.dataset.hit=hitArea(projected);
+    shade.style.transform=cast.transform;shade.style.opacity=String(cast.opacity);
+    let atlas=null;try{atlas=makeSprite([projected],f);}catch{}
+    const cube=atlas?atlasCube(atlas):makeCube();
+    cube.style.transform=atlas?placement(projected,atlas.edge):transform(projected);
+    item.append(shade,cube);
+    if(previous)previous.replaceWith(item);else layer.append(item);
+  }
+}
 function transform(p){
   const [x,y,side,m]=p,scale=side/40;
   return "translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+scale.toFixed(4)+") matrix3d("+m.map(v=>v.toFixed(5)).join(",")+")";
@@ -84,28 +125,25 @@ function transform(p){
 export async function animateCompositor({layer,stage,tray,plan,held,impact}){
   const count=plan.poses.length/35, samples=Math.min(97,count), duration=playbackMs(plan);
   const toScreen=tray?.projectPose??((...pose)=>fallbackProjection(stage,...pose));
-  const tracks=[],decodes=[],retire=[];
+  const tracks=[],decodes=[];
   for(let index=0;index<5;index++){
     if(held[index])continue;
     layer.querySelector('[data-seat="'+index+'"]')?.remove();
     const set=document.createElement('span');set.dataset.seat=String(index);layer.append(set);
-    retire.push(set);
-    const track=[],ground=[];
+    const track=[],ground=[],poses=[];
     for(let i=0;i<samples;i++){
       const k=Math.round(i/(samples-1)*(count-1))*35+index*7;
       const pose=[...plan.poses.subarray(k,k+7)];
-      track.push(toScreen(...pose));
-      const p=toScreen(pose[0],.02,pose[2],...pose.slice(3));
-      ground.push([p[0],p[1],Math.max(.36,1-(pose[1]-.57)*.35),p[2]/38]);
+      poses.push(pose);track.push(toScreen(...pose));ground.push(shadowAt(toScreen,pose));
     }
     let atlas=null;
     try{atlas=makeSprite(track);}catch{}
+    set.dataset.poseKey=poseKey(stage,tray,poses.at(-1),"ivory");set.dataset.hit=hitArea(track.at(-1));
     if(atlas){
-      const die=document.createElement("span");die.className="flying-cube solid";
-      die.append(atlas.sprite);set.append(die);
+      const die=atlasCube(atlas);set.append(die);
       const decode=new Image();decode.src=atlas.url;
       if(decode.decode)decodes.push(decode.decode().catch(()=>{}));
-      const frames=track.map(([x,y,side],i)=>({offset:i/(samples-1),transform:"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+(side/34).toFixed(4)+")"}));
+      const frames=track.map((p,i)=>({offset:i/(samples-1),transform:placement(p,atlas.edge)}));
       tracks.push([die,"transform",frames]);
       tracks.push([atlas.sprite,"backgroundPosition",atlas.frames]);
     }else{
@@ -113,11 +151,11 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
       tracks.push([die,"transform",track.map((p,i)=>({offset:i/(samples-1),transform:transform(p)}))]);
     }
     const shade=document.createElement("span");shade.className="fly-shadow";set.prepend(shade);
-    tracks.unshift([shade,"transform",ground.map(([x,y,a,b],i)=>({offset:i/(samples-1),transform:"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+b.toFixed(3)+")",opacity:a}))]);
+    tracks.unshift([shade,"transform",ground.map((appearance,i)=>({offset:i/(samples-1),...appearance}))]);
   }
   if(decodes.length)await Promise.race([Promise.all(decodes),new Promise(r=>setTimeout(r,300))]);
   stage.dataset.presentation="compositor";stage.dataset.toss="full";
-  tray?.hideMoving(held,true);
+  stage.dataset.phoneDice="true";
   const impacts=plan.impactTimes.map(([time,strength])=>setTimeout(()=>impact(strength),Math.min(duration,time/plan.duration*duration)));
   const rule=document.createElement("style"),token="rigid"+Date.now().toString(36);
   const running=tracks.map(([el,property,frames],i)=>{
@@ -134,16 +172,10 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
   let timeout;
   return Promise.race([Promise.all(running),new Promise(resolve=>{timeout=setTimeout(resolve,duration+130);})]).finally(()=>{
     clearTimeout(timeout);impacts.forEach(clearTimeout);rule.remove();
-    if(tray){retire.forEach(s=>s.remove());tray.hideMoving(held,false);}
-    else{
-      for(const [el,property,frames] of tracks){
-        const end=frames[frames.length-1];
-        el.style[property]=end[property];
-        if(end.opacity!==undefined)el.style.opacity=String(end.opacity);
-        el.getAnimations().forEach(a=>a.cancel());
-        el.style.animation="";
-      }
-      stage.dataset.flatRest='true';
+    for(const [el,property,frames] of tracks){
+      const end=frames[frames.length-1];el.style[property]=end[property];
+      if(end.opacity!==undefined)el.style.opacity=String(end.opacity);
+      el.getAnimations?.().forEach(a=>a.cancel());el.style.animation="";
     }
   });
 }
