@@ -2,8 +2,13 @@
 /* Gameplay uses real rigid-body outcomes. All faces share the same box shape.
  * Starting orientations are independent uniform rotations, so arbitrary
  * orientation/edge preferences cannot prefer labels on otherwise identical faces. */
-const dt=1/120, stride=3, maxSteps=590;
-const half=.575;
+const dt=1/120, stride=3, maxSteps=640;
+// Shared playable dimensions, in scene units. The renderer builds the same
+// rim and uses this same die size, so no collision takes place in empty space.
+export const trayDimensions=Object.freeze({widthScale:1.14,depthScale:1.55,dieEdge:.99,railHeight:.425});
+const {widthScale:W,depthScale:D,dieEdge,railHeight}=trayDimensions;
+const half=dieEdge/2, rx=5.37*W, rz=2.145*D, corner=.78;
+export const holdZ=2.56;
 const normals=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
 export const stations=[-3.92,-1.96,0,1.96,3.92];
 function orientation(random){
@@ -19,10 +24,35 @@ export function topFace(C,quat){
   }
   return {number,up};
 }
+// A symmetrical chamfered hull retains all six flat resting faces, while
+// allowing an edge to round over on the felt rather than snag as a sharp box.
+let hull, hullEngine;
+function dieHull(C){
+  if(hullEngine===C)return hull;
+  const a=half,b=half-.075, pts=[];
+  for(let outer=0;outer<3;outer++)for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){
+    pts.push([x,y,z].map((sign,k)=>sign*(k===outer?a:b)));
+  }
+  const vertices=pts.map(point=>new C.Vec3(...point)), polygons=[];
+  for(const x of [-1,0,1])for(const y of [-1,0,1])for(const z of [-1,0,1]){
+    if(!(x||y||z))continue;
+    const n=new C.Vec3(x,y,z), extent=Math.max(...vertices.map(p=>p.dot(n)));
+    const indices=vertices.flatMap((p,i)=>Math.abs(p.dot(n)-extent)<1e-7?[i]:[]);
+    const center=new C.Vec3();
+    for(const i of indices)center.vadd(vertices[i],center);
+    center.scale(1/indices.length,center);
+    const u=vertices[indices[0]].vsub(center),v=n.cross(u);
+    u.normalize();v.normalize();
+    const angle=i=>{const p=vertices[i].vsub(center);return Math.atan2(p.dot(v),p.dot(u));};
+    polygons.push(indices.sort((i,j)=>angle(i)-angle(j)));
+  }
+  hull=new C.ConvexPolyhedron(vertices,polygons);hullEngine=C;
+  return hull;
+}
 export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
   if(!C||!Array.isArray(held)||held.length!==5||held.every(Boolean))throw Error('No dice available to roll.');
   const world=new C.World();
-  world.gravity.set(0,-23,0);world.allowSleep=true;world.solver.iterations=14;
+  world.gravity.set(0,-21,0);world.allowSleep=true;world.solver.iterations=14;
   world.defaultContactMaterial.friction=.43;
   world.defaultContactMaterial.restitution=.21;
   world.defaultContactMaterial.contactEquationStiffness=7e6;
@@ -31,8 +61,8 @@ export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
   function contact(surface,friction,restitution){
     world.addContactMaterial(new C.ContactMaterial(diceMaterial,surface,{friction,restitution,contactEquationStiffness:7e6,frictionEquationStiffness:7e6}));
   }
-  contact(feltMaterial,reserve?.39:.34,reserve?.29:.37);
-  contact(rimMaterial,.10,.74);
+  contact(feltMaterial,.25,.29);
+  contact(rimMaterial,.13,.69);
   contact(diceMaterial,.24,.38);
   contact(catchMaterial,.30,.12);
   const V=(x,y,z)=>new C.Vec3(x,y,z), rims=new Map();
@@ -43,7 +73,7 @@ export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
     world.addBody(b);
     return b;
   }
-  wall(0,-.28,0,5.61,.27,2.62,feltMaterial);
+  const felt=wall(0,-.28,0,5.61*W,.27,2.62*D,feltMaterial);
   // Match the visible interior of the wooden tray, including its rounded
   // corners. Keep the taller emergency boundaries out of the rail material.
   function rim(x1,z1,x2,z2){
@@ -51,27 +81,27 @@ export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
     let nx=-dz/len,nz=dx/len;
     if(nx*x+nz*z<0){nx=-nx;nz=-nz;}
     const w=.19;
-    const collider=wall(x+nx*w,.16,z+nz*w,len/2+.016,.185,w,rimMaterial,-Math.atan2(dz,dx));
+    const collider=wall(x+nx*w,railHeight-.185,z+nz*w,len/2+.016,.185,w,rimMaterial,-Math.atan2(dz,dx));
     rims.set(collider,[nx,nz]);
   }
-  const rx=5.37,rz=2.145,r=.78;
+  const cx=corner*W,cz=corner*D;
   for(const sign of [-1,1]){
-    rim(-rx+r,sign*rz,rx-r,sign*rz);
-    rim(sign*rx,-rz+r,sign*rx,rz-r);
+    rim(-rx+cx,sign*rz,rx-cx,sign*rz);
+    rim(sign*rx,-rz+cz,sign*rx,rz-cz);
   }
   for(const sx of [-1,1])for(const sz of [-1,1]){
     // Three chords along the same quadratic used for the mesh hole.
-    let x=rx-r,z=rz;
+    let x=rx-cx,z=rz;
     for(let j=1;j<=3;j++){
       const t=j/3,u=1-t;
-      const tx=u*u*(rx-r)+2*u*t*(rx-r*.25)+t*t*rx;
-      const tz=u*u*rz+2*u*t*rz+t*t*(rz-r);
+      const tx=u*u*(rx-cx)+2*u*t*(rx-cx*.25)+t*t*rx;
+      const tz=u*u*rz+2*u*t*rz+t*t*(rz-cz);
       rim(sx*x,sz*z,sx*tx,sz*tz);x=tx;z=tz;
     }
   }
-  wall(-5.82,1.05,0,.07,1.2,3,catchMaterial);wall(5.82,1.05,0,.07,1.2,3,catchMaterial);
-  wall(0,1.05,-2.81,6,1.2,.07,catchMaterial);wall(0,1.05,2.81,6,1.2,.07,catchMaterial);
-  const body=[],impacts=[],railRebounds=[],mark=new Map();
+  for(const side of [-1,1])wall(side*5.82*W,1.05,0,.07,1.2,3*D,catchMaterial);
+  for(const side of [-1,1])wall(0,1.05,side*2.81*D,6*W,1.2,.07,catchMaterial);
+  const body=[],impacts=[],railRebounds=[],mark=new Map(),feltAt=Array(5).fill(null);
   const values=[...previous], live=[];
   let now=0;
   const side=random()<.5?-1:1;
@@ -81,16 +111,19 @@ export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
     // Start above the back corner, in offset lanes so the five dice do not
     // read as a synchronized row. Give the back dice room to catch up.
     const across=side*lane;
-    const b=new C.Body({mass:1,material:diceMaterial,position:V(lane*1.68-side*1.30+(random()-.5)*.17,1.50+random()*.42,-1.54+(i%2===0?-.18:.18)+(random()-.5)*.26)});
-    b.addShape(new C.Box(V(half,half,half)));
+    const b=new C.Body({mass:1,material:diceMaterial,position:V(lane*1.62-side*1.60+(random()-.5)*.27,1.57+random()*.47,-2.61+(i%2===0?-.18:.18)+(random()-.5)*.31)});
+    b.addShape(dieHull(C));
     b.quaternion.set(...orientation(random));
     // One real forward/upward impulse. The ballistic entrance, impacts,
     // rebounds, and resting face are all from the same simulation.
-    b.velocity.set(side*(5.3-across*.6+(random()-.5)*1.18),5.5+random()*1.65,(reserve?2.36:3.50)+random()*(reserve?1.07:1.36));
-    b.angularVelocity.set((random()-.5)*25,(random()-.5)*23,(random()-.5)*27);
-    b.linearDamping=.24;b.angularDamping=.34;
+    b.velocity.set(side*((reserve?6.2:7.25)-across*.67+(random()-.5)*1.6),4.75+random()*1.5,(reserve?4.2:5.0)+random()*1.45);
+    // Forward spin converts more of the landing into corner-over-corner
+    // rotation rather than braking a cube that's spinning against its throw.
+    b.angularVelocity.set(b.velocity.z*1.8+(random()-.5)*14,(random()-.5)*17,-b.velocity.x*1.8+(random()-.5)*14);
+    b.linearDamping=.13;b.angularDamping=.25;
     b.sleepSpeedLimit=.19;b.sleepTimeLimit=.26;
     b.addEventListener('collide',e=>{
+      if(e.body===felt&&feltAt[i]===null)feltAt[i]=now;
       const speed=Math.abs(e.contact.getImpactVelocityAlongNormal());
       if(speed>1.3&&now-(mark.get(i)??-.2)>.09){
         mark.set(i,now);impacts.push([now,Math.min(1,speed/10)]);
@@ -100,16 +133,17 @@ export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
   }
   const data=[],approach=new Float64Array(10),dieIndex=new Map(live.map((b,i)=>[b,i]));
   let quiet=0;
+  const perched=new Uint16Array(live.length);
   function snapshot(){
     for(let i=0;i<5;i++){
       const d=body[i];
       if(d){const {x,y,z}=d.position,{x:a,y:b,z:c,w}=d.quaternion;data.push(x,y,z,a,b,c,w);}
-      else data.push(stations[i],half,1.7,0,0,0,1);
+      else data.push(stations[i],half,holdZ,0,0,0,1);
     }
   }
   snapshot();
   let stopped=false;
-  const flat=b=>topFace(C,b.quaternion).up>.9993&&Math.abs(b.position.y-(half-.01))<.037&&Math.abs(b.position.x)<5.45&&Math.abs(b.position.z)<2.39;
+  const flat=b=>topFace(C,b.quaternion).up>.9993&&Math.abs(b.position.y-(half-.01))<.037&&Math.abs(b.position.x)<rx&&Math.abs(b.position.z)<rz;
   const calm=b=>b.velocity.lengthSquared()<.07**2&&b.angularVelocity.lengthSquared()<.11**2;
   for(let step=1;step<=maxSteps;step++){
     now=step*dt;
@@ -138,16 +172,22 @@ export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
     // Gentle damping near the floor suppresses chattering on nearly flat contact.
     // Leave genuinely tipping or airborne dice under the original solver.
     for(const b of live){
-      if(b.position.y<.66&&b.position.y>.49&&b.velocity.lengthSquared()<.35**2&&b.angularVelocity.lengthSquared()<.75**2){
+      if(b.position.y<half+.085&&b.position.y>half-.085&&b.velocity.lengthSquared()<.35**2&&b.angularVelocity.lengthSquared()<.75**2){
         b.velocity.scale(.88,b.velocity);b.angularVelocity.scale(.86,b.angularVelocity);
       }
     }
-    if(step>190&&live.every(b=>b.sleepState===C.Body.SLEEPING)&&!live.every(flat))break;
+    // A stationary die perched on a rail is a rejected unseen solve. Give it
+    // time to be knocked loose by the other dice before retrying the throw.
+    for(let i=0;i<live.length;i++){
+      const b=live[i],outside=Math.abs(b.position.x)>rx||Math.abs(b.position.z)>rz;
+      perched[i]=step>150&&calm(b)&&(outside||b.position.y>half+.18)?perched[i]+1:0;
+    }
+    if(perched.some(n=>n>68)||step>190&&live.every(b=>b.sleepState===C.Body.SLEEPING)&&!live.every(flat))break;
   }
   if(!stopped)return null;
   for(let i=0;i<5;i++)if(body[i])values[i]=topFace(C,body[i].quaternion).number;
   if(values.some(x=>x<1||x>6))return null;
-  return {poses:new Float32Array(data),values,impactTimes:impacts,railRebounds,frameSeconds:dt*stride,duration:(data.length/35-1)*dt*stride};
+  return {poses:new Float32Array(data),values,impactTimes:impacts,railRebounds,feltAt,frameSeconds:dt*stride,duration:(data.length/35-1)*dt*stride};
 }
 export function rollWithRetries(C,held,previous,random=Math.random){
   // Try energetic launches first. If many arrive cocked, aim the next

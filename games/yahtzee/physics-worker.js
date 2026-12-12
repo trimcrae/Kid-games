@@ -1,7 +1,7 @@
 
 /* Loaded only by the Arcade game; no third-party network requests. */
 importScripts("vendor/cannon-0.6.2.min.js");
-const solver=import("./roll-physics.mjs?v=20261212-rail1");
+const solver=import("./roll-physics.mjs?v=20261212-felt1");
 self.onmessage=async ({data})=>{
   try{
     const {rollWithRetries}=await solver;

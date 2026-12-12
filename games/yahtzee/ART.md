@@ -15,3 +15,15 @@ The walnut build was reviewed against a separate Blender Cycles look-development
 The diagonal throw starts higher and carries farther across the felt, with real rigid-body motion throughout. During flight the camera keeps exactly the same tray framing while the transparent canvas temporarily extends up and out to show the top of the arc. It returns to the existing resting size and resolution after the roll. Already-held dice stay in place. Unsettled attempts are rejected invisibly before playback.
 
 The rail uses the same inner outline as the visible wood, down to three collision chords per rounded corner. Wood is more springy than the felt, so a wall contact can reverse sideways velocity rather than deaden the dice. The taller invisible safety catch remains damped, and only reversals on the visible rail count in the test. No new forces are applied during playback or settling, and collisions do not move an already-held die.
+
+### Deeper rolling tray (2026-12-12, felt1)
+
+The walnut-and-brass tray keeps the same finish but its playing surface is
+14% wider and 55% deeper in scene units. The dice keep their sculpted pips
+and resin finish; a uniform smaller scale applies to the visual mesh and
+rigid body. The chamfered collision hull keeps six flat resting faces and rolls over edges rather
+than catching on the corners of an unrounded box. A forward-spinning throw,
+felt and rim contacts, and the same continuous simulation carry the dice
+through the landing, rolling, rail rebounds, and final rest. Static rail
+shadows and moving contact shadows keep the rolling shot lighter to render.
+The camera stays fixed through the shot except for the existing overscan.

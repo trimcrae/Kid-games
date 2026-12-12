@@ -37,7 +37,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           YAHTZEE_WEBKIT: '1'
-          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=rail1'
+          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=felt1'
         run: node yahtzee-aurora.cjs
       - name: Keep WebKit motion screenshots
         if: always()

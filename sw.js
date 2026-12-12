@@ -7,7 +7,7 @@
    local code and styles, with a small queue and no media crawl.
    =========================================================== */
 
-const VERSION = "v29";
+const VERSION = "v30";
 const SCOPE = new URL(self.registration.scope);
 // GitHub Pages projects share an origin, so each arcade scope owns
 // its cache names as well as its URLs.
@@ -29,14 +29,14 @@ const CORE = [
   "games/vegan-meal-planner/planner.css",
   "games/vegan-meal-planner/planner.mjs",
   "games/yahtzee/",
-  "games/yahtzee/aurora.css?v=20261212-table1",
-  "games/yahtzee/aurora.mjs?v=20261212-rail1",
-  "games/yahtzee/aurora-tray.mjs?v=20261212-throw1",
+  "games/yahtzee/aurora.css?v=20261212-felt1",
+  "games/yahtzee/aurora.mjs?v=20261212-felt1",
+  "games/yahtzee/aurora-tray.mjs?v=20261212-felt1",
   "games/yahtzee/ivory-mesh.mjs?v=20261212-walnut2",
-  "games/yahtzee/rigid-playback.mjs?v=20261212-rail1",
+  "games/yahtzee/rigid-playback.mjs?v=20261212-felt1",
   "games/yahtzee/phone-dice.mjs?v=20261212-walnut2",
-  "games/yahtzee/physics-worker.js?v=20261212-rail1",
-  "games/yahtzee/roll-physics.mjs?v=20261212-rail1",
+  "games/yahtzee/physics-worker.js?v=20261212-felt1",
+  "games/yahtzee/roll-physics.mjs?v=20261212-felt1",
   "games/yahtzee/vendor/cannon-0.6.2.min.js",
   "games/yahtzee/sound.mjs?v=20261212-lodge1",
   "house-test/vendor/three.module.min.js",

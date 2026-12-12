@@ -2,10 +2,11 @@
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut2';
 
-const positions=[-3.92,-1.96,0,1.96,3.92];
+import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
+const {widthScale:W,depthScale:D,dieEdge:size}=trayDimensions;
 const faces=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
 const up=new T.Vector3(0,1,0);
-const size=1.15;
+
 function rest(n,heading){
   const align=new T.Quaternion().setFromUnitVectors(new T.Vector3(...faces[n||1]),up);
   return new T.Quaternion().setFromAxisAngle(up,heading).multiply(align);
@@ -54,7 +55,7 @@ function solidDice(){
   const group=new T.Group(),die=new T.Mesh(ivoryBody,resin());
   const pips=new T.Mesh(pipWells,enamel);
   die.castShadow=die.receiveShadow=true;pips.receiveShadow=true;
-  group.add(die,pips);
+  group.add(die,pips);group.scale.setScalar(size/1.15);
   return {group,die};
 }
 function roomReflections(renderer){
@@ -116,12 +117,12 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   let reflections=null;
   try{reflections=roomReflections(renderer);scene.environment=reflections.texture;}catch{/* Direct lighting still works. */}
   const cam=new T.PerspectiveCamera(35,1,.1,90);
-  cam.position.set(1.43,10.4,9.9);cam.lookAt(0,.30,.10);
+  cam.position.set(1.2,11.8,9.9);cam.lookAt(0,.56,1.04);
   const hemi=new T.HemisphereLight(0xe0ebf6,0x234436,.84);scene.add(hemi);
   const lamp=new T.DirectionalLight(0xffd4a0,2.86);lamp.position.set(-4.2,10.3,3.0);scene.add(lamp);
   lamp.castShadow=true;
   lamp.shadow.mapSize.set(768,768);lamp.shadow.intensity=.66;
-  Object.assign(lamp.shadow.camera,{left:-8,right:8,top:5,bottom:-5,near:1,far:21});
+  Object.assign(lamp.shadow.camera,{left:-9,right:9,top:6,bottom:-6,near:1,far:21});
   lamp.shadow.normalBias=.018;lamp.shadow.bias=-.0003;lamp.shadow.radius=4.0;
   const fill=new T.DirectionalLight(0xc9e7f4,.76);fill.position.set(0,5,6);scene.add(fill);
   const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
@@ -158,17 +159,17 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(holes)out.holes.push(holes);
     const geo=new T.ExtrudeGeometry(out,{depth,bevelEnabled:true,bevelThickness:softness,bevelSize:softness,bevelSegments:3,curveSegments:10});
     geo.rotateX(-Math.PI/2);
-    const mesh=new T.Mesh(geo,mat);mesh.position.y=z;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+    const mesh=new T.Mesh(geo,mat);mesh.position.y=z;mesh.scale.set(W,1,D);mesh.receiveShadow=true;scene.add(mesh);return mesh;
   }
   const inlay=(w,d,b,t,y,mat,z=.012)=>cast(cut(w,d,b),cut(w-t,d-t,Math.max(.15,b-t*.5),T.Path),z,y,mat,.008);
   cast(cut(11.87,5.35,1.02),null,.24,-.52,darkMetal,.075);
   cast(cut(11.70,5.18,.99),null,.20,-.31,wood,.063);
   inlay(11.80,5.28,1.02,.065,-.239,brass,.013);
   cast(cut(10.97,4.45,.76),null,.06,-.103,felt,.022);
-  const rail=cast(cut(11.62,5.11,.99),cut(10.74,4.29,.78,T.Path),.41,-.116,wood,.062);
+  const rail=cast(cut(11.62,5.11,.99),cut(10.74,4.29,.78,T.Path),.49,-.116,wood,.062);
   rail.castShadow=true;
-  inlay(11.51,5.00,.965,.079,.351,brass,.009);
-  inlay(10.97,4.46,.82,.050,.338,brass,.009);
+  inlay(11.51,5.00,.965,.079,.431,brass,.009);
+  inlay(10.97,4.46,.82,.050,.418,brass,.009);
   inlay(10.77,4.29,.77,.115,.013,leather,.04);
   // Waxed thread following the inner leather reveal, flush with the felt.
   const threadMat=new T.MeshStandardMaterial({color:0xa09869,roughness:.85,envMapIntensity:.28});
@@ -176,14 +177,14 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const border=cut(10.56,4.11,.72),dummy=new T.Object3D();
   for(let i=0;i<thread.count;i++){
     const p=border.getPointAt(i/thread.count),t=border.getTangentAt(i/thread.count);
-    dummy.position.set(p.x,.018,-p.y);
-    dummy.rotation.set(Math.PI/2,0,Math.atan2(-t.x,t.y));
+    dummy.position.set(p.x*W,.018,-p.y*D);
+    dummy.rotation.set(Math.PI/2,0,Math.atan2(-t.x*W,t.y*D));
     dummy.updateMatrix();thread.setMatrixAt(i,dummy.matrix);
   }
   scene.add(thread);
   const footMat=new T.MeshStandardMaterial({color:0xb08957,metalness:.75,roughness:.37,envMapIntensity:1.26});
   for(const x of [-5.08,5.08])for(const z of [-2.20,2.20]){
-    const pin=new T.Mesh(new T.SphereGeometry(.051,12,6),footMat);pin.scale.y=.36;pin.position.set(x,.34,z);scene.add(pin);
+    const pin=new T.Mesh(new T.SphereGeometry(.051,12,6),footMat);pin.scale.y=.36;pin.position.set(x*W,.42,z*D);scene.add(pin);
   }
   // Low-contrast maker’s stamp: fine dashed circle and geometric compass rose.
   const stamp=new T.Group();
@@ -200,17 +201,17 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const cubes=positions.map((x,i)=>{
     const d=solidDice();d.group.userData.dieIndex=i;scene.add(d.group);
     const sm=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.48});
-    const shadow=new T.Mesh(new T.PlaneGeometry(1.30,1.24),sm);
+    const shadow=new T.Mesh(new T.PlaneGeometry(size*1.13,size*1.08),sm);
     shadow.rotation.x=-Math.PI/2;shadow.position.set(x,.014,.2);scene.add(shadow);
-    const marker=new T.Mesh(new T.RingGeometry(.59,.64,36),new T.MeshBasicMaterial({color:0xffd184,side:T.DoubleSide}));
-    marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,1.68);marker.visible=false;scene.add(marker);
+    const marker=new T.Mesh(new T.RingGeometry(size*.513,size*.556,36),new T.MeshBasicMaterial({color:0xffd184,side:T.DoubleSide}));
+    marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,holdZ);marker.visible=false;scene.add(marker);
     return {...d,shadow,marker};
   });
   let raf=0,dead=false,resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
-  let padLeft=0,padTop=0;
+  let padLeft=0,padTop=0,flightScale=1;
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
-    const ratio=w/h;const span=Math.max(6.50,3.63*ratio);
+    const ratio=w/h;const span=Math.max(7.45,3.78*ratio);
     const box=stage.getBoundingClientRect();
     padLeft=rolling?Math.max(0,Math.floor(Math.min(w*.043,box.left))):0;
     const padRight=rolling?Math.max(0,Math.floor(Math.min(w*.043,document.documentElement.clientWidth-box.right))):0;
@@ -228,7 +229,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     canvas.style.width=ww!==w?ww+"px":"";
     canvas.style.height=hh!==h?hh+"px":"";
     const zoom=window.visualViewport?.scale||1;
-    const nextDpr=Math.min(rolling?1.7:6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt((rolling?950000:3000000)/(ww*hh)));
+    const nextDpr=Math.min(rolling?1.7:6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt((rolling?950000:3000000)/(ww*hh)))*(rolling?flightScale:1);
     if(ww!==cssW||hh!==cssH||Math.abs(nextDpr-dpr)>.03){
       cssW=ww;cssH=hh;dpr=nextDpr;renderer.setPixelRatio(dpr);renderer.setSize(ww,hh,false);
     }
@@ -244,7 +245,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   window.addEventListener("resize",queueResize);
   function locate(d,x,y,z){
     d.group.position.set(x,y,z);
-    const lift=Math.max(0,y-.56);
+    const lift=Math.max(0,y-size/2+.01);
     d.shadow.position.set(x+.034+lift*.065,-.016,z-.03-lift*.061);
     d.shadow.material.opacity=.66/(1+lift*5);
     d.shadow.scale.setScalar(1+lift*.7);
@@ -259,7 +260,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       if(p&&!h){d.group.quaternion.set(p[3],p[4],p[5],p[6]);locate(d,p[0],p[1],p[2]);}
       else{
         d.group.quaternion.copy(rest(n||[2,5,3,6,4][i],(i-2)*.083+(h?.13:0)));
-        locate(d,positions[i]+(h?0:landedX[i]),size/2,h?1.68:landedZ[i]);
+        locate(d,positions[i]+(h?0:landedX[i]),size/2,h?holdZ:landedZ[i]);
       }
       d.die.material.color.setHex(h?0xf0b569:n?0xc99357:0xd19a57);
       d.group.visible=d.shadow.visible=!hideDice;
@@ -270,14 +271,19 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   function finish(){
     generation++;if(raf)cancelAnimationFrame(raf);raf=0;
     const wake=resolve;resolve=null;
-    if(rolling){rolling=false;resize();}
+    if(rolling){
+      rolling=false;
+      for(const d of cubes)d.die.castShadow=true;
+      renderer.shadowMap.autoUpdate=true;
+      resize();
+    }
     if(wake)wake();
   }
   function playPhysics(plan,held,duration){
     finish();
     if(dead)return Promise.resolve();
     const serial=generation,count=plan.poses.length/35;
-    let started=null,frames=0,impactIndex=0;
+    let started=null,prior=null,elapsed=0,slowFrames=0,frames=0,impactIndex=0;
     for(let i=0;i<5;i++){
       if(held[i])continue;
       const off=i*7,p=plan.poses,d=cubes[i];
@@ -285,7 +291,14 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       d.die.material.color.setHex(0xc99357);
       locate(d,p[off],p[off+1],p[off+2]);
     }
-    rolling=true;resize();
+    // Keep baked lighting and per-die moving contact shadows while rolling.
+    // A fixed rail shadow avoids redrawing the detailed mesh shadow pass
+    // every frame. Restore full shadows on the same meshes at rest.
+    rolling=true;flightScale=1;
+    for(const d of cubes)d.die.castShadow=false;
+    renderer.shadowMap.autoUpdate=false;
+    renderer.shadowMap.needsUpdate=true;
+    resize();
     stage.dataset.animationFrames="0";
     stage.dataset.presentation="webgl";
     return new Promise(done=>{
@@ -293,9 +306,16 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       const a=new T.Quaternion(), b=new T.Quaternion();
       const tick=stamp=>{
         if(serial!==generation||dead)return;
-        if(started===null)started=stamp;
+        if(started===null){started=prior=stamp;}
+        const gap=stamp-prior;prior=stamp;
+        // Slow graphics should skip fewer contact poses, without delaying
+        // the controls indefinitely. Only slow devices lower motion density;
+        // the stationary high-resolution render is unchanged.
+        slowFrames=gap>58?slowFrames+1:Math.max(0,slowFrames-1);
+        if(slowFrames>=3&&flightScale===1){flightScale=.76;resize();}
+        elapsed=Math.max(elapsed+Math.min(115,gap),stamp-started-1050);
         stage.dataset.animationFrames=String(++frames);
-        const fraction=Math.min(1,Math.max(0,stamp-started)/duration), index=fraction*(count-1), lo=Math.floor(index),hi=Math.min(count-1,lo+1),t=index-lo;
+        const fraction=Math.min(1,elapsed/duration), index=fraction*(count-1), lo=Math.floor(index),hi=Math.min(count-1,lo+1),t=index-lo;
         while(impactIndex<plan.impactTimes.length&&plan.impactTimes[impactIndex][0]<=fraction*plan.duration)onImpact(plan.impactTimes[impactIndex++][1]);
         for(let i=0;i<5;i++){
           if(held[i])continue;

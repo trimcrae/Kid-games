@@ -1,7 +1,8 @@
+import {stations as parked,trayDimensions,holdZ} from "./roll-physics.mjs?v=20261212-felt1";
 import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261212-walnut2";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
-const workerURL=new URL("./physics-worker.js?v=20261212-rail1",import.meta.url);
+const workerURL=new URL("./physics-worker.js?v=20261212-felt1",import.meta.url);
 const vendorURL=new URL("./vendor/cannon-0.6.2.min.js",import.meta.url);
 function mainThreadSolver(){
   if(!mainSolver)mainSolver=(async()=>{
@@ -12,7 +13,7 @@ function mainThreadSolver(){
         document.head.append(tag);
       });
     }
-    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-rail1");
+    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-felt1");
     return (held,previous)=>rollWithRetries(window.CANNON,held,previous);
   })().catch(e=>{mainSolver=null;throw e;});
   return mainSolver;
@@ -66,7 +67,7 @@ function makeCube(){
 }
 function fallbackProjection(stage,x,y,z,qx,qy,qz,qw){
   const w=stage.clientWidth,h=stage.clientHeight;
-  const unit=w/13.0,c=.78,s=.626;
+  const unit=w/14.5,c=.74,s=.67;
   let [a,b,d,e]=[qx,qy,qz,qw];
   // Multiply by a fixed view pitch before reflecting the CSS y axis.
   const cv=Math.cos(-.35), sv=Math.sin(-.35);
@@ -74,11 +75,10 @@ function fallbackProjection(stage,x,y,z,qx,qy,qz,qw){
   const m=[1-2*(b*b+d*d),-2*(a*b+d*e),2*(a*d-b*e),0,
     -2*(a*b-d*e),1-2*(a*a+d*d),-2*(b*d+a*e),0,
     2*(a*d+b*e),-2*(b*d-a*e),1-2*(a*a+b*b),0,0,0,0,1];
-  return [w*.5+x*unit,h*.57+(s*z-c*y)*unit,unit*1.14,m];
+  return [w*.5+x*unit,h*.54+(s*z-c*y)*unit,unit*trayDimensions.dieEdge,m];
 }
-export const playbackMs=roll=>Math.max(1650,Math.min(4100,roll.duration*785));
+export const playbackMs=roll=>Math.max(1850,Math.min(4550,roll.duration*915));
 const faceNormals=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
-const parked=[-3.92,-1.96,0,1.96,3.92];
 const laneX=[-.08,.13,-.11,.08,-.10],laneZ=[-.15,.23,-.22,.33,-.08];
 function restingPose(value,held,final,i){
   if(final&&!held)return final;
@@ -86,7 +86,7 @@ function restingPose(value,held,final,i){
   const rot=w<.000001?[1,0,0,0]:[-n[2]/(2*w),0,n[0]/(2*w),w];
   const yaw=((i-2)*.083+(held?.13:0))*.5,a=Math.cos(yaw),b=Math.sin(yaw);
   const q=[a*rot[0]+b*rot[2],b*rot[3],a*rot[2]-b*rot[0],a*rot[3]];
-  return [parked[i]+(held?0:laneX[i]),.575,held?1.68:laneZ[i],...q];
+  return [parked[i]+(held?0:laneX[i]),trayDimensions.dieEdge/2,held?holdZ:laneZ[i],...q];
 }
 const poseKey=(stage,tray,pose,finish)=>[stage.clientWidth,stage.clientHeight,Number(Boolean(tray)),finish,...pose.map(v=>v.toFixed(4))].join(':');
 const placement=([x,y,side],edge)=>"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+(side/edge).toFixed(4)+")";
@@ -103,7 +103,7 @@ function setVectorPose(die,projected,finish,prepared=makeVector(projected,finish
 }
 function shadowAt(toScreen,pose){
   const p=toScreen(pose[0],.02,pose[2],...pose.slice(3));
-  return {transform:"translate3d("+p[0].toFixed(2)+"px,"+p[1].toFixed(2)+"px,0) scale("+(p[2]/38).toFixed(3)+")",opacity:Math.max(.29,1-(pose[1]-.57)*.38)};
+  return {transform:"translate3d("+p[0].toFixed(2)+"px,"+p[1].toFixed(2)+"px,0) scale("+(p[2]/38).toFixed(3)+")",opacity:Math.max(.29,1-(pose[1]-trayDimensions.dieEdge/2)*.38)};
 }
 export function renderPhoneRest({layer,stage,tray,values,held,final}){
   if(!stage.clientWidth||!stage.clientHeight)return;
@@ -126,7 +126,10 @@ function transform(p){
   return "translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+scale.toFixed(4)+") matrix3d("+m.map(v=>v.toFixed(5)).join(",")+")";
 }
 export async function animateCompositor({layer,stage,tray,plan,held,impact}){
-  const count=plan.poses.length/35, samples=Math.min(88,count), duration=playbackMs(plan);
+  const count=plan.poses.length/35,duration=playbackMs(plan);
+  // Compositor compatibility path: 24 orientation samples/s, with continuous
+  // between-frame translation. Avoid making five needlessly large PNG sheets.
+  const samples=Math.min(72,count,Math.ceil(duration/42)+1);
   const toScreen=tray?.projectPose??((...pose)=>fallbackProjection(stage,...pose));
   const tracks=[],decodes=[],landings=[],disposals=[],sprites=[];
   for(let index=0;index<5;index++){
