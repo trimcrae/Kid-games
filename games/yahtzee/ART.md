@@ -24,6 +24,7 @@ and resin finish; a uniform smaller scale applies to the visual mesh and
 rigid body. The chamfered collision hull keeps six flat resting faces and rolls over edges rather
 than catching on the corners of an unrounded box. A forward-spinning throw,
 felt and rim contacts, and the same continuous simulation carry the dice
-through the landing, rolling, rail rebounds, and final rest. Static rail
-shadows and moving contact shadows keep the rolling shot lighter to render.
+through the landing, rolling, rail rebounds, and final rest. The key light renders
+moving cast shadows throughout the roll, and contact shadows soften smoothly
+with height.
 The camera stays fixed through the shot except for the existing overscan.

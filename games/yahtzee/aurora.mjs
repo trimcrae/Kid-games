@@ -56,7 +56,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-felt1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-shadow1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{

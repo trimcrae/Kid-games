@@ -38,6 +38,23 @@ async function proof(page,path){
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('response',res=>{if(isProblem(res))errors.push(res.status()+' '+res.url());});
+      if(!overlay)await page.addInitScript(()=>{
+        // This scene has one offscreen pass during normal rendering: the
+        // key-light shadow target. The old fixed-rail shadow passed once at
+        // launch, then didn't update on any subsequent animation frame.
+        window.__rollingShadowFrames=new Set();
+        const proto=window.WebGL2RenderingContext?.prototype;
+        if(!proto)return;
+        const bind=proto.bindFramebuffer;
+        proto.bindFramebuffer=function(target,framebuffer){
+          if(framebuffer&&this.canvas.id==="scene"){
+            const stage=this.canvas.parentElement;
+            const frame=Number(stage?.dataset.animationFrames);
+            if(stage?.dataset.toss==="full"&&frame>0)window.__rollingShadowFrames.add(frame);
+          }
+          return bind.call(this,target,framebuffer);
+        };
+      });
       if(mode==='fallback')await page.addInitScript(()=>{
         const get=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(key,...args){return /^webgl/.test(key)?null:get.call(this,key,...args);};
@@ -49,7 +66,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="felt1"]').count())break;
+          if(await page.locator('script[src*="shadow1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -136,6 +153,9 @@ async function proof(page,path){
           return Math.abs(settled.top-anchor.top)<1&&Math.abs(settled.height-anchor.height)<1;
         },null,{timeout:5000});
         assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'webgl');
+        const shadowFrames=await page.evaluate(()=>[...window.__rollingShadowFrames]);
+        assert.ok(shadowFrames.length>=3,mode+' shadow pass did not follow moving dice: '+shadowFrames);
+        console.log(mode+' updated moving shadows on '+shadowFrames.length+' frames.');
         assert.equal(await page.locator('#flight-layer .flying-cube').count(),0,'fallback should not replace WebGL dice');
         const backing=await page.locator('#scene').evaluate(c=>({physical:c.width,css:c.clientWidth}));
         if(mobile)assert.ok(backing.physical/backing.css>=2.95,'phone tray resolution too low at rest');

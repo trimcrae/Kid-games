@@ -247,7 +247,9 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     d.group.position.set(x,y,z);
     const lift=Math.max(0,y-size/2+.01);
     d.shadow.position.set(x+.034+lift*.065,-.016,z-.03-lift*.061);
-    d.shadow.material.opacity=.66/(1+lift*5);
+    // Widen and soften the felt shadow with height, but don't let it
+    // disappear at the apex. The key light's cast shadow also stays live.
+    d.shadow.material.opacity=.60/(1+lift*1.8);
     d.shadow.scale.setScalar(1+lift*.7);
   }
   const landedZ=[-.15,.23,-.22,.33,-.08];
@@ -271,12 +273,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   function finish(){
     generation++;if(raf)cancelAnimationFrame(raf);raf=0;
     const wake=resolve;resolve=null;
-    if(rolling){
-      rolling=false;
-      for(const d of cubes)d.die.castShadow=true;
-      renderer.shadowMap.autoUpdate=true;
-      resize();
-    }
+    if(rolling){rolling=false;resize();}
     if(wake)wake();
   }
   function playPhysics(plan,held,duration){
@@ -291,13 +288,10 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       d.die.material.color.setHex(0xc99357);
       locate(d,p[off],p[off+1],p[off+2]);
     }
-    // Keep baked lighting and per-die moving contact shadows while rolling.
-    // A fixed rail shadow avoids redrawing the detailed mesh shadow pass
-    // every frame. Restore full shadows on the same meshes at rest.
+    // The same shadow pass follows the spinning geometry through flight,
+    // impact and rest. The existing adaptive motion density applies to the
+    // color buffer, not to when shadows are allowed to appear.
     rolling=true;flightScale=1;
-    for(const d of cubes)d.die.castShadow=false;
-    renderer.shadowMap.autoUpdate=false;
-    renderer.shadowMap.needsUpdate=true;
     resize();
     stage.dataset.animationFrames="0";
     stage.dataset.presentation="webgl";
