@@ -1,10 +1,9 @@
 
 :root{color-scheme:dark;--ink:#151b24;--gold:#f3d796;--gold-light:#fff0bf;--white:#fff6e7;--paper:#f1e5c9;--line:#bba576;--mint:#a9f1d4;--muted:#ccdae4;--body:system-ui,-apple-system,sans-serif;--display:Georgia,'Times New Roman',serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-html{background:#131c28}
+html{background:#151411}
 body{min-height:100vh;margin:0;color:var(--white);font:16px/1.45 var(--body);isolation:isolate}
-.observatory{position:fixed;z-index:-1;inset:0;background:#101b2a url('observatory.webp?v=20261212-walnut2') center 42%/cover no-repeat;pointer-events:none}
-.observatory::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#07111bd6 0%,#07111b49 18%,#07111b06 44%,#0a0c14a8 74%,#070c14f5 100%),radial-gradient(ellipse at 49% 35%,transparent 40%,#08101b64 85%);}
+.table-backdrop{position:fixed;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 38% 52%,#302a20 0%,#211e19 45%,#141414 86%)}
 .room{width:min(1520px,100%);margin:auto;padding:0 clamp(14px,4vw,62px) max(12px,env(safe-area-inset-bottom));}
 h1,h2,h3,p{margin-top:0}a{color:inherit}a,button,summary{touch-action:manipulation}
 button,select,input{font:inherit;min-height:44px}button{cursor:pointer}
@@ -75,7 +74,7 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 #totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:5px;list-style:none;margin:6px 0;padding:0}#totals li{display:flex;gap:8px;justify-content:space-between;align-items:center;background:#e7d7b3;border-radius:4px;padding:.35rem .45rem;font-size:.75rem;min-width:0}#totals li.active{background:#d7e3bd}#totals strong{white-space:nowrap;color:#254842}#totals span{overflow-wrap:anywhere}
 #settings{max-width:520px}.settings-controls{display:flex;gap:.6rem;flex-wrap:wrap;margin:14px 0}.settings-controls button{padding:.45rem .75rem;background:#f8ebd1;color:#273a3d;border:1px solid #9b8d6b;border-radius:5px;font-size:.88rem;font-weight:750}.sheet details{font-size:.85rem;color:#3e4b49}.sheet summary{font-weight:800;cursor:pointer;padding:.55rem 0}.sheet details a{color:#386756}.sheet details p{margin:.4rem 0}
 @media(max-width:680px){
-  .mast{min-height:52px}.room{padding-inline:12px}.observatory{background-position:51% 24%}.game{min-height:calc(100svh - 54px);padding-top:12px}.turnplate h1{font-size:clamp(1.7rem,8vw,2.85rem)}.turnplate .eyebrow{font-size:.64rem}.live-total strong{font-size:2.15rem}.live-total span{font-size:.56rem}.rolling{margin-top:auto}.stage{height:clamp(190px,39svh,382px)}.stage[data-webgl] .dice-controls{inset:auto 4% 3% 4%}.dock{grid-template-columns:1fr 1fr;padding:6px;gap:6px}.dock .gold,.dock .ghost{min-height:48px;padding:.4rem .25rem;font-size:.86rem}.dice-info{grid-column:1/-1;text-align:center;padding:.1rem 0;font-size:.72rem}.intro{font-size:.8rem}#tip{font-size:.73rem;margin:8px 0 0}.entrance{min-height:calc(100svh - 52px);gap:18px}.ornament{margin:.55rem auto}
+  .mast{min-height:52px}.room{padding-inline:12px}.game{min-height:calc(100svh - 54px);padding-top:12px}.turnplate h1{font-size:clamp(1.7rem,8vw,2.85rem)}.turnplate .eyebrow{font-size:.64rem}.live-total strong{font-size:2.15rem}.live-total span{font-size:.56rem}.rolling{margin-top:auto}.stage{height:clamp(190px,39svh,382px)}.stage[data-webgl] .dice-controls{inset:auto 4% 3% 4%}.dock{grid-template-columns:1fr 1fr;padding:6px;gap:6px}.dock .gold,.dock .ghost{min-height:48px;padding:.4rem .25rem;font-size:.86rem}.dice-info{grid-column:1/-1;text-align:center;padding:.1rem 0;font-size:.72rem}.intro{font-size:.8rem}#tip{font-size:.73rem;margin:8px 0 0}.entrance{min-height:calc(100svh - 52px);gap:18px}.ornament{margin:.55rem auto}
   dialog{margin:auto auto 0;width:100%;max-height:88svh;border-radius:15px 15px 0 0}.sheet{padding:12px 10px max(14px,env(safe-area-inset-bottom))}.slot{font-size:.75rem;padding:.28rem .34rem;gap:3px}.slot small{font-size:.60rem}.slot strong{min-width:23px}#score-hint{font-size:.76rem}.sheet-head{margin-bottom:7px}
 }
 @media(max-height:610px) and (orientation:landscape){.stage{height:250px}.game{min-height:auto}.turnplate h1{font-size:2rem}}
@@ -104,9 +103,8 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 .stage[data-phone-dice] .flying-cube.vector{pointer-events:none}
 .stage[data-phone-dice]:not([data-toss]) .cube-vector path{pointer-events:visiblePainted}
 
-/* Let the table read as a single scene rather than a bright board pasted on a backdrop. */
-.observatory::after{background:linear-gradient(180deg,#050e17dc 0%,#08152180 25%,#0a1b2352 51%,#0c101ba8 81%,#080d15f5 100%),radial-gradient(ellipse at 46% 58%,transparent 20%,#08101b62 84%)}
-.stage .pool{inset:24% 0% -1%;background:radial-gradient(ellipse at 50% 63%,#050a0ee0 5%,#0912199a 43%,transparent 68%)}
+/* Ground the tray on the quiet surface without adding scenery or a horizon. */
+.stage .pool{inset:24% 0% -1%;background:radial-gradient(ellipse at 50% 63%,#080704ed 5%,#0d0a079c 43%,transparent 68%)}
 .stage[data-look="walnut"] .die{background:linear-gradient(180deg,#1d272bed,#111a22f1);border-color:#92764793;text-transform:uppercase;letter-spacing:.075em;min-height:40px}
 .stage[data-look="walnut"] .die[aria-pressed="true"]{background:#47371b;border-color:#e5bd6a;color:#ffe4a8}
 .dock{backdrop-filter:blur(12px)}

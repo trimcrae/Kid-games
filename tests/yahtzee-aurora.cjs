@@ -42,11 +42,15 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="walnut2"]').count())break;
+          if(await page.locator('link[rel="stylesheet"][href*="table1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
       }
+      const backdrop=await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage);
+      assert.match(backdrop,/^radial-gradient\(/,mode+' expected an understated CSS tabletop');
+      assert.doesNotMatch(backdrop,/url\(/,mode+' should not load a scenery image');
+      assert.match(await page.title(),/The Walnut Room/);
       await page.locator('#count').selectOption('2');
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.locator('#stage').waitFor({state:'visible'});

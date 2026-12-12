@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101a27">
-<meta name="description" content="Roll five dice under the northern lights. Play solo or pass the table to family and friends.">
-<title>Yahtzee • The Aurora Room</title>
-<link rel="stylesheet" href="aurora.css?v=20261212-walnut2">
+<meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
+<title>Yahtzee • The Walnut Room</title>
+<link rel="stylesheet" href="aurora.css?v=20261212-table1">
 <script type="module" src="aurora.mjs?v=20261212-walnut2"></script>
 </head>
 <body>
 <a class="skip" href="#play">Skip to game</a>
-<div class="observatory" aria-hidden="true"></div>
+<div class="table-backdrop" aria-hidden="true"></div>
 <div class="room">
 <header class="mast">
   <a class="back" href="../../" aria-label="Back to McRae Arcade"><span aria-hidden="true">‹</span> Arcade</a>
-  <a class="wordmark" href="./" aria-label="Yahtzee: The Aurora Room"><span>✦</span> YAHTZEE <span>✦</span></a>
+  <a class="wordmark" href="./" aria-label="Yahtzee: The Walnut Room"><span>✦</span> YAHTZEE <span>✦</span></a>
   <button class="icon-btn" id="settings-open" type="button" aria-label="Options" aria-haspopup="dialog" title="Options">⚙</button>
 </header>
 <main id="play">
 <noscript><p class="notice">Enable JavaScript to play Yahtzee.</p></noscript>
 <section class="entrance" id="lobby" hidden aria-labelledby="welcome">
-  <div class="invite"><p class="eyebrow"><span>✧</span> The Aurora Room <span>✧</span></p>
+  <div class="invite"><p class="eyebrow"><span>✧</span> The Walnut Room <span>✧</span></p>
   <h1 id="welcome">YAHTZEE</h1><div class="ornament" aria-hidden="true"><span></span> ◇ <span></span></div>
   <p class="tagline">Five dice. Thirteen rounds. One perfect roll.</p></div>
   <form class="setup" id="setup">
@@ -60,7 +60,7 @@
 </main>
 <dialog id="score-dialog" aria-labelledby="card-title">
   <div class="sheet" id="scorecard">
-  <header class="sheet-head"><div><p class="eyebrow">The Aurora Room · 01</p><h2 id="card-title">Scorecard</h2></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
+  <header class="sheet-head"><div><p class="eyebrow">The Walnut Room · 01</p><h2 id="card-title">Scorecard</h2></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
   <p id="score-hint"></p>
   <div class="score-cols">
     <section><h3>Numbers</h3><div id="upper"></div><p class="mini" id="upper-status"></p></section>
@@ -70,7 +70,7 @@
   </div>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
-  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow">The Aurora Room</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
+  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow">The Walnut Room</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
   <div class="settings-controls"><button id="sound" type="button" aria-pressed="false">Sound off</button>
   <button id="motion" type="button" aria-pressed="true">Animation: Full</button>
   <button id="restart" type="button" hidden>New game</button></div>
