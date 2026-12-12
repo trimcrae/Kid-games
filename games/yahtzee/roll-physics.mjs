@@ -2,7 +2,7 @@
 /* Gameplay uses real rigid-body outcomes. All faces share the same box shape.
  * Starting orientations are independent uniform rotations, so arbitrary
  * orientation/edge preferences cannot prefer labels on otherwise identical faces. */
-const dt=1/120, stride=4, maxSteps=840;
+const dt=1/120, stride=3, maxSteps=590;
 const half=.575;
 const normals=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
 export const stations=[-3.92,-1.96,0,1.96,3.92];
@@ -24,7 +24,7 @@ export function simulateRoll(C,held,previous,random=Math.random){
   const world=new C.World();
   world.gravity.set(0,-23,0);world.allowSleep=true;world.solver.iterations=14;
   world.defaultContactMaterial.friction=.43;
-  world.defaultContactMaterial.restitution=.34;
+  world.defaultContactMaterial.restitution=.21;
   world.defaultContactMaterial.contactEquationStiffness=7e6;
   world.defaultContactMaterial.frictionEquationStiffness=7e6;
   const V=(x,y,z)=>new C.Vec3(x,y,z);
@@ -66,6 +66,7 @@ export function simulateRoll(C,held,previous,random=Math.random){
     world.addBody(b);body[i]=b;live.push(b);
   }
   const data=[];
+  let quiet=0;
   function snapshot(){
     for(let i=0;i<5;i++){
       const d=body[i];
@@ -75,21 +76,26 @@ export function simulateRoll(C,held,previous,random=Math.random){
   }
   snapshot();
   let stopped=false;
-  const flat=b=>topFace(C,b.quaternion).up>.972&&b.position.y>.47&&b.position.y<.90&&Math.abs(b.position.x)<5.45&&Math.abs(b.position.z)<2.39;
+  const flat=b=>topFace(C,b.quaternion).up>.9993&&Math.abs(b.position.y-(half-.01))<.037&&Math.abs(b.position.x)<5.45&&Math.abs(b.position.z)<2.39;
+  const calm=b=>b.velocity.lengthSquared()<.07**2&&b.angularVelocity.lengthSquared()<.11**2;
   for(let step=1;step<=maxSteps;step++){
     now=step*dt;world.step(dt);
     if(step%stride===0)snapshot();
-    if(step>138&&live.every(b=>b.sleepState===C.Body.SLEEPING&&flat(b))){
+    // Require a continuous quiet contact window. A hung die rejects this
+    // unshown attempt; never inject a late impulse into a visible roll.
+    quiet=step>100&&live.every(b=>flat(b)&&calm(b))?quiet+1:0;
+    if(quiet>=14){
       if(step%stride!==0)snapshot();
       stopped=true;break;
     }
-    // A very rare wedged die should be nudged and finish physically rather than
-    // changing which face won after the simulator. The tiny tap has no label input.
-    if(step%72===0&&step>=288){
-      for(const b of live)if(b.sleepState!==C.Body.AWAKE&&topFace(C,b.quaternion).up<=.972){
-        b.wakeUp();b.applyImpulse(V((random()-.5)*1.55,1.2,(random()-.5)*1.55),b.position.vadd(V(.34,0,.31)));
+    // Gentle damping near the floor suppresses chattering on nearly flat contact.
+    // Leave genuinely tipping or airborne dice under the original solver.
+    for(const b of live){
+      if(b.position.y<.66&&b.position.y>.49&&b.velocity.lengthSquared()<.35**2&&b.angularVelocity.lengthSquared()<.75**2){
+        b.velocity.scale(.88,b.velocity);b.angularVelocity.scale(.86,b.angularVelocity);
       }
     }
+    if(step>190&&live.every(b=>b.sleepState===C.Body.SLEEPING)&&!live.every(flat))break;
   }
   if(!stopped)return null;
   for(let i=0;i<5;i++)if(body[i])values[i]=topFace(C,body[i].quaternion).number;

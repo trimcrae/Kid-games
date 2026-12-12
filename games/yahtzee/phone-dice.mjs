@@ -43,10 +43,10 @@ for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){
     if(i+j<N-1)corner([b,at(i+1,j+1),c]);
   }
 }
-const LIGHT=normal([-.50,-.62,.72]), FILL=normal([.42,.17,.68]), RIM=normal([.65,-.35,-.45]), SPEC=normal([-.28,-.34,.89]);
-const shade=(base,v)=>"rgb("+base.map(x=>Math.min(255,Math.max(0,Math.round(x*v)))).join(",")+")";
+const LIGHT=normal([-.50,-.62,.72]), FILL=normal([.42,.17,.68]), RIM=normal([.65,-.35,-.45]), SPEC=normal([-.28,-.34,.89]), WINDOW=normal([.55,-.33,.76]);
+const shade=(base,v,tint=0)=>"rgb("+base.map(x=>Math.min(255,Math.max(0,Math.round(x*v+tint)))).join(",")+")";
 function brightness(n){
-  return .57+.28*Math.max(0,dot(n,LIGHT))+.13*Math.max(0,dot(n,FILL))+.09*Math.max(0,dot(n,RIM))+.13*Math.pow(Math.max(0,dot(n,SPEC)),6);
+  return .49+.28*Math.max(0,dot(n,LIGHT))+.13*Math.max(0,dot(n,FILL))+.09*Math.max(0,dot(n,RIM))+.23*Math.pow(Math.max(0,dot(n,SPEC)),7)+.12*Math.pow(Math.max(0,dot(n,WINDOW)),16);
 }
 function curveLight(ctx,base,face,m,ps,cx,cy){
   const b=face.normals.map(n=>brightness(map(m,n)));
@@ -77,9 +77,12 @@ function pip(ctx,m,face,x,y,cx,cy){
     }
     path(ctx,ps,cx,cy);
   }
-  pipPath(0,.24,3.1);ctx.fillStyle="rgba(72,51,37,.36)";ctx.fill();
-  pipPath(0,0,2.62);ctx.fillStyle="#302b30";ctx.fill();
-  pipPath(-.36,-.27,1.8);ctx.fillStyle="rgba(31,32,37,.77)";ctx.fill();
+  const pixel=map(m,point(face.n,face.u,face.v,x,y));
+  const gx=cx+pixel[0],gy=cy+pixel[1],well=ctx.createLinearGradient(gx-1.3,gy-2.4,gx+1.4,gy+2.6);
+  well.addColorStop(0,"#1b1822");well.addColorStop(.52,"#2c2a31");well.addColorStop(1,"#655149");
+  pipPath(0,0,3.04);ctx.fillStyle="rgba(77,55,39,.56)";ctx.fill();
+  pipPath(0,.30,2.83);ctx.fillStyle="rgba(255,231,173,.72)";ctx.fill();
+  pipPath(0,-.14,2.62);ctx.fillStyle=well;ctx.fill();
 }
 function paint(ctx,m,cx,cy,finish){
   const base=finish==="held"?[247,191,97]:finish==="idle"?[221,202,177]:[249,235,212];
@@ -97,9 +100,14 @@ function paint(ctx,m,cx,cy,finish){
     let finishColor;
     if(face.normals)finishColor=curveLight(ctx,base,face,m,ps,cx,cy);
     else{
-      const grad=ctx.createLinearGradient(cx-26,cy-26,cx+26,cy+26);
-      grad.addColorStop(0,shade(base,l+.009));
-      grad.addColorStop(1,shade(base,l-.009));
+      const grad=ctx.createLinearGradient(cx-27,cy-31,cx+19,cy+27);
+      const gloss=Math.pow(Math.max(0,dot(n,WINDOW)),6);
+      const streak=.50+n[0]*.19+n[1]*.13;
+      grad.addColorStop(0,shade(base,l-.048));
+      grad.addColorStop(Math.max(.05,streak-.19),shade(base,l-.022));
+      grad.addColorStop(streak,shade(base,l+.012+gloss*.11,gloss*15));
+      grad.addColorStop(Math.min(.96,streak+.16),shade(base,l-.005));
+      grad.addColorStop(1,shade(base,l-.052));
       finishColor=grad;
     }
     ctx.fillStyle=finishColor;ctx.fill();

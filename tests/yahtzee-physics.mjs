@@ -5,7 +5,7 @@ import {simulateRoll,rollWithRetries,topFace} from '../games/yahtzee/roll-physic
 const C=createRequire(import.meta.url)('../games/yahtzee/vendor/cannon-0.6.2.min.js');
 let seed=198113;
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-let initialReruns=0,counts=Array(6).fill(0),max=0;
+let initialReruns=0,counts=Array(6).fill(0),max=0,maxDrift=0,maxTurn=0;
 for(let n=0;n<200;n++){
   const held=Array.from({length:5},(_,i)=>i<n%5),prior=[1,5,3,5,2];
   let result=simulateRoll(C,held,prior,random);
@@ -19,11 +19,25 @@ for(let n=0;n<200;n++){
     const base=last+7*i,end=result.poses.subarray(base,base+7);
     const face=topFace(C,new C.Quaternion(...end.subarray(3,7)));
     assert.equal(face.number,result.values[i]);
-    assert.ok(face.up>.972);
+    assert.ok(face.up>.9993);
+    // Validation samples from the last ~100 ms must already be nearly flat
+    // and may not exhibit a late position or orientation snap.
+    for(let k=1;k<=4;k++){
+      const before=result.poses.subarray(base-k*35,base-k*35+7);
+      const startFace=topFace(C,new C.Quaternion(...before.subarray(3,7)));
+      assert.equal(startFace.number,face.number);
+      const drift=Math.hypot(...[0,1,2].map(j=>before[j]-end[j]));
+      const dot=Math.abs([3,4,5,6].reduce((sum,j)=>sum+before[j]*end[j],0));
+      const turn=2*Math.acos(Math.min(1,dot))*180/Math.PI;
+      assert.ok(drift<.025,"Late translational jump: "+drift);
+      assert.ok(turn<2,"Late rotational jump: "+turn);
+      maxDrift=Math.max(maxDrift,drift);
+      maxTurn=Math.max(maxTurn,turn);
+    }
     assert.ok(end[1]>.47&&end[1]<.90);
     assert.ok(Math.abs(end[0])<5.45&&Math.abs(end[2])<2.39);
     counts[face.number-1]++;
   }
 }
 assert.ok(counts.every(n=>n>50));
-console.log(JSON.stringify({throws:200,firstAttemptRejected:initialReruns,faceCounts:counts,longestSimulatedSeconds:max}));
+console.log(JSON.stringify({throws:200,firstAttemptRejected:initialReruns,faceCounts:counts,longestSimulatedSeconds:max,worstTerminalDrift:maxDrift,worstTerminalTurnDegrees:maxTurn}));

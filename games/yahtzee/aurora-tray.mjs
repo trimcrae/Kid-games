@@ -1,50 +1,62 @@
 
 import * as T from '../../house-test/vendor/three.module.min.js';
+import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-ivory1';
 
 const positions=[-3.92,-1.96,0,1.96,3.92];
 const faces=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
-const patterns=[[],[[0,0]],[[-1,1],[1,-1]],[[-1,1],[0,0],[1,-1]],[[-1,-1],[-1,1],[1,-1],[1,1]],[[-1,-1],[-1,1],[0,0],[1,-1],[1,1]],[[-1,-1],[-1,0],[-1,1],[1,-1],[1,0],[1,1]]];
-const up=new T.Vector3(0,1,0), front=new T.Vector3(0,0,1);
+const up=new T.Vector3(0,1,0);
 const size=1.15;
-function rounded(side,r){
-  const g=new T.BoxGeometry(side,side,side,7,7,7), p=g.attributes.position;
-  const v=new T.Vector3(), c=new T.Vector3(), edge=side/2-r;
-  for(let i=0;i<p.count;i++){
-    v.fromBufferAttribute(p,i);
-    c.copy(v).clampScalar(-edge,edge);
-    v.sub(c).normalize().multiplyScalar(r).add(c);
-    p.setXYZ(i,v.x,v.y,v.z);
-  }
-  g.computeVertexNormals();
-  // Set the shared edge normals analytically instead of leaving a seam from box faces.
-  const n=g.attributes.normal;
-  for(let i=0;i<p.count;i++){
-    v.fromBufferAttribute(p,i);c.copy(v).clampScalar(-edge,edge);v.sub(c).normalize();n.setXYZ(i,v.x,v.y,v.z);
-  }
-  return g;
-}
 function rest(n,heading){
   const align=new T.Quaternion().setFromUnitVectors(new T.Vector3(...faces[n||1]),up);
   return new T.Quaternion().setFromAxisAngle(up,heading).multiply(align);
 }
-function solidDice(){
-  const group=new T.Group();
-  const die=new T.Mesh(rounded(size,.18),new T.MeshPhysicalMaterial({color:0xffebcc,roughness:.25,clearcoat:.62,clearcoatRoughness:.37}));
-  group.add(die);
-  const ring=new T.CircleGeometry(.071,18), well=new T.CircleGeometry(.058,18);
-  const edging=new T.MeshStandardMaterial({color:0xb08d64,roughness:.42});
-  const ink=new T.MeshStandardMaterial({color:0x1e2e39,roughness:.55});
-  for(let n=1;n<=6;n++){
-    const normal=new T.Vector3(...faces[n]); const face=new T.Group();
-    face.quaternion.setFromUnitVectors(front,normal); face.position.copy(normal).multiplyScalar(size/2+.0009);
-    for(const [x,y] of patterns[n]){
-      const plate=new T.Mesh(ring,edging), pip=new T.Mesh(well,ink);
-      plate.position.set(x*.251,y*.251,0);pip.position.set(x*.251,y*.251,.001);
-      face.add(plate,pip);
-    }
-    group.add(face);
+function unpack([v,i]){
+  const bytes=Uint8Array.from(atob(v),c=>c.charCodeAt(0));
+  const dv=new DataView(bytes.buffer),positions=[],normals=[];
+  for(let offset=0;offset<bytes.length;offset+=9){
+    for(let n=0;n<3;n++)positions.push(dv.getInt16(offset+n*2,true)/20000);
+    const n=new T.Vector3(dv.getInt8(offset+6),dv.getInt8(offset+7),dv.getInt8(offset+8)).normalize();
+    normals.push(n.x,n.y,n.z);
   }
+  const ib=Uint8Array.from(atob(i),c=>c.charCodeAt(0));
+  const ix=new DataView(ib.buffer),indices=new Uint16Array(ib.length/2);
+  for(let k=0;k<indices.length;k++)indices[k]=ix.getUint16(k*2,true);
+  const g=new T.BufferGeometry();
+  g.setIndex(new T.BufferAttribute(indices,1));
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  g.computeBoundingSphere();
+  return g;
+}
+const [ivoryBody,pipWells]=ivoryMesh.map(unpack);
+const porcelain=()=>new T.MeshPhysicalMaterial({color:0xf6dfb8,roughness:.24,ior:1.53,clearcoat:1,clearcoatRoughness:.15,envMapIntensity:1.6});
+const enamel=new T.MeshPhysicalMaterial({color:0x181921,roughness:.27,clearcoat:.55,clearcoatRoughness:.19,envMapIntensity:.8});
+function solidDice(){
+  const group=new T.Group(),die=new T.Mesh(ivoryBody,porcelain());
+  group.add(die,new T.Mesh(pipWells,enamel));
   return {group,die};
+}
+function roomReflections(renderer){
+  const w=192,h=96,pixels=new Uint16Array(w*h*4),pack=T.DataUtils.toHalfFloat;
+  const cards=[
+    {heading:2.25,tilt:.56,wide:.33,tall:.20,color:[7.2,5.1,3.5]},
+    {heading:-1.23,tilt:.79,wide:.47,tall:.26,color:[2.5,5.2,7.4]},
+    {heading:.8,tilt:.05,wide:.24,tall:.46,color:[1.5,2.6,3.6]},
+  ];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const az=(x+.5)/w*2*Math.PI-Math.PI,el=(y+.5)/h*Math.PI-Math.PI/2;
+    const rgb=[.095+.22*Math.max(0,Math.sin(el)),.14+.21*Math.max(0,Math.sin(el)),.16+.23*Math.max(0,Math.sin(el))];
+    for(const a of cards){
+      const dx=Math.atan2(Math.sin(az-a.heading),Math.cos(az-a.heading))/a.wide;
+      const dy=(el-a.tilt)/a.tall,mask=Math.exp(-1.5*(dx**4+dy**4));
+      for(let c=0;c<3;c++)rgb[c]+=a.color[c]*mask;
+    }
+    pixels.set([...rgb.map(pack),pack(1)],(y*w+x)*4);
+  }
+  const map=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.HalfFloatType);
+  map.mapping=T.EquirectangularReflectionMapping;map.needsUpdate=true;
+  const convolution=new T.PMREMGenerator(renderer);
+  try{return convolution.fromEquirectangular(map);}finally{map.dispose();convolution.dispose();}
 }
 function makeTexture(kind){
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
@@ -70,11 +82,13 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.33;
   const scene=new T.Scene();
+  let reflections=null;
+  try{reflections=roomReflections(renderer);scene.environment=reflections.texture;}catch{/* Direct lighting still works. */}
   const cam=new T.PerspectiveCamera(35,1,.1,90);
   cam.position.set(.53,10.6,8.9);cam.lookAt(0,.37,.05);
-  const hemi=new T.HemisphereLight(0xffead9,0x4b2d76,2.25);scene.add(hemi);
-  const lamp=new T.DirectionalLight(0xffcf8e,3.2);lamp.position.set(-3,6,3);scene.add(lamp);
-  const rim=new T.DirectionalLight(0xb8c8ff,2.1);rim.position.set(5,4,-4);scene.add(rim);
+  const hemi=new T.HemisphereLight(0xffefdc,0x2c4862,1.20);scene.add(hemi);
+  const lamp=new T.DirectionalLight(0xffdab1,2.10);lamp.position.set(-3,6,3);scene.add(lamp);
+  const rim=new T.DirectionalLight(0xa8d5ff,1.6);rim.position.set(5,4,-4);scene.add(rim);
   const woodTex=makeTexture('wood'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shadow');
   for(const [map,scale] of [[woodTex,.38],[feltTex,.68]]){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(scale,scale);}
   const wood=new T.MeshStandardMaterial({color:0x6b4b3d,map:woodTex,roughness:.46});
@@ -163,7 +177,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
         d.group.quaternion.copy(rest(n||[2,5,3,6,4][i],(i-2)*.083+(h?.13:0)));
         locate(d,positions[i]+(h?0:landedX[i]),size/2,h?1.68:landedZ[i]);
       }
-      d.die.material.color.setHex(h?0xffcc75:n?0xffead0:0xd9bfa6);
+      d.die.material.color.setHex(h?0xffca80:n?0xf3dfbd:0xdfcdb4);
       d.group.visible=d.shadow.visible=!hideDice;
       d.marker.visible=h&&!hideDice;
     }
@@ -195,7 +209,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
           const from=lo*35+i*7,to=hi*35+i*7,d=cubes[i],p=plan.poses;
           a.set(p[from+3],p[from+4],p[from+5],p[from+6]);b.set(p[to+3],p[to+4],p[to+5],p[to+6]);
           d.group.quaternion.copy(a.slerp(b,t));
-          d.die.material.color.setHex(0xffead0);
+          d.die.material.color.setHex(0xf3dfbd);
           locate(d,p[from]+t*(p[to]-p[from]),p[from+1]+t*(p[to+1]-p[from+1]),p[from+2]+t*(p[to+2]-p[from+2]));
         }
         draw();
@@ -226,7 +240,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(hit&&hit.object.parent.visible)onHold(hit.object.parent.userData.dieIndex);
   });
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);onFailure();
+    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();onFailure();
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';resize();
   return {settle,playPhysics,projectPose,hideMoving,stop:finish};

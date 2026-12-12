@@ -36,7 +36,7 @@ jobs:
       - name: Play the deployed game in phone-size WebKit
         env:
           YAHTZEE_WEBKIT: '1'
-          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=hidpi2'
+          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=ivory1'
         run: node yahtzee-aurora.cjs
       - name: Keep WebKit motion screenshots
         if: always()
