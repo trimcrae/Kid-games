@@ -6,12 +6,19 @@ const C=createRequire(import.meta.url)('../games/yahtzee/vendor/cannon-0.6.2.min
 let seed=198113;
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 const flights=[];
+let fullThrows=0,fullWithRebounds=0,confirmedRebounds=0;
 let initialReruns=0,counts=Array(6).fill(0),max=0,maxDrift=0,maxTurn=0;
 for(let n=0;n<200;n++){
   const held=Array.from({length:5},(_,i)=>i<n%5),prior=[1,5,3,5,2];
   let result=simulateRoll(C,held,prior,random);
   if(!result){initialReruns++;result=rollWithRetries(C,held,prior,random);}
   assert.ok(result.impactTimes.length>0);
+  if(!held.some(Boolean)){fullThrows++;if(result.railRebounds.length)fullWithRebounds++;}
+  for(const [at,die,toward,away] of result.railRebounds){
+    assert.ok(at>0&&at<result.duration&&!held[die]);
+    assert.ok(toward>1.1&&away>.45);
+    confirmedRebounds++;
+  }
   assert.equal(result.poses.length%35,0);
   const last=result.poses.length-35;
   max=Math.max(max,result.duration);
@@ -53,4 +60,6 @@ const median=axis=>flights.map(p=>p[axis]).sort((a,b)=>a-b)[flights.length>>1];
 const medianApex=median(0),medianFlightAcross=median(1);
 assert.ok(medianApex>2.25,"Entrance became a low drop");
 assert.ok(medianFlightAcross>2.35,"Entrance no longer travels diagonally");
-console.log(JSON.stringify({medianApex,medianFlightAcross,throws:200,firstAttemptRejected:initialReruns,faceCounts:counts,longestSimulatedSeconds:max,worstTerminalDrift:maxDrift,worstTerminalTurnDegrees:maxTurn}));
+assert.ok(fullWithRebounds>=fullThrows*.65,"Too few full rolls actually rebound off the wood");
+assert.ok(confirmedRebounds>=100,"Not enough physical reversals at the rail");
+console.log(JSON.stringify({medianApex,medianFlightAcross,confirmedRebounds,fullWithRebounds,fullThrows,throws:200,firstAttemptRejected:initialReruns,faceCounts:counts,longestSimulatedSeconds:max,worstTerminalDrift:maxDrift,worstTerminalTurnDegrees:maxTurn}));

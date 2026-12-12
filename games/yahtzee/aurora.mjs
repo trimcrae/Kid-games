@@ -1,6 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-throw1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-rail1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";

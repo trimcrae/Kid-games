@@ -1,7 +1,7 @@
 import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261212-walnut2";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
-const workerURL=new URL("./physics-worker.js?v=20261212-throw1",import.meta.url);
+const workerURL=new URL("./physics-worker.js?v=20261212-rail1",import.meta.url);
 const vendorURL=new URL("./vendor/cannon-0.6.2.min.js",import.meta.url);
 function mainThreadSolver(){
   if(!mainSolver)mainSolver=(async()=>{
@@ -12,7 +12,7 @@ function mainThreadSolver(){
         document.head.append(tag);
       });
     }
-    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-throw1");
+    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-rail1");
     return (held,previous)=>rollWithRetries(window.CANNON,held,previous);
   })().catch(e=>{mainSolver=null;throw e;});
   return mainSolver;
