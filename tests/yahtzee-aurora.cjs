@@ -42,7 +42,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('link[rel="stylesheet"][href*="table1"]').count())break;
+          if(await page.locator('script[src*="throw1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -63,6 +63,18 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       const roll=page.locator('#roll');
       let movingNode=null,landingFrame=null;
       if(overlay){await page.locator('#flight-layer [data-seat="0"] .solid').waitFor({state:'visible'});assert.equal(await page.locator('#stage').getAttribute('data-phone-dice'),'true');}
+      const restingBox=overlay?null:await page.locator('#scene').boundingBox();
+      if(!overlay)await page.locator('#stage').evaluate(stage=>{
+        const canvas=stage.querySelector('#scene');
+        delete window.__flightCanvasBox;
+        const observer=new MutationObserver(()=>{
+          if(!Number(stage.dataset.animationFrames)||stage.dataset.toss!=='full')return;
+          const box=canvas.getBoundingClientRect();
+          window.__flightCanvasBox={y:box.y,height:box.height};
+          observer.disconnect();
+        });
+        observer.observe(stage,{attributes:true,attributeFilter:['data-animation-frames']});
+      });
       const clickedAt=Date.now();
       await roll.click();
       await page.locator('#stage[data-toss="full"]').waitFor({state:'visible',timeout:10000});
@@ -93,6 +105,9 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }
       if(!overlay){
         const canvas=page.locator('#scene');
+        const flightBox=await page.evaluate(()=>window.__flightCanvasBox);
+        assert.ok(flightBox&&flightBox.y<restingBox.y-25,mode+' needs extra canvas above the tray during flight: '+JSON.stringify({flightBox,restingBox}));
+        assert.ok(Math.abs(flightBox.y+flightBox.height-restingBox.y-restingBox.height)<1,mode+' changed tray baseline');
         await canvas.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-rolling-tray.png',timeout:12000});
       }
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:11000});
@@ -107,6 +122,8 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
         assert.ok(restingFrame,'fallback landed dice must be vectors');
         assert.ok(restingFrame.every((v,i)=>Math.abs(v-landingFrame[i])<.06),'fallback changed die center or size on settling');
       }else{
+        const settledBox=await page.locator('#scene').boundingBox();
+        assert.ok(Math.abs(settledBox.y-restingBox.y)<1&&Math.abs(settledBox.height-restingBox.height)<1,mode+' did not restore the resting viewport');
         assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'webgl');
         assert.equal(await page.locator('#flight-layer .flying-cube').count(),0,'fallback should not replace WebGL dice');
         const backing=await page.locator('#scene').evaluate(c=>({physical:c.width,css:c.clientWidth}));

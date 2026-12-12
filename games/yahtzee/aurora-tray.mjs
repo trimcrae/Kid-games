@@ -206,16 +206,31 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,1.68);marker.visible=false;scene.add(marker);
     return {...d,shadow,marker};
   });
-  let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
+  let raf=0,dead=false,resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
+  let padLeft=0,padTop=0;
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
     const ratio=w/h;const span=Math.max(6.50,3.63*ratio);
+    const box=stage.getBoundingClientRect();
+    padLeft=rolling?Math.max(0,Math.floor(Math.min(w*.043,box.left))):0;
+    const padRight=rolling?Math.max(0,Math.floor(Math.min(w*.043,document.documentElement.clientWidth-box.right))):0;
+    padTop=rolling?Math.ceil(h*.20):0;
+    const ww=w+padLeft+padRight,hh=h+padTop;
     cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((span/ratio)/cam.position.length()));
-    cam.updateProjectionMatrix();cam.updateMatrixWorld();
+    // Open more of the same camera's frame above the rim during flight.
+    // The original frame keeps the same origin and scale inside the larger
+    // canvas, so the tray and already-held dice never zoom or shift.
+    if(rolling)cam.setViewOffset(w,h,-padLeft,-padTop,ww,hh);
+    else cam.clearViewOffset();
+    cam.updateMatrixWorld();
+    canvas.style.left=padLeft?-padLeft+"px":"";
+    canvas.style.top=padTop?-padTop+"px":"";
+    canvas.style.width=ww!==w?ww+"px":"";
+    canvas.style.height=hh!==h?hh+"px":"";
     const zoom=window.visualViewport?.scale||1;
-    const nextDpr=Math.min(rolling?1.7:6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt((rolling?950000:3000000)/(w*h)));
-    if(w!==cssW||h!==cssH||Math.abs(nextDpr-dpr)>.03){
-      cssW=w;cssH=h;dpr=nextDpr;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
+    const nextDpr=Math.min(rolling?1.7:6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt((rolling?950000:3000000)/(ww*hh)));
+    if(ww!==cssW||hh!==cssH||Math.abs(nextDpr-dpr)>.03){
+      cssW=ww;cssH=hh;dpr=nextDpr;renderer.setPixelRatio(dpr);renderer.setSize(ww,hh,false);
     }
     renderer.render(scene,cam);
   }
@@ -263,6 +278,13 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(dead)return Promise.resolve();
     const serial=generation,count=plan.poses.length/35;
     let started=null,frames=0,impactIndex=0;
+    for(let i=0;i<5;i++){
+      if(held[i])continue;
+      const off=i*7,p=plan.poses,d=cubes[i];
+      d.group.quaternion.set(p[off+3],p[off+4],p[off+5],p[off+6]);
+      d.die.material.color.setHex(0xc99357);
+      locate(d,p[off],p[off+1],p[off+2]);
+    }
     rolling=true;resize();
     stage.dataset.animationFrames="0";
     stage.dataset.presentation="webgl";
@@ -301,7 +323,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     modelRotation.set(a,b,c,d);
     viewRotation.copy(cam.quaternion).invert().multiply(modelRotation);
     const m=mm.makeRotationFromQuaternion(viewRotation).elements.map((v,i)=>((i%4===1)!==(Math.floor(i/4)===1))?-v:v);
-    return [(projected.x+1)*stage.clientWidth/2,(1-projected.y)*stage.clientHeight/2,side,m];
+    return [(projected.x+1)*cssW/2-padLeft,(1-projected.y)*cssH/2-padTop,side,m];
   }
   const ray=new T.Raycaster(), point=new T.Vector2();
   canvas.addEventListener('click',e=>{

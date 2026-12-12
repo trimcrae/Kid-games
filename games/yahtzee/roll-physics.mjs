@@ -50,11 +50,16 @@ export function simulateRoll(C,held,previous,random=Math.random){
   for(let i=0;i<5;i++){
     if(held[i])continue;
     const lane=i-2;
-    const b=new C.Body({mass:1,position:V(lane*1.70-side*.9+(random()-.5)*.35,1.0+random()*.45,-1.24+(random()-.5)*.9)});
+    // Start above the back corner, in offset lanes so the five dice do not
+    // read as a synchronized row. Give the back dice room to catch up.
+    const across=side*lane;
+    const b=new C.Body({mass:1,position:V(lane*1.68-side*1.30+(random()-.5)*.17,1.50+random()*.42,-1.54+(i%2===0?-.18:.18)+(random()-.5)*.26)});
     b.addShape(new C.Box(V(half,half,half)));
     b.quaternion.set(...orientation(random));
-    b.velocity.set(side*(2.1+random()*2.7)+(random()-.5)*1.9,2.4+random()*2.5,2.55+random()*2.4);
-    b.angularVelocity.set((random()-.5)*20,(random()-.5)*19,(random()-.5)*22);
+    // One real forward/upward impulse. The ballistic entrance, impacts,
+    // rebounds, and resting face are all from the same simulation.
+    b.velocity.set(side*(5.3-across*.6+(random()-.5)*1.18),5.5+random()*1.65,2.6+random()*1.12);
+    b.angularVelocity.set((random()-.5)*25,(random()-.5)*23,(random()-.5)*27);
     b.linearDamping=.29;b.angularDamping=.34;
     b.sleepSpeedLimit=.19;b.sleepTimeLimit=.26;
     b.addEventListener('collide',e=>{
@@ -103,7 +108,9 @@ export function simulateRoll(C,held,previous,random=Math.random){
   return {poses:new Float32Array(data),values,impactTimes:impacts,frameSeconds:dt*stride,duration:(data.length/35-1)*dt*stride};
 }
 export function rollWithRetries(C,held,previous,random=Math.random){
-  for(let run=0;run<12;run++){
+  // Higher throws occasionally arrive cocked against the rim. Reject those
+  // privately before animation, never move a die that the player has seen.
+  for(let run=0;run<36;run++){
     const result=simulateRoll(C,held,previous,random);
     if(result)return result;
   }

@@ -19,15 +19,22 @@ async function waitForCache(predicate) {
 
 const worker = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
 const wheelPath = "/kid-games/games/number-wheel/";
-const wheelFixture = new Map([
-  ["", ["index.html", "text/html"]],
-  ["wheel.css", ["wheel.css", "text/css"]],
-  ["wheel.mjs", ["wheel.mjs", "text/javascript"]],
-].map(([url, [file, mime]]) => [wheelPath + url, [mime, fs.readFileSync(path.join(__dirname, "..", "games", "number-wheel", file))]]));
+const repo=path.join(__dirname,"..");
+const core=worker.match(/const CORE = \[([\s\S]*?)\];/)[1];
+const corePaths=new Set([...core.matchAll(/^\s*"([^"]+)"/gm)].map(([,entry])=>new URL(entry,"http://arcade.test/kid-games/").pathname));
+const coreMime={".html":"text/html",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".webp":"image/webp"};
+// Serve the actual precached games and their dependencies. The root shell
+// intentionally stays synthetic to isolate the worker tests.
+const precacheFiles=new Map([...corePaths].filter(p=>/^\/kid-games\/(?:games|house-test)\//.test(p)).map(url=>{
+  const file=path.join(repo,url.slice("/kid-games/".length)+(url.endsWith("/")?"index.html":""));
+  assert(fs.existsSync(file),"Missing production precache file: "+url);
+  return [url,[coreMime[path.extname(file)]||"application/octet-stream",fs.readFileSync(file)]];
+}));
 const requests = [];
 let revision = "one";
 let activeWarm = 0;
 let peakWarm = 0;
+let offline = false;
 const fixtures = {
   "/kid-games/": ["text/html", "<!doctype html><title>Arcade fixture</title><a href='games/fixture/'>Play</a>"],
   "/kid-games/games/fixture/": ["text/html", `<!doctype html><title>Offline game</title>
@@ -51,6 +58,8 @@ const fixtures = {
 };
 
 const server = http.createServer((req, res) => {
+  // Some Chromium harnesses leave worker-originated localhost fetches online.
+  if (offline) { req.socket.destroy(); return; }
   const url = new URL(req.url, "http://localhost");
   requests.push(url.pathname + url.search);
   res.setHeader("Cache-Control", "no-store");
@@ -88,7 +97,7 @@ const server = http.createServer((req, res) => {
     }, 8);
     return;
   }
-  const fixture = fixtures[url.pathname] || wheelFixture.get(url.pathname);
+  const fixture = fixtures[url.pathname] || precacheFiles.get(url.pathname);
   if (fixture) {
     res.writeHead(200, { "Content-Type": fixture[0] }).end(fixture[1]);
     return;
@@ -119,6 +128,8 @@ const server = http.createServer((req, res) => {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    const installErrors=[];
+    page.on("response",r=>{if(r.status()>=400&&corePaths.has(new URL(r.url()).pathname))installErrors.push(r.status()+" "+r.url());});
     await page.goto(base + "/kid-games/");
     const ownedCache = await page.evaluate(async () => {
       await caches.open("unrelated-app");
@@ -128,14 +139,25 @@ const server = http.createServer((req, res) => {
       const outside = await caches.open("unrelated-app");
       await outside.put("/outside/data.txt", new Response("outside-stale-cache"));
       await navigator.serviceWorker.register("/kid-games/sw.js");
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) {
-        await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
-      }
+      const controller=async()=>{
+        await navigator.serviceWorker.ready;
+        if(!navigator.serviceWorker.controller){
+          await new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));
+        }
+      };
+      let timer;
+      try{
+        await Promise.race([controller(),new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Error("Worker did not become active and control this page within 8 seconds.")),8000);
+        })]);
+      }finally{clearTimeout(timer);}
       const keys = await caches.keys();
       return keys.find((key) => key.startsWith("arcade-%2Fkid-games%2F-") && !key.endsWith("-old"));
     });
     const cacheNames = await page.evaluate(() => caches.keys());
+    assert.deepEqual(installErrors,[],"A production precache URL returned an error");
+    const cachedPaths=await page.evaluate(async name=>(await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname),ownedCache);
+    assert.deepEqual([...new Set(cachedPaths)].sort(),[...corePaths].sort(),"Incomplete precache at activation");
     assert(ownedCache, "Worker did not create a scope-specific cache");
     for (const key of ["unrelated-app", "arcade-%2Fother-project%2F-v1", "arcade-v11"]) {
       assert(cacheNames.includes(key), `Worker removed another app's cache: ${key}`);
@@ -181,10 +203,19 @@ const server = http.createServer((req, res) => {
     assert(peakWarm <= 4, `Warming exceeded its concurrency bound: ${peakWarm}`);
 
     await context.setOffline(true);
+    offline = true;
     // Never warmed or visited: these files must already be in the new install cache.
     await page.goto(base + wheelPath);
     await page.getByRole("button", { name: "Spin!" }).click();
     await page.getByRole("status").getByText(/^You spun [1-4]!$/).waitFor();
+    await page.goto(base + "/kid-games/games/yahtzee/");
+    assert.match(await page.title(),/The Walnut Room/);
+    await page.getByRole("button",{name:"Enter the room"}).click();
+    await page.getByRole("button",{name:"Options",exact:true}).click();
+    await page.locator("#motion").click();
+    await page.getByRole("button",{name:"Close options"}).click();
+    await page.locator("#roll").click();
+    await page.getByText(/^Rolled [1-6], [1-6], [1-6], [1-6], [1-6]\./).waitFor();
     await page.goto(base + "/kid-games/games/fixture/");
     await page.waitForFunction(() => window.playedLabel === "learning-works" && window.sideEffectWorked);
     assert.equal(await page.evaluate(async () => (await window.loadBonus()).bonus), 7, "A warmed dynamic import failed offline");
@@ -193,7 +224,7 @@ const server = http.createServer((req, res) => {
     assert.equal(page.url(), base + "/kid-games/", "Offline fallback left arcade links relative to an unvisited game");
     assert.equal(await page.title(), "Arcade fixture");
     assert.deepEqual(errors, []);
-    console.log("PASS: scoped cache cleanup, safe bounded warming, module refresh, nested/dynamic imports offline, partial responses, correct fallback URL");
+    console.log("PASS: scoped cache cleanup, safe bounded warming, module refresh, nested/dynamic imports offline, partial responses, cold Yahtzee roll, correct fallback URL");
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));
