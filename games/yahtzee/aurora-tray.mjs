@@ -180,14 +180,14 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,1.68);marker.visible=false;scene.add(marker);
     return {...d,shadow,marker};
   });
-  let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0,dpr=0;
+  let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
     const ratio=w/h;const span=Math.max(6.50,3.63*ratio);
     cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((span/ratio)/cam.position.length()));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
     const zoom=window.visualViewport?.scale||1;
-    const nextDpr=Math.min(6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt(3000000/(w*h)));
+    const nextDpr=Math.min(rolling?1.7:6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt((rolling?950000:3000000)/(w*h)));
     if(w!==cssW||h!==cssH||Math.abs(nextDpr-dpr)>.03){
       cssW=w;cssH=h;dpr=nextDpr;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
     }
@@ -228,13 +228,16 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   }
   function finish(){
     generation++;if(raf)cancelAnimationFrame(raf);raf=0;
-    const wake=resolve;resolve=null;if(wake)wake();
+    const wake=resolve;resolve=null;
+    if(rolling){rolling=false;resize();}
+    if(wake)wake();
   }
   function playPhysics(plan,held,duration){
     finish();
     if(dead)return Promise.resolve();
     const serial=generation,count=plan.poses.length/35;
-    let last=null,clock=0,frames=0,impactIndex=0;
+    let started=null,frames=0,impactIndex=0;
+    rolling=true;resize();
     stage.dataset.animationFrames="0";
     stage.dataset.presentation="webgl";
     return new Promise(done=>{
@@ -242,10 +245,9 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       const a=new T.Quaternion(), b=new T.Quaternion();
       const tick=stamp=>{
         if(serial!==generation||dead)return;
-        if(last!==null)clock+=Math.min(65,Math.max(0,stamp-last));
-        last=stamp;
-        if(++frames<4)stage.dataset.animationFrames=String(frames);
-        const fraction=Math.min(1,clock/duration), index=fraction*(count-1), lo=Math.floor(index),hi=Math.min(count-1,lo+1),t=index-lo;
+        if(started===null)started=stamp;
+        stage.dataset.animationFrames=String(++frames);
+        const fraction=Math.min(1,Math.max(0,stamp-started)/duration), index=fraction*(count-1), lo=Math.floor(index),hi=Math.min(count-1,lo+1),t=index-lo;
         while(impactIndex<plan.impactTimes.length&&plan.impactTimes[impactIndex][0]<=fraction*plan.duration)onImpact(plan.impactTimes[impactIndex++][1]);
         for(let i=0;i<5;i++){
           if(held[i])continue;

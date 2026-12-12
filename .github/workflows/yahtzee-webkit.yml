@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: yahtzee-webkit-${{ github.ref }}
-  cancel-in-progress: true
+  group: yahtzee-webkit-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   safari-engine:
     runs-on: ubuntu-latest

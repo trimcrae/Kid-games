@@ -106,7 +106,7 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 
 /* Let the table read as a single scene rather than a bright board pasted on a backdrop. */
 .observatory::after{background:linear-gradient(180deg,#050e17dc 0%,#08152180 25%,#0a1b2352 51%,#0c101ba8 81%,#080d15f5 100%),radial-gradient(ellipse at 46% 58%,transparent 20%,#08101b62 84%)}
-.stage .pool{inset:24% -4% -1%;background:radial-gradient(ellipse at 50% 63%,#050a0ee0 5%,#0912199a 43%,transparent 68%)}
+.stage .pool{inset:24% 0% -1%;background:radial-gradient(ellipse at 50% 63%,#050a0ee0 5%,#0912199a 43%,transparent 68%)}
 .stage[data-look="walnut"] .die{background:linear-gradient(180deg,#1d272bed,#111a22f1);border-color:#92764793;text-transform:uppercase;letter-spacing:.075em;min-height:40px}
 .stage[data-look="walnut"] .die[aria-pressed="true"]{background:#47371b;border-color:#e5bd6a;color:#ffe4a8}
 .dock{backdrop-filter:blur(12px)}

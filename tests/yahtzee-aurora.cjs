@@ -85,13 +85,11 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
         });
         assert.ok(landingFrame,mode+' missing high-density motion sheet or final frame');
       }else{
-        await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3);
+        await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3,null,{timeout:15000});
       }
       if(!overlay){
         const canvas=page.locator('#scene');
-        const backing=await canvas.evaluate(c=>({physical:c.width,css:c.clientWidth}));
-        if(mobile)assert.ok(backing.physical/backing.css>=2.95,'phone tray resolution too low');
-        await canvas.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-rolling-tray.png'});
+        await canvas.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-rolling-tray.png',timeout:12000});
       }
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:11000});
       if(overlay){
@@ -107,6 +105,9 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else{
         assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'webgl');
         assert.equal(await page.locator('#flight-layer .flying-cube').count(),0,'fallback should not replace WebGL dice');
+        const backing=await page.locator('#scene').evaluate(c=>({physical:c.width,css:c.clientWidth}));
+        if(mobile)assert.ok(backing.physical/backing.css>=2.95,'phone tray resolution too low at rest');
+        console.log(mode+' completed '+await page.locator('#stage').getAttribute('data-animation-frames')+' WebGL frames; resulting buffer '+backing.physical+'/'+backing.css);
         await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png'});
         await page.locator('#scene').screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-tray.png'});
       }
