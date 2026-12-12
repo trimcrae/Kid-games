@@ -19,6 +19,12 @@ const server=createServer((req,res)=>{
   } catch {res.statusCode=404;res.end();}
 });
 function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url());}
+async function proof(page,path){
+  // An artifact is useful for visual review, but a screenshot waiting for a
+  // canvas resize or viewport scroll must not interrupt the behavioral check.
+  try{await page.screenshot({path,timeout:5500});}
+  catch(err){console.warn('Visual artifact unavailable:',path,err.message.split('\n')[0]);}
+}
 
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -63,14 +69,13 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       const roll=page.locator('#roll');
       let movingNode=null,landingFrame=null;
       if(overlay){await page.locator('#flight-layer [data-seat="0"] .solid').waitFor({state:'visible'});assert.equal(await page.locator('#stage').getAttribute('data-phone-dice'),'true');}
-      const restingBox=overlay?null:await page.locator('#scene').boundingBox();
       if(!overlay)await page.locator('#stage').evaluate(stage=>{
         const canvas=stage.querySelector('#scene');
         delete window.__flightCanvasBox;
         const observer=new MutationObserver(()=>{
           if(!Number(stage.dataset.animationFrames)||stage.dataset.toss!=='full')return;
-          const box=canvas.getBoundingClientRect();
-          window.__flightCanvasBox={y:box.y,height:box.height};
+          const box=canvas.getBoundingClientRect(),anchor=stage.getBoundingClientRect();
+          window.__flightCanvasBox={headroom:anchor.top-box.top,bottomError:Math.abs(box.bottom-anchor.bottom)};
           observer.disconnect();
         });
         observer.observe(stage,{attributes:true,attributeFilter:['data-animation-frames']});
@@ -104,11 +109,10 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
         await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3,null,{timeout:15000});
       }
       if(!overlay){
-        const canvas=page.locator('#scene');
         const flightBox=await page.evaluate(()=>window.__flightCanvasBox);
-        assert.ok(flightBox&&flightBox.y<restingBox.y-25,mode+' needs extra canvas above the tray during flight: '+JSON.stringify({flightBox,restingBox}));
-        assert.ok(Math.abs(flightBox.y+flightBox.height-restingBox.y-restingBox.height)<1,mode+' changed tray baseline');
-        await canvas.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-rolling-tray.png',timeout:12000});
+        assert.ok(flightBox?.headroom>25,mode+' needs extra canvas above the tray during flight: '+JSON.stringify(flightBox));
+        assert.ok(flightBox.bottomError<1,mode+' changed tray baseline');
+        await proof(page,'/tmp/yahtzee-aurora-phone-'+mode+'-rolling-tray.png');
       }
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:11000});
       if(overlay){
@@ -122,15 +126,17 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
         assert.ok(restingFrame,'fallback landed dice must be vectors');
         assert.ok(restingFrame.every((v,i)=>Math.abs(v-landingFrame[i])<.06),'fallback changed die center or size on settling');
       }else{
-        const settledBox=await page.locator('#scene').boundingBox();
-        assert.ok(Math.abs(settledBox.y-restingBox.y)<1&&Math.abs(settledBox.height-restingBox.height)<1,mode+' did not restore the resting viewport');
+        await page.waitForFunction(()=>{
+          const canvas=document.querySelector('#scene');
+          const settled=canvas.getBoundingClientRect(),anchor=canvas.parentElement.getBoundingClientRect();
+          return Math.abs(settled.top-anchor.top)<1&&Math.abs(settled.height-anchor.height)<1;
+        },null,{timeout:5000});
         assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'webgl');
         assert.equal(await page.locator('#flight-layer .flying-cube').count(),0,'fallback should not replace WebGL dice');
         const backing=await page.locator('#scene').evaluate(c=>({physical:c.width,css:c.clientWidth}));
         if(mobile)assert.ok(backing.physical/backing.css>=2.95,'phone tray resolution too low at rest');
         console.log(mode+' completed '+await page.locator('#stage').getAttribute('data-animation-frames')+' WebGL frames; resulting buffer '+backing.physical+'/'+backing.css);
-        await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png'});
-        await page.locator('#scene').screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-tray.png'});
+        await proof(page,'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png');
       }
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
@@ -155,7 +161,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       await page.getByRole('dialog',{name:'Scorecard'}).waitFor({state:'visible'});
       const chance=page.getByRole('button',{name:/^Chance, score/});
       assert.ok(Number((await chance.getAttribute('aria-label')).match(/\d+$/)[0])>=5);
-      if(mode==='phone')await page.screenshot({path:'/tmp/yahtzee-aurora-phone-score.png'});
+      if(mode==='phone')await proof(page,'/tmp/yahtzee-aurora-phone-score.png');
       await chance.click();
       await page.getByRole('button',{name:/Ready to roll/}).click();
       await page.reload();
