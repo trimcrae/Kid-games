@@ -26,7 +26,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
   const browser=webKit?await webkit.launch({headless:true}):await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
     for (const mode of live?['phone','warm']:webKit?['phone','fallback']:['desktop','phone','fallback']) {
-      const mobile=mode!=='desktop';
+      const mobile=mode!=='desktop',overlay=mode==='fallback';
       const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:3,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1'}:{viewport:{width:1366,height:900}});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
@@ -42,7 +42,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="ivory1"]').count())break;
+          if(await page.locator('script[src*="walnut1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -50,7 +50,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       await page.locator('#count').selectOption('2');
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.locator('#stage').waitFor({state:'visible'});
-      if(mode==='desktop')await page.locator('#stage[data-webgl]').waitFor({state:'visible',timeout:15000});
+      if(!overlay)await page.locator('#stage[data-webgl][data-look=walnut]').waitFor({state:'visible',timeout:15000});
       if(mode==='fallback')assert.equal(await page.locator('#scene').isVisible(),false);
       const fit=await page.evaluate(()=>({w:innerWidth,contentW:document.documentElement.scrollWidth,bottom:document.querySelector('#score-open').getBoundingClientRect().bottom,h:innerHeight}));
       assert.ok(fit.contentW<=fit.w,mode+' horizontal overflow');
@@ -58,13 +58,13 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       assert.equal(await page.locator('#lobby').isVisible(),false);
       const roll=page.locator('#roll');
       let movingNode=null,landingFrame=null;
-      if(mobile){await page.locator('#flight-layer [data-seat="0"] .solid').waitFor({state:'visible'});assert.equal(await page.locator('#stage').getAttribute('data-phone-dice'),'true');}
+      if(overlay){await page.locator('#flight-layer [data-seat="0"] .solid').waitFor({state:'visible'});assert.equal(await page.locator('#stage').getAttribute('data-phone-dice'),'true');}
       const clickedAt=Date.now();
       await roll.click();
       await page.locator('#stage[data-toss="full"]').waitFor({state:'visible',timeout:10000});
       assert.equal(await page.locator('#score-open').isDisabled(),true);
       assert.equal(await page.locator('#roll').innerText(),'Rolling…');
-      if(mobile){
+      if(overlay){
         await page.locator('#flight-layer .flying-cube.solid').first().waitFor({state:'visible',timeout:5000});
         console.log(mode+' tap to first painted transform (test runner): '+(Date.now()-clickedAt)+' ms');
         const stamp=await page.evaluate(()=>performance.now());
@@ -87,39 +87,33 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else{
         await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3);
       }
-      if(mobile&&mode!=='fallback'){await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-roll.png'});await page.waitForTimeout(210);if(await page.locator('#stage[data-toss]').count())await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-later.png'});}
-      await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:8000});
-      if(mobile){
+      if(!overlay){
+        const canvas=page.locator('#scene');
+        const backing=await canvas.evaluate(c=>({physical:c.width,css:c.clientWidth}));
+        if(mobile)assert.ok(backing.physical/backing.css>=2.95,'phone tray resolution too low');
+        await canvas.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-rolling-tray.png'});
+      }
+      await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:11000});
+      if(overlay){
         assert.equal(await page.locator('#flight-layer .flying-cube.solid').count(),5);
-        assert.equal(await movingNode.evaluate(el=>el.isConnected&&document.querySelector('#flight-layer [data-seat="0"] .solid')===el),true,mode+' swapped the die at landing');
+        assert.equal(await movingNode.evaluate(el=>el.isConnected&&document.querySelector('#flight-layer [data-seat="0"] .solid')===el),true,'fallback swapped die at landing');
         const restingFrame=await movingNode.evaluate(el=>{
           if(!el.querySelector('svg.cube-vector path'))return null;
           const {left,top,width,height}=el.style;
           return [parseFloat(left)+parseFloat(width)/2,parseFloat(top)+parseFloat(height)/2,parseFloat(width)];
         });
-        assert.ok(restingFrame,mode+' landed dice must be vectors');
-        assert.ok(restingFrame.every((v,i)=>Math.abs(v-landingFrame[i])<.06),mode+' changed die center or size on settling');
-        if(mode!=='fallback'){
-          await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png'});
-          if(mode==='phone'){
-            const stage=page.locator('#stage');
-            const backing=await stage.evaluate(s=>{const c=s.querySelector('canvas');return {pixels:c.width,css:c.clientWidth,gl:s.hasAttribute('data-webgl')};});
-            assert.equal(backing.gl,true,'normal phone entry must render the actual WebGL tray');
-            assert.ok(backing.pixels/backing.css>=2.95,'tray is not rendered at phone pixel density');
-            console.log('WebKit/phone tray backing width: '+backing.pixels+' for '+backing.css+' CSS pixels');
-            await stage.screenshot({path:'/tmp/yahtzee-aurora-phone-tray-full.png'});
-            const cube=page.locator('#flight-layer [data-seat="2"] svg.cube-vector');
-            // Magnify the actual vector at 3x, not a screenshot bitmap.
-            const detailStyle=await page.addStyleTag({content:'#flight-layer [data-seat="2"] svg{transform:scale(3)}'});
-            await cube.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-detail.png',timeout:5000});
-            await detailStyle.evaluate(el=>el.remove());
-          }
-        }
+        assert.ok(restingFrame,'fallback landed dice must be vectors');
+        assert.ok(restingFrame.every((v,i)=>Math.abs(v-landingFrame[i])<.06),'fallback changed die center or size on settling');
+      }else{
+        assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'webgl');
+        assert.equal(await page.locator('#flight-layer .flying-cube').count(),0,'fallback should not replace WebGL dice');
+        await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png'});
+        await page.locator('#scene').screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-tray.png'});
       }
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
       assert.match(initial,/^[1-6]$/);
-      if(mobile){
+      if(overlay){
         const point=await page.locator('#flight-layer [data-seat="0"] .solid').evaluate(el=>{
           const r=el.getBoundingClientRect();
           for(const x of [.5,.43,.57,.36,.64])for(const y of [.5,.43,.57,.36,.64]){
@@ -130,10 +124,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
         });
         assert.ok(point,mode+' no exposed tap target on the rendered die');
         await page.touchscreen.tap(point.x,point.y);
-      }else{
-        await page.screenshot({path:'/tmp/yahtzee-aurora-phone-desktop-landed.png'});
-        await die.click();
-      }
+      }else await die.click();
       assert.equal(await die.getAttribute('aria-pressed'),'true',mode+' did not hold the tapped die');
       await roll.click();
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:8000});

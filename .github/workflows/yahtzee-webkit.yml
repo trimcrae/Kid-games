@@ -1,7 +1,7 @@
 name: Yahtzee WebKit playtest
 on:
   push:
-    branches: [main]
+    branches: [main, yahtzee-lookdev]
     paths:
       - 'games/yahtzee/**'
       - 'tests/yahtzee*'
@@ -34,15 +34,38 @@ jobs:
           YAHTZEE_WEBKIT: '1'
         run: node yahtzee-aurora.cjs
       - name: Play the deployed game in phone-size WebKit
+        if: github.ref == 'refs/heads/main'
         env:
           YAHTZEE_WEBKIT: '1'
-          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=ivory1'
+          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=walnut1'
         run: node yahtzee-aurora.cjs
       - name: Keep WebKit motion screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: yahtzee-webkit-phone-previews
+          path: /tmp/yahtzee-aurora-phone-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+  desktop-look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - run: node yahtzee-aurora.cjs
+      - name: Retain desktop visual checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yahtzee-desktop-look
           path: /tmp/yahtzee-aurora-phone-*.png
           if-no-files-found: ignore
           retention-days: 7

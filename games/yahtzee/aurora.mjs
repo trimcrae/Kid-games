@@ -1,6 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-ivory1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-walnut1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -17,11 +17,10 @@ function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
   cheerTimer=setTimeout(clearCheer,1350);
 }
-const touchScreen=matchMedia("(pointer: coarse) and (hover: none)"), preference="mcrae-yahtzee-motion";
+const preference="mcrae-yahtzee-motion";
 const layer=by("flight-layer");
-const onAppleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const sheet=by("score-dialog"), settings=by("settings"), scoreOpen=by("score-open"), motionButton=by("motion"), settingsOpen=by("settings-open");
-const composited=()=>!tray||touchScreen.matches||onAppleTouch;
+const composited=()=>!tray;
 const reduced=()=>read(preference)==="reduced";
 function syncMotion(){
   motionButton.textContent=reduced()?"Animation: Reduced":"Animation: Full";
@@ -57,7 +56,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-ivory1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-walnut1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{

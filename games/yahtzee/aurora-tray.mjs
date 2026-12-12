@@ -1,6 +1,6 @@
 
 import * as T from '../../house-test/vendor/three.module.min.js';
-import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-ivory1';
+import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut1';
 
 const positions=[-3.92,-1.96,0,1.96,3.92];
 const faces=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
@@ -29,11 +29,17 @@ function unpack([v,i]){
   return g;
 }
 const [ivoryBody,pipWells]=ivoryMesh.map(unpack);
-const porcelain=()=>new T.MeshPhysicalMaterial({color:0xf6dfb8,roughness:.24,ior:1.53,clearcoat:1,clearcoatRoughness:.15,envMapIntensity:1.6});
-const enamel=new T.MeshPhysicalMaterial({color:0x181921,roughness:.27,clearcoat:.55,clearcoatRoughness:.19,envMapIntensity:.8});
+const resin=()=>new T.MeshPhysicalMaterial({
+  color:0xdba452,roughness:.19,ior:1.49,clearcoat:1,clearcoatRoughness:.115,
+  envMapIntensity:1.28,transmission:.29,thickness:.74,attenuationColor:new T.Color(0xbd5426),
+  attenuationDistance:1.52,sheen:.16,sheenColor:new T.Color(0xffd69b),sheenRoughness:.45,
+});
+const enamel=new T.MeshPhysicalMaterial({color:0x211a16,roughness:.38,clearcoat:.33,clearcoatRoughness:.20,envMapIntensity:.44});
 function solidDice(){
-  const group=new T.Group(),die=new T.Mesh(ivoryBody,porcelain());
-  group.add(die,new T.Mesh(pipWells,enamel));
+  const group=new T.Group(),die=new T.Mesh(ivoryBody,resin());
+  const pips=new T.Mesh(pipWells,enamel);
+  die.castShadow=die.receiveShadow=true;pips.receiveShadow=true;
+  group.add(die,pips);
   return {group,die};
 }
 function roomReflections(renderer){
@@ -58,43 +64,61 @@ function roomReflections(renderer){
   const convolution=new T.PMREMGenerator(renderer);
   try{return convolution.fromEquirectangular(map);}finally{map.dispose();convolution.dispose();}
 }
+// Continuous walnut grain, dyed wool, and material roughness. No tiled photo UV seams.
 function makeTexture(kind){
-  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
-  if(!x)throw new Error('Canvas context missing');
-  if(kind==='shadow'){
-    const fade=x.createRadialGradient(128,128,20,128,128,120);
-    fade.addColorStop(0,'#000000b5');fade.addColorStop(.48,'#0000006d');fade.addColorStop(1,'#00000000');
-    x.fillStyle=fade;x.fillRect(0,0,256,256);
+  const c=document.createElement('canvas');c.width=c.height=kind==='shade'?128:512;
+  const x=c.getContext('2d');if(!x)throw new Error('Canvas context missing');
+  const w=c.width,h=c.height;
+  if(kind==='shade'){
+    const g=x.createRadialGradient(64,64,0,64,64,63);
+    g.addColorStop(0,'#070903e7');g.addColorStop(.47,'#0b100a8a');g.addColorStop(1,'#080b0500');
+    x.fillStyle=g;x.fillRect(0,0,w,h);
   }else{
-    let s=793321;const rr=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};
-    x.fillStyle=kind==='wood'?'#a56450':'#317278';x.fillRect(0,0,256,256);
-    for(let i=0;i<(kind==='wood'?460:8900);i++){
-      const a=rr()*256,b=rr()*256,p=rr();
-      x.fillStyle=p>.52?(kind==='wood'?'#f9b28537':'#e4fff222'):(kind==='wood'?'#49232c42':'#071f3265');
-      x.fillRect(a,b,kind==='wood'?Math.floor(rr()*126+8):1+rr()*2,kind==='wood'?rr()*1.3:1);
+    let seed=793321;
+    const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    const pic=x.createImageData(w,h),wood=kind==='walnut';
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const u=i/w,v=j/h,k=4*(j*w+i),noise=r()-.5;
+      const bend=(v+.045*Math.sin(u*9+v*16)+.021*Math.sin(u*22-v*47))*94;
+      const wave=Math.sin(bend)*.57+Math.sin(bend*2.07)*.21+Math.cos(bend*4.25)*.09;
+      const pores=(wave>0.59?-.24:0),wool=Math.sin(i*Math.PI*.51)*Math.sin(j*Math.PI*.49);
+      const level=wood?.81+wave*.16+pores+noise*.09:.87+noise*.26+wool*.08+Math.sin(v*28+u*23)*.027;
+      const tint=wood?[170,104,67]:[46,112,90];
+      for(let ch=0;ch<3;ch++)pic.data[k+ch]=Math.round(tint[ch]*level);
+      pic.data[k+3]=255;
     }
+    x.putImageData(pic,0,0);
   }
-  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-  return tex;
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;return tex;
 }
 export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.transmissionResolutionScale=.62;
   renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.33;
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
   const scene=new T.Scene();
   let reflections=null;
   try{reflections=roomReflections(renderer);scene.environment=reflections.texture;}catch{/* Direct lighting still works. */}
   const cam=new T.PerspectiveCamera(35,1,.1,90);
-  cam.position.set(.53,10.6,8.9);cam.lookAt(0,.37,.05);
-  const hemi=new T.HemisphereLight(0xffefdc,0x2c4862,1.20);scene.add(hemi);
-  const lamp=new T.DirectionalLight(0xffdab1,2.10);lamp.position.set(-3,6,3);scene.add(lamp);
-  const rim=new T.DirectionalLight(0xa8d5ff,1.6);rim.position.set(5,4,-4);scene.add(rim);
-  const woodTex=makeTexture('wood'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shadow');
-  for(const [map,scale] of [[woodTex,.38],[feltTex,.68]]){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(scale,scale);}
-  const wood=new T.MeshStandardMaterial({color:0x6b4b3d,map:woodTex,roughness:.46});
-  const felt=new T.MeshStandardMaterial({color:0x5a9e95,map:feltTex,roughness:.97});
-  const brass=new T.MeshStandardMaterial({color:0xe3b67a,metalness:.36,roughness:.36});
-  const darkMetal=new T.MeshStandardMaterial({color:0x3a2e36,roughness:.62});
+  cam.position.set(1.43,10.4,9.9);cam.lookAt(0,.30,.10);
+  const hemi=new T.HemisphereLight(0xe0ebf6,0x234436,.84);scene.add(hemi);
+  const lamp=new T.DirectionalLight(0xffd19a,3.35);lamp.position.set(-4.2,7.5,4.8);scene.add(lamp);
+  lamp.castShadow=true;
+  lamp.shadow.mapSize.set(1024,1024);
+  Object.assign(lamp.shadow.camera,{left:-8,right:8,top:5,bottom:-5,near:1,far:21});
+  lamp.shadow.normalBias=.023;lamp.shadow.bias=-.00012;lamp.shadow.radius=3.2;
+  const fill=new T.DirectionalLight(0xc9e7f4,.66);fill.position.set(0,5,6);scene.add(fill);
+  const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
+  const woodTex=makeTexture('walnut'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shade');
+  for(const [map,x,y] of [[woodTex,.44,.70],[feltTex,1.6,1.6]]){
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(x,y);
+  }
+  const wood=new T.MeshPhysicalMaterial({color:0x7e6557,map:woodTex,roughness:.42,clearcoat:.37,clearcoatRoughness:.28,envMapIntensity:.67});
+  const felt=new T.MeshPhysicalMaterial({color:0x4d7865,map:feltTex,roughness:.97,sheen:.48,sheenColor:new T.Color(0x43a893),sheenRoughness:.92,envMapIntensity:.24});
+  const brass=new T.MeshStandardMaterial({color:0xd1a360,metalness:.78,roughness:.34,envMapIntensity:1.32});
+  const leather=new T.MeshStandardMaterial({color:0x302722,roughness:.94,envMapIntensity:.18});
+  const darkMetal=new T.MeshStandardMaterial({color:0x1e1715,roughness:.72,envMapIntensity:.38});
   function cut(width,depth,bevel,kind=T.Shape){
     const w=width/2,d=depth/2,c=bevel;
     const s=new kind();
@@ -108,32 +132,49 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(holes)out.holes.push(holes);
     const geo=new T.ExtrudeGeometry(out,{depth,bevelEnabled:true,bevelThickness:softness,bevelSize:softness,bevelSegments:3,curveSegments:10});
     geo.rotateX(-Math.PI/2);
-    const mesh=new T.Mesh(geo,mat);mesh.position.y=z;scene.add(mesh);return mesh;
+    const mesh=new T.Mesh(geo,mat);mesh.position.y=z;mesh.receiveShadow=true;scene.add(mesh);return mesh;
   }
-  cast(cut(11.85,5.32,1.05),null,.24,-.49,darkMetal);
-  cast(cut(11.64,5.12,1.05),null,.18,-.30,wood);
-  cast(cut(10.93,4.42,.84),null,.065,-.108,felt,.025);
-  cast(cut(11.65,5.13,1.05),cut(10.93,4.41,.82,T.Path),.36,-.103,wood);
-  cast(cut(11.51,5.00,1.01),cut(11.34,4.83,.97,T.Path),.02,.294,brass,.011);
-  cast(cut(10.97,4.46,.85),cut(10.88,4.37,.83,T.Path),.014,.005,brass,.009);
-  for(const x of [-5.05,5.05])for(const z of [-2.20,2.20]){
-    const pin=new T.Mesh(new T.CylinderGeometry(.058,.061,.022,14),brass);pin.position.set(x,.318,z);scene.add(pin);
+  const inlay=(w,d,b,t,y,mat,z=.012)=>cast(cut(w,d,b),cut(w-t,d-t,Math.max(.15,b-t*.5),T.Path),z,y,mat,.008);
+  cast(cut(11.87,5.35,1.02),null,.24,-.52,darkMetal,.075);
+  cast(cut(11.70,5.18,.99),null,.20,-.31,wood,.063);
+  inlay(11.80,5.28,1.02,.065,-.239,brass,.013);
+  cast(cut(10.97,4.45,.76),null,.06,-.103,felt,.022);
+  const rail=cast(cut(11.62,5.11,.99),cut(10.74,4.29,.78,T.Path),.41,-.116,wood,.062);
+  rail.castShadow=true;
+  inlay(11.54,5.03,.965,.055,.303,brass);
+  inlay(10.95,4.48,.82,.044,.292,brass);
+  inlay(10.77,4.29,.77,.115,.013,leather,.04);
+  // Waxed thread following the inner leather reveal, flush with the felt.
+  const threadMat=new T.MeshStandardMaterial({color:0xa09869,roughness:.85,envMapIntensity:.28});
+  const thread=new T.InstancedMesh(new T.CapsuleGeometry(.011,.053,3,6),threadMat,144);
+  const border=cut(10.56,4.11,.72),dummy=new T.Object3D();
+  for(let i=0;i<thread.count;i++){
+    const p=border.getPointAt(i/thread.count),t=border.getTangentAt(i/thread.count);
+    dummy.position.set(p.x,.018,-p.y);
+    dummy.rotation.set(Math.PI/2,0,Math.atan2(-t.x,t.y));
+    dummy.updateMatrix();thread.setMatrixAt(i,dummy.matrix);
   }
-  // A stamped motif is drawn directly into the tray, not painted over the dice.
-  const emblem=new T.Group();
-  for(const r of [.62,.74]){
-    const ring=new T.Mesh(new T.RingGeometry(r,r+.014,48),new T.MeshBasicMaterial({color:0xe0c598,transparent:true,opacity:.43,side:T.DoubleSide}));
-    ring.rotation.x=-Math.PI/2;emblem.add(ring);
+  scene.add(thread);
+  const footMat=new T.MeshStandardMaterial({color:0xb08957,metalness:.75,roughness:.37,envMapIntensity:1.26});
+  for(const x of [-5.08,5.08])for(const z of [-2.20,2.20]){
+    const pin=new T.Mesh(new T.SphereGeometry(.051,12,6),footMat);pin.scale.y=.36;pin.position.set(x,.34,z);scene.add(pin);
   }
-  for(const [x,z,a] of [[0,0,0],[-.34,0,0],[.34,0,0]]){
-    const leaf=new T.Mesh(new T.PlaneGeometry(x?.085:.18,x?.085:.18),new T.MeshBasicMaterial({color:0xe0c598,transparent:true,opacity:.55,side:T.DoubleSide}));
-    leaf.rotation.x=-Math.PI/2;leaf.rotateZ(Math.PI/4+a);leaf.position.set(x,0,z);emblem.add(leaf);
+  // Low-contrast maker’s stamp: fine dashed circle and geometric compass rose.
+  const stamp=new T.Group();
+  const stampedInk=new T.MeshBasicMaterial({color:0x9d956e,transparent:true,opacity:.31,side:T.DoubleSide,depthWrite:false});
+  for(const r of [.54,.66]){
+    const band=new T.Mesh(new T.RingGeometry(r,r+.009,64),stampedInk);band.rotation.x=-Math.PI/2;stamp.add(band);
   }
-  emblem.position.set(0,.008,-1.42);scene.add(emblem);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,l=i%2?.23:.43,w=i%2?.043:.073,rose=new T.Shape();
+    rose.moveTo(0,.02);rose.lineTo(-w,l*.47);rose.lineTo(0,l);rose.lineTo(w,l*.47);rose.closePath();
+    const needle=new T.Mesh(new T.ShapeGeometry(rose),stampedInk);needle.rotation.x=-Math.PI/2;needle.rotateZ(a);stamp.add(needle);
+  }
+  stamp.position.set(.08,-.028,-.73);scene.add(stamp);
   const cubes=positions.map((x,i)=>{
     const d=solidDice();d.group.userData.dieIndex=i;scene.add(d.group);
-    const sm=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.75});
-    const shadow=new T.Mesh(new T.PlaneGeometry(1.6,1.18),sm);
+    const sm=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.48});
+    const shadow=new T.Mesh(new T.PlaneGeometry(1.30,1.24),sm);
     shadow.rotation.x=-Math.PI/2;shadow.position.set(x,.014,.2);scene.add(shadow);
     const marker=new T.Mesh(new T.RingGeometry(.59,.64,36),new T.MeshBasicMaterial({color:0xffd184,side:T.DoubleSide}));
     marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,1.68);marker.visible=false;scene.add(marker);
@@ -142,7 +183,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0,dpr=0;
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
-    const ratio=w/h;const span=Math.max(6.55,3.58*ratio);
+    const ratio=w/h;const span=Math.max(6.50,3.63*ratio);
     cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((span/ratio)/cam.position.length()));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
     const zoom=window.visualViewport?.scale||1;
@@ -161,9 +202,11 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   window.visualViewport?.addEventListener("resize",queueResize);
   window.addEventListener("resize",queueResize);
   function locate(d,x,y,z){
-    d.group.position.set(x,y,z);d.shadow.position.set(x+.1,.013,z+.10);
-    const alpha=Math.max(.18,.78-(y-.48)*.48);
-    d.shadow.material.opacity=alpha;d.shadow.scale.setScalar(Math.min(1.36,.91+(y-.48)*.27));
+    d.group.position.set(x,y,z);
+    const lift=Math.max(0,y-.56);
+    d.shadow.position.set(x+.034+lift*.065,-.016,z-.03-lift*.061);
+    d.shadow.material.opacity=.66/(1+lift*5);
+    d.shadow.scale.setScalar(1+lift*.7);
   }
   const landedZ=[-.15,.23,-.22,.33,-.08];
   const landedX=[-.08,.13,-.11,.08,-.10];
@@ -177,7 +220,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
         d.group.quaternion.copy(rest(n||[2,5,3,6,4][i],(i-2)*.083+(h?.13:0)));
         locate(d,positions[i]+(h?0:landedX[i]),size/2,h?1.68:landedZ[i]);
       }
-      d.die.material.color.setHex(h?0xffca80:n?0xf3dfbd:0xdfcdb4);
+      d.die.material.color.setHex(h?0xffce7e:n?0xdba85b:0xd2a66b);
       d.group.visible=d.shadow.visible=!hideDice;
       d.marker.visible=h&&!hideDice;
     }
@@ -209,7 +252,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
           const from=lo*35+i*7,to=hi*35+i*7,d=cubes[i],p=plan.poses;
           a.set(p[from+3],p[from+4],p[from+5],p[from+6]);b.set(p[to+3],p[to+4],p[to+5],p[to+6]);
           d.group.quaternion.copy(a.slerp(b,t));
-          d.die.material.color.setHex(0xf3dfbd);
+          d.die.material.color.setHex(0xdba85b);
           locate(d,p[from]+t*(p[to]-p[from]),p[from+1]+t*(p[to+1]-p[from+1]),p[from+2]+t*(p[to+2]-p[from+2]));
         }
         draw();
@@ -242,6 +285,6 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();onFailure();
   },{once:true});
-  canvas.hidden=false;stage.dataset.webgl='true';resize();
+  canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look='walnut';resize();
   return {settle,playPhysics,projectPose,hideMoving,stop:finish};
 }
