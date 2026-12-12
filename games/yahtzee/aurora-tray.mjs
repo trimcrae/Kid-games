@@ -1,6 +1,6 @@
 
 import * as T from '../../house-test/vendor/three.module.min.js';
-import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut1';
+import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut2';
 
 const positions=[-3.92,-1.96,0,1.96,3.92];
 const faces=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
@@ -29,12 +29,27 @@ function unpack([v,i]){
   return g;
 }
 const [ivoryBody,pipWells]=ivoryMesh.map(unpack);
-const resin=()=>new T.MeshPhysicalMaterial({
-  color:0xdba452,roughness:.19,ior:1.49,clearcoat:1,clearcoatRoughness:.115,
-  envMapIntensity:1.28,transmission:.29,thickness:.74,attenuationColor:new T.Color(0xbd5426),
-  attenuationDistance:1.52,sheen:.16,sheenColor:new T.Color(0xffd69b),sheenRoughness:.45,
-});
-const enamel=new T.MeshPhysicalMaterial({color:0x211a16,roughness:.38,clearcoat:.33,clearcoatRoughness:.20,envMapIntensity:.44});
+function resin(){
+  const m=new T.MeshPhysicalMaterial({
+    color:0xc99357,roughness:.25,ior:1.49,clearcoat:.91,clearcoatRoughness:.14,
+    envMapIntensity:1.02,sheen:.18,sheenColor:new T.Color(0xffd69b),sheenRoughness:.50,
+  });
+  // Amber casting has faint subsurface variations and hairline polish, not a flat solid fill.
+  m.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 vResin;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvResin=position;');
+    shader.fragmentShader='varying vec3 vResin;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float grain = sin(vResin.x*46.0+sin(vResin.y*21.0+vResin.z*17.0)*1.4)*sin(vResin.z*43.0+vResin.y*31.0);
+      float clouds = sin(vResin.x*7.0+sin(vResin.y*6.0)*1.2+vResin.z*9.0)*sin(vResin.y*5.0-vResin.z*4.0);
+      diffuseColor.rgb *= vec3(1.0+clouds*.03,1.0+clouds*.055,1.0+clouds*.10)+grain*.012;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor+grain*.018+clouds*.025,.12,.46);
+    `);
+  };
+  return m;
+}
+const enamel=new T.MeshPhysicalMaterial({color:0x161414,roughness:.58,clearcoat:.07,clearcoatRoughness:.34,envMapIntensity:.21});
 function solidDice(){
   const group=new T.Group(),die=new T.Mesh(ivoryBody,resin());
   const pips=new T.Mesh(pipWells,enamel);
@@ -81,8 +96,8 @@ function makeTexture(kind){
       const u=i/w,v=j/h,k=4*(j*w+i),noise=r()-.5;
       const bend=(v+.045*Math.sin(u*9+v*16)+.021*Math.sin(u*22-v*47))*94;
       const wave=Math.sin(bend)*.57+Math.sin(bend*2.07)*.21+Math.cos(bend*4.25)*.09;
-      const pores=(wave>0.59?-.24:0),wool=Math.sin(i*Math.PI*.51)*Math.sin(j*Math.PI*.49);
-      const level=wood?.81+wave*.16+pores+noise*.09:.87+noise*.26+wool*.08+Math.sin(v*28+u*23)*.027;
+      const pores=(wave>0.65?-.15:0),wool=Math.sin(i*Math.PI*.39)*Math.sin(j*Math.PI*.42);
+      const level=wood?.81+wave*.13+pores+noise*.08:.87+noise*.30+wool*.034;
       const tint=wood?[170,104,67]:[46,112,90];
       for(let ch=0;ch<3;ch++)pic.data[k+ch]=Math.round(tint[ch]*level);
       pic.data[k+3]=255;
@@ -103,20 +118,31 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const cam=new T.PerspectiveCamera(35,1,.1,90);
   cam.position.set(1.43,10.4,9.9);cam.lookAt(0,.30,.10);
   const hemi=new T.HemisphereLight(0xe0ebf6,0x234436,.84);scene.add(hemi);
-  const lamp=new T.DirectionalLight(0xffd19a,3.35);lamp.position.set(-4.2,7.5,4.8);scene.add(lamp);
+  const lamp=new T.DirectionalLight(0xffd4a0,2.86);lamp.position.set(-4.2,10.3,3.0);scene.add(lamp);
   lamp.castShadow=true;
-  lamp.shadow.mapSize.set(1024,1024);
+  lamp.shadow.mapSize.set(768,768);lamp.shadow.intensity=.66;
   Object.assign(lamp.shadow.camera,{left:-8,right:8,top:5,bottom:-5,near:1,far:21});
-  lamp.shadow.normalBias=.023;lamp.shadow.bias=-.00012;lamp.shadow.radius=3.2;
-  const fill=new T.DirectionalLight(0xc9e7f4,.66);fill.position.set(0,5,6);scene.add(fill);
+  lamp.shadow.normalBias=.018;lamp.shadow.bias=-.0003;lamp.shadow.radius=4.0;
+  const fill=new T.DirectionalLight(0xc9e7f4,.76);fill.position.set(0,5,6);scene.add(fill);
   const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
   const woodTex=makeTexture('walnut'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shade');
-  for(const [map,x,y] of [[woodTex,.44,.70],[feltTex,1.6,1.6]]){
+  for(const [map,x,y] of [[woodTex,.32,.47],[feltTex,.47,.50]]){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(x,y);
   }
-  const wood=new T.MeshPhysicalMaterial({color:0x7e6557,map:woodTex,roughness:.42,clearcoat:.37,clearcoatRoughness:.28,envMapIntensity:.67});
-  const felt=new T.MeshPhysicalMaterial({color:0x4d7865,map:feltTex,roughness:.97,sheen:.48,sheenColor:new T.Color(0x43a893),sheenRoughness:.92,envMapIntensity:.24});
-  const brass=new T.MeshStandardMaterial({color:0xd1a360,metalness:.78,roughness:.34,envMapIntensity:1.32});
+  const wood=new T.MeshPhysicalMaterial({color:0x74594d,map:woodTex,roughness:.60,clearcoat:.11,clearcoatRoughness:.54,envMapIntensity:.28});
+  const felt=new T.MeshPhysicalMaterial({color:0x426f59,map:feltTex,roughness:.98,sheen:.28,sheenColor:new T.Color(0x43a893),sheenRoughness:.99,envMapIntensity:.18});
+  felt.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 vWool;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWool=position.xz;');
+    shader.fragmentShader='varying vec2 vWool;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 border=abs(vWool)*vec2(1.0/5.43,1.0/2.21);
+      float shade=smoothstep(.68,1.03,max(border.x,border.y));
+      float fibers = sin(vWool.x*171.0+sin(vWool.y*146.0)) * sin(vWool.y*177.0);
+      float glow=exp(-.24*dot(vWool+vec2(1.35,-.55),vWool+vec2(1.35,-.55)));
+      diffuseColor.rgb*=.91 + glow*.23 - shade*.22 + fibers*.017;
+    `);
+  };
+  const brass=new T.MeshStandardMaterial({color:0xc89552,metalness:.76,roughness:.37,envMapIntensity:1.05});
   const leather=new T.MeshStandardMaterial({color:0x302722,roughness:.94,envMapIntensity:.18});
   const darkMetal=new T.MeshStandardMaterial({color:0x1e1715,roughness:.72,envMapIntensity:.38});
   function cut(width,depth,bevel,kind=T.Shape){
@@ -141,8 +167,8 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   cast(cut(10.97,4.45,.76),null,.06,-.103,felt,.022);
   const rail=cast(cut(11.62,5.11,.99),cut(10.74,4.29,.78,T.Path),.41,-.116,wood,.062);
   rail.castShadow=true;
-  inlay(11.54,5.03,.965,.055,.303,brass);
-  inlay(10.95,4.48,.82,.044,.292,brass);
+  inlay(11.51,5.00,.965,.079,.351,brass,.009);
+  inlay(10.97,4.46,.82,.050,.338,brass,.009);
   inlay(10.77,4.29,.77,.115,.013,leather,.04);
   // Waxed thread following the inner leather reveal, flush with the felt.
   const threadMat=new T.MeshStandardMaterial({color:0xa09869,roughness:.85,envMapIntensity:.28});
@@ -220,7 +246,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
         d.group.quaternion.copy(rest(n||[2,5,3,6,4][i],(i-2)*.083+(h?.13:0)));
         locate(d,positions[i]+(h?0:landedX[i]),size/2,h?1.68:landedZ[i]);
       }
-      d.die.material.color.setHex(h?0xffce7e:n?0xdba85b:0xd2a66b);
+      d.die.material.color.setHex(h?0xf0b569:n?0xc99357:0xd19a57);
       d.group.visible=d.shadow.visible=!hideDice;
       d.marker.visible=h&&!hideDice;
     }
@@ -254,7 +280,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
           const from=lo*35+i*7,to=hi*35+i*7,d=cubes[i],p=plan.poses;
           a.set(p[from+3],p[from+4],p[from+5],p[from+6]);b.set(p[to+3],p[to+4],p[to+5],p[to+6]);
           d.group.quaternion.copy(a.slerp(b,t));
-          d.die.material.color.setHex(0xdba85b);
+          d.die.material.color.setHex(0xc99357);
           locate(d,p[from]+t*(p[to]-p[from]),p[from+1]+t*(p[to+1]-p[from+1]),p[from+2]+t*(p[to+2]-p[from+2]));
         }
         draw();
