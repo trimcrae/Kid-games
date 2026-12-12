@@ -1,3 +1,5 @@
+import {CATEGORIES, LIBRARY} from './recipe-library.mjs?v=library1';
+
 const UNITS = [
   ['cup', 'volume', 48, 'cups', 'c', 'cup', 'cups'], ['tbsp', 'volume', 3, 'tbsp', 'tbsp', 'tbs', 'tablespoon','tablespoons'],
   ['tsp','volume',1,'tsp','tsp','teaspoon','teaspoons'], ['fl oz','volume',6,'fl oz','fl oz','fluid ounce','fluid ounces'],
@@ -90,8 +92,9 @@ function amountLabel(a,u,name,key) {
   return [amountText(a),label,countName].filter(Boolean).join(' ');
 }
 function aisle(name) {
-  if (/chickpea|lentil|beans?|(?:dry |brown |white )?rice|quinoa|pasta|oats|couscous|bread|tortilla|crushed tomato|tomato paste/i.test(name)) return 'Pantry';
-  if (/onion|lemon|lime|carrot|pepper(?! flakes)|cucumber|apple|banana|cilantro|parsley|avocado|broccoli|zucchini|spinach|tomat|sweet potato|ginger|garlic/i.test(name) && !/powder|ground|canned|jar|dried|oil|flake|black pepper|frozen/i.test(name)) return 'Produce';
+  if (/^frozen\b/i.test(name)) return 'Fridge & freezer';
+  if (/chickpea|lentil|beans?|(?:dry |brown |white )?rice|quinoa|pasta|oats|couscous|bread|tortilla|crushed tomato|diced tomatoes \(|tomato paste|tomato sauce|coconut milk|orzo|spaghetti|pitas|burger buns/i.test(name)) return 'Pantry';
+  if (/onion|celery|mushroom|cauliflower|squash|scallion|fresh basil|lemon|lime|carrot|pepper(?! flakes)|cucumber|apple|banana|cilantro|parsley|avocado|broccoli|zucchini|spinach|tomat|potato|orange|ginger|garlic/i.test(name) && !/powder|ground|canned|jar|dried|oil|flake|black pepper|frozen/i.test(name)) return 'Produce';
   if (/tofu|tempeh|milk|yogurt|frozen|hummus/i.test(name)) return 'Fridge & freezer';
   return 'Pantry';
 }
@@ -114,19 +117,20 @@ export function aggregate(recipes, selected) {
     return {id:g.id,label,signature:label,section:aisle(g.name),recipes:[...g.seen]};
   }).sort((a,b)=>a.section.localeCompare(b.section)||a.label.replace(/^[0-9. /]+\s+/,'').localeCompare(b.label.replace(/^[0-9. /]+\s+/,'')));
 }
-const recipe = (id,title,ingredients,directions) => ({id,title,serves:4,ingredients:ingredients.split('\n').map(parseLine),directions});
-const starter = [
-  recipe('lemon-chickpea','Lemony chickpea bowls','2 cups cooked chickpeas\n1 cup dry quinoa\n1 cucumber\n1 bell pepper\n1 lemon\n2 tbsp olive oil\n1 clove garlic\n1/2 tsp salt','Cook the quinoa according to the package. Dice the cucumber and pepper. Whisk lemon juice, olive oil, minced garlic and salt. Toss with the drained chickpeas and vegetables and serve over quinoa.'),
-  recipe('bean-tacos','Black bean & sweet potato tacos','2 sweet potatoes\n2 cups cooked black beans\n8 tortillas\n1 lime\n1 avocado\n1 tbsp olive oil\n1 tsp ground cumin\n1/2 tsp salt','Heat the oven to 425°F. Cube the sweet potatoes, toss with oil, cumin and salt, and roast until tender, about 25 minutes. Warm the beans and tortillas. Fill and top with avocado and lime.'),
-  recipe('red-lentil','Tomato red lentil soup','1 cup dry red lentils\n1 can diced tomatoes (14.5 oz)\n1 yellow onion\n2 carrots\n2 cloves garlic\n4 cups vegetable broth\n1 tbsp olive oil\n1 tsp ground cumin\n1 lemon','Dice the onion and carrots and soften in oil about 6 minutes. Stir in minced garlic and cumin, then rinsed lentils, tomatoes and broth. Simmer until the lentils are tender, about 20 minutes. Finish with lemon. Check that the broth is vegan.'),
-  recipe('citrus-tofu','Crispy orange tofu & broccoli','1 block extra-firm tofu (14 oz)\n1 lb broccoli\n1 cup dry brown rice\n1 orange\n2 tbsp tamari\n1 tbsp maple syrup\n2 tbsp cornstarch\n1 tbsp olive oil\n1 clove garlic','Cook the rice according to the package. Pat tofu dry; cube and toss it with cornstarch and oil. Roast it and broccoli at 425°F until browned, about 25 minutes. Simmer orange juice, tamari, maple syrup and minced garlic until slightly reduced; toss with the tofu and serve over rice.')
+const recipe = (id,title,ingredients,directions,category,serves=4) => ({id,title,serves,category,ingredients:ingredients.split('\n').map(parseLine),directions});
+export const starter = [
+  recipe('lemon-chickpea','Lemony chickpea bowls','2 cups cooked chickpeas\n1 cup dry quinoa\n1 cucumber\n1 bell pepper\n1 lemon\n2 tbsp olive oil\n1 clove garlic\n1/2 tsp salt','Cook the quinoa according to the package. Dice the cucumber and pepper. Whisk lemon juice, olive oil, minced garlic and salt. Toss with the drained chickpeas and vegetables and serve over quinoa.','Lunch'),
+  recipe('bean-tacos','Black bean & sweet potato tacos','2 sweet potatoes\n2 cups cooked black beans\n8 tortillas\n1 lime\n1 avocado\n1 tbsp olive oil\n1 tsp ground cumin\n1/2 tsp salt','Heat the oven to 425°F. Cube the sweet potatoes, toss with oil, cumin and salt, and roast until tender, about 25 minutes. Warm the beans and tortillas. Fill and top with avocado and lime.','Dinner'),
+  recipe('red-lentil','Tomato red lentil soup','1 cup dry red lentils\n1 can diced tomatoes (14.5 oz)\n1 yellow onion\n2 carrots\n2 cloves garlic\n4 cups vegetable broth\n1 tbsp olive oil\n1 tsp ground cumin\n1 lemon','Dice the onion and carrots and soften in oil about 6 minutes. Stir in minced garlic and cumin, then rinsed lentils, tomatoes and broth. Simmer until the lentils are tender, about 20 minutes. Finish with lemon. Check that the broth is vegan.','Lunch'),
+  recipe('citrus-tofu','Crispy orange tofu & broccoli','1 block extra-firm tofu (14 oz)\n1 lb broccoli\n1 cup dry brown rice\n1 orange\n2 tbsp tamari\n1 tbsp maple syrup\n2 tbsp cornstarch\n1 tbsp olive oil\n1 clove garlic','Cook the rice according to the package. Pat tofu dry; cube and toss it with cornstarch and oil. Roast it and broccoli at 425°F until browned, about 25 minutes. Simmer orange juice, tamari, maple syrup and minced garlic until slightly reduced; toss with the tofu and serve over rice.','Dinner'),
+  ...LIBRARY.map(([id,category,title,serves,lines,directions])=>recipe(id,title,lines.split(';').join('\n'),directions,category,serves))
 ];
 const KEY='mcrae-vegan-planner-v1';
 const $=id=>document.getElementById(id);
 const has=(o,k)=>Object.hasOwn(o,k);
-function readState(){
+export function readState(storage){
   try{
-    const s=JSON.parse(localStorage.getItem(KEY));
+    const s=JSON.parse((storage??globalThis.localStorage)?.getItem(KEY));
     if(!s || !Array.isArray(s.custom))throw Error();
     const custom=s.custom.filter(r=>r && /^local-/.test(r.id) && typeof r.title==='string' && Number.isInteger(r.serves) && r.serves>0 && r.serves<=60 && Array.isArray(r.ingredients) && r.ingredients.every(i=>i&&typeof i.name==='string' && typeof i.unit==='string' && (i.amount===null || Number.isFinite(i.amount))));
     // Read legacy recipe text with the current parser without deleting or replacing user input.
@@ -147,23 +151,50 @@ const state=readState(); let editing=null, timer;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{say('Browser storage is unavailable. Changes won’t survive a reload.');}}
 function say(message){$('toast').textContent=message; clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',5200);}
 const all=()=>[...starter,...state.custom];
+const filter=$('recipe-filter'), search=$('recipe-search');
+const displayCategories=['All recipes',...CATEGORIES,'My recipes','Selected'];
+for(const c of displayCategories)filter.append(element('option',c));
+let limit=12;
+function resetBrowse(){limit=12;renderCards();}
+filter.addEventListener('change',resetBrowse);
+search.addEventListener('input',resetBrowse);
+$('more-recipes').addEventListener('click',()=>{
+  const firstNew=limit;limit+=12;renderCards();
+  $('cards').children[firstNew]?.querySelector('input')?.focus({preventScroll:true});
+});
+function visibleRecipes(){
+  const active=filter.value;
+  const terms=simplify(search.value).split(/\s+/).filter(Boolean);
+  return all().filter(r=>{
+    if(active==='Selected'&&!has(state.picks,r.id))return false;
+    if(active==='My recipes'&&!r.id.startsWith('local-'))return false;
+    if(CATEGORIES.includes(active)&&r.category!==active)return false;
+    const hay=simplify([r.title,r.category||'my recipes',...r.ingredients.map(i=>i.name)].join(' '));
+    return terms.every(t=>hay.includes(t));
+  });
+}
 function resetForm(){editing=null;$('recipe-form').reset();$('cancel-edit').hidden=true;}
 function renderCards(){
   const out=$('cards');out.replaceChildren();
-  for(const r of all()){
+  const shown=visibleRecipes();
+  $('results-count').textContent=shown.length ? 'Showing '+Math.min(shown.length,limit)+' of '+shown.length+' recipes' : 'No recipes match this view';
+  $('more-recipes').hidden=shown.length<=limit;
+  for(const r of shown.slice(0,limit)){
     const active=has(state.picks,r.id);
     const card=element('article',undefined,'recipe'+(active?' selected':''));
     const head=element('div',undefined,'recipe-head'), label=element('label',undefined,'recipe-choice');
     const selected=element('input'); selected.type='checkbox';selected.checked=active;
-    label.append(selected,element('span',r.title));
+    const labelText=element('span',undefined,'recipe-title');
+    labelText.append(element('small',r.category||'My recipe'),element('strong',r.title));
+    label.append(selected,labelText);
     const servings=element('label','Servings: ','serving'), size=element('input');
     size.type='number';size.min=1;size.max=60;size.step=1;size.value=active?state.picks[r.id]:r.serves;
-    size.setAttribute('aria-label','Servings for '+r.title);
+    size.setAttribute('aria-label','Servings for '+r.title);selected.setAttribute('aria-label',r.title);
     servings.append(size);head.append(label,servings);card.append(head);
     function change(){const n=Number(size.value); if(!Number.isInteger(n)||n<1||n>60){size.value=state.picks[r.id]??r.serves;say('Choose between 1 and 60 servings.');}if(selected.checked)state.picks[r.id]=Number(size.value);else delete state.picks[r.id];card.classList.toggle('selected',selected.checked);save();renderList();}
-    selected.addEventListener('change',change);
+    selected.addEventListener('change',()=>{change();if(filter.value==='Selected'&&!selected.checked){renderCards();filter.focus();}});
     size.addEventListener('change',()=>{if(size.validity.valid && size.value)selected.checked=true;change();});
-    const info=element('details');info.append(element('summary','Recipe details · serves '+r.serves));
+    const info=element('details');info.append(element('summary','Ingredients & directions · serves '+r.serves));
     const items=element('ul',undefined,'ingredients');
     for(const i of r.ingredients)items.append(element('li',i.original||amountLabel(i.amount,unitFor(i.unit),i.name,canonical(i.name))));
     info.append(items);if(r.directions)info.append(element('p',r.directions,'directions'));card.append(info);
@@ -180,7 +211,7 @@ function renderCards(){
 function renderList(){
   const items=aggregate(all(),state.picks);const out=$('grocery-items');out.replaceChildren();
   const n=Object.keys(state.picks).length;
-  $('badge').textContent=items.length;
+  $('badge').textContent=items.length;$('planned').textContent=n;
   $('list-info').textContent=n? n+' recipe'+(n===1?'':'s')+' selected · '+items.length+' grocery item'+(items.length===1?'':'s'):'Pick a recipe to start your shopping list.';
   const active=Object.create(null); let section='';
   for(const g of items){
@@ -209,8 +240,10 @@ $('recipe-form').addEventListener('submit',e=>{
   const id=editing||'local-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
   const r={id,title,serves,ingredients,source,directions:f.directions.value.trim()};
   if(editing)state.custom=state.custom.map(x=>x.id===id?r:x);else state.custom.push(r);
-  state.picks[id]=state.picks[id]||serves;save();resetForm();$('add').open=false;renderCards();renderList();say('Recipe saved and added to the grocery list.');
+  state.picks[id]=state.picks[id]||serves;save();resetForm();$('add').open=false;filter.value='My recipes';search.value='';resetBrowse();renderList();say('Recipe saved and added to the grocery list.');
 });
+$('add-shortcut').addEventListener('click',()=>{$('add').open=true;});
+$('ai-shortcut').addEventListener('click',()=>{$('add-ai').open=true;});
 $('cancel-edit').addEventListener('click',resetForm);
 $('copy-list').addEventListener('click',()=>copy(formatList(aggregate(all(),state.picks)),$('list-text'),$('list-label'),'Grocery list copied.'));
 $('clear-checks').addEventListener('click',()=>{state.checked=Object.create(null);save();renderList();say('All grocery items unchecked.');});

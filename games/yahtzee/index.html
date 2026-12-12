@@ -6,8 +6,9 @@
 <meta name="theme-color" content="#101a27">
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <title>Yahtzee • The Walnut Room</title>
-<link rel="stylesheet" href="aurora.css?v=20261212-felt1">
-<script type="module" src="aurora.mjs?v=20261212-shadow1"></script>
+<link rel="stylesheet" href="aurora.css?v=20261212-themes1">
+<link rel="stylesheet" href="themes.css?v=20261212-themes1">
+<script type="module" src="aurora.mjs?v=20261212-themes1"></script>
 </head>
 <body>
 <a class="skip" href="#play">Skip to game</a>
@@ -15,13 +16,13 @@
 <div class="room">
 <header class="mast">
   <a class="back" href="../../" aria-label="Back to McRae Arcade"><span aria-hidden="true">‹</span> Arcade</a>
-  <a class="wordmark" href="./" aria-label="Yahtzee: The Walnut Room"><span>✦</span> YAHTZEE <span>✦</span></a>
-  <button class="icon-btn" id="settings-open" type="button" aria-label="Options" aria-haspopup="dialog" title="Options">⚙</button>
+  <a class="wordmark" href="./" aria-label="Yahtzee"><span>✦</span> YAHTZEE <span>✦</span></a>
+  <button class="icon-btn" id="settings-open" type="button" aria-label="Options" aria-haspopup="dialog" title="Rooms, dice &amp; options"><span aria-hidden="true">⚙</span><span class="customize-label" aria-hidden="true">Customize</span></button>
 </header>
 <main id="play">
 <noscript><p class="notice">Enable JavaScript to play Yahtzee.</p></noscript>
 <section class="entrance" id="lobby" hidden aria-labelledby="welcome">
-  <div class="invite"><p class="eyebrow"><span>✧</span> The Walnut Room <span>✧</span></p>
+  <div class="invite"><p class="eyebrow"><span>✧</span> <span data-room-title>The Walnut Room</span> <span>✧</span></p>
   <h1 id="welcome">YAHTZEE</h1><div class="ornament" aria-hidden="true"><span></span> ◇ <span></span></div>
   <p class="tagline">Five dice. Thirteen rounds. One perfect roll.</p></div>
   <form class="setup" id="setup">
@@ -40,8 +41,11 @@
       <canvas id="scene" aria-hidden="true" hidden></canvas>
       <div id="flight-layer" aria-hidden="true"></div>
       <div class="flat-table" aria-hidden="true"><span>✦</span></div>
-      <div class="dice-controls" id="dice" role="group" aria-label="Hold or release dice"></div>
       <div class="cheer" id="cheer" aria-hidden="true" hidden>✦ &nbsp; Five alike! &nbsp; ✦</div>
+    </div>
+    <div class="hold-rack">
+      <div class="rack-caption" aria-hidden="true"><span>Keep</span><span>Held dice</span></div>
+      <div class="dice-controls" id="dice" role="group" aria-label="Held dice rack"></div>
     </div>
     <div class="dock">
       <span id="dice-info" class="dice-info"></span>
@@ -60,7 +64,7 @@
 </main>
 <dialog id="score-dialog" aria-labelledby="card-title">
   <div class="sheet" id="scorecard">
-  <header class="sheet-head"><div><p class="eyebrow">The Walnut Room · 01</p><h2 id="card-title">Scorecard</h2></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
+  <header class="sheet-head"><div><p class="eyebrow" data-room-title>The Walnut Room</p><h2 id="card-title">Scorecard</h2></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
   <p id="score-hint"></p>
   <div class="score-cols">
     <section><h3>Numbers</h3><div id="upper"></div><p class="mini" id="upper-status"></p></section>
@@ -70,7 +74,13 @@
   </div>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
-  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow">The Walnut Room</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
+  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow" data-room-title>The Walnut Room</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
+  <fieldset class="look-picker">
+    <legend>Table style</legend>
+    <label>Room <select id="room-choice"></select></label>
+    <label>Dice skin <select id="skin-choice"></select></label>
+    <p>Mix any room with any dice.</p>
+  </fieldset>
   <div class="settings-controls"><button id="sound" type="button" aria-pressed="false">Sound off</button>
   <button id="motion" type="button" aria-pressed="true">Animation: Full</button>
   <button id="restart" type="button" hidden>New game</button></div>

@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {aggregate, parseLine, readState, starter} from '../games/vegan-meal-planner/planner.mjs';
+const storage={getItem:()=>null};
+const names = starter.map(x=>x.id);
+assert.equal(starter.length,33);
+assert.equal(new Set(names).size,names.length);
+assert.deepEqual(names.slice(0,4),['lemon-chickpea','bean-tacos','red-lentil','citrus-tofu']);
+for (const c of ['Breakfast','Lunch','Dinner','Sides & Snacks']) assert.ok(starter.filter(r=>r.category===c).length>=6);
+for(const r of starter){
+  assert.ok(r.directions.length>150,r.id);
+  assert.ok(r.ingredients.length>=5,r.id);
+  for(const i of r.ingredients)assert.ok(i.amount>0,r.id+': '+i.name);
+}
+assert.deepEqual(readState(storage).custom,[]);
+assert.deepEqual(Object.keys(readState(storage).picks),[],'library entries should not auto-select');
+const oldCustom={id:'local-dal',title:'Family dal',serves:2,ingredients:[parseLine('1 cup dry red lentils')],source:'1 cup dry red lentils',directions:'Simmer.'};
+const oldSelection={'red-lentil':4,'local-dal':4,'removed-recipe':2};
+const legacyList = aggregate([...starter,oldCustom],oldSelection);
+const lentil=legacyList.find(i=>i.label==='3 cups dry red lentils');
+assert.ok(lentil);
+const saved={custom:[oldCustom],picks:oldSelection,checked:{[lentil.id]:lentil.signature}};
+const upgraded=readState({getItem:k=>{assert.equal(k,'mcrae-vegan-planner-v1');return JSON.stringify(saved);}});
+assert.deepEqual(upgraded.custom,[oldCustom]);
+assert.deepEqual({...upgraded.picks},{'red-lentil':4,'local-dal':4});
+assert.equal(upgraded.checked[lentil.id],lentil.signature);
+const active=aggregate(starter,{'lemon-chickpea':4,'chickpea-coconut-curry':8,'potato-chickpea-sheet-pan':2});
+const chickpeas=active.find(x=>x.label==='7 cups cooked chickpeas');
+assert.equal(chickpeas?.recipes.length,3);
+const breakfasts=aggregate(starter,{'apple-pie-overnight-oats':8,'peanut-butter-breakfast':2});
+assert.ok(breakfasts.some(x=>x.label==='5 1/2 cups unsweetened oat milk'));
+const curry=aggregate(starter,{'chickpea-coconut-curry':4,'bean-spinach-skillet':4});
+assert.ok(curry.some(x=>x.label==='2.16667 cups canned coconut milk'));
+console.log('Vegan library: 33 unique measured recipes, four categories, legacy saves and serving aggregation verified.');

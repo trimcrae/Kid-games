@@ -1,3 +1,4 @@
+import {skinFor} from "./themes.mjs?v=20261212-themes1";
 
 /* Every phone frame, including the idle and landed dice, uses this exact bevelled mesh. */
 const TILE=84, EDGE=46, H=EDGE/2, B=4.6, A=H-B, COLS=10;
@@ -68,7 +69,7 @@ function path(ctx,ps,cx,cy){
   for(let i=1;i<ps.length;i++)ctx.lineTo(cx+ps[i][0],cy+ps[i][1]);
   ctx.closePath();
 }
-function pip(ctx,m,face,x,y,cx,cy){
+function pip(ctx,m,face,x,y,cx,cy,skin){
   function pipPath(dx,dy,r){
     const ps=[];
     for(let i=0;i<28;i++){
@@ -79,13 +80,30 @@ function pip(ctx,m,face,x,y,cx,cy){
   }
   const pixel=map(m,point(face.n,face.u,face.v,x,y));
   const gx=cx+pixel[0],gy=cy+pixel[1],well=ctx.createLinearGradient(gx-1.3,gy-2.4,gx+1.4,gy+2.6);
-  well.addColorStop(0,"#1b1822");well.addColorStop(.52,"#2c2a31");well.addColorStop(1,"#655149");
+  [0,.52,1].forEach((n,i)=>well.addColorStop(n,skin.wells[i]));
   pipPath(0,0,3.04);ctx.fillStyle="rgba(77,55,39,.56)";ctx.fill();
   pipPath(0,.30,2.83);ctx.fillStyle="rgba(255,231,173,.72)";ctx.fill();
   pipPath(0,-.14,2.62);ctx.fillStyle=well;ctx.fill();
 }
-function paint(ctx,m,cx,cy,finish){
-  const base=finish==="held"?[247,191,97]:finish==="idle"?[221,202,177]:[249,235,212];
+function skinDetail(ctx,m,face,cx,cy,skin,l){
+  const square=(x,y,w,h)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>map(m,point(face.n,face.u,face.v,x+a*w/2,y+b*h/2)));
+  const mark=(x,y,w,h,color)=>{path(ctx,square(x,y,w,h),cx,cy);ctx.fillStyle=shade(color,l);ctx.fill();};
+  if(skin.style===1&&face.num!==1&&face.num!==6){
+    mark(-13,0,5.2,1.8,[191,49,39]);mark(13,0,5.2,1.8,[191,49,39]);
+  }else if(skin.style===2){
+    const gems=[[-14,-13,3,3],[13,-14,4,3],[-15,4,2,4],[14,5,3,2],[-13,14,4,3],[13,13,4,3]];
+    gems.forEach(([x,y,w,h],i)=>{if((i+face.num)%5)mark(x,y,w,h,i%2?[51,181,171]:[93,218,193]);});
+  }else if(skin.style===3){
+    mark(-7,-15,14,.65,[208,127,173]);mark(7,15,13,.55,[187,98,157]);
+  }else if(skin.style===4){
+    const line=[44,181,191];
+    for(const k of [-1,1]){
+      mark(0,k*17,34,.83,line);mark(k*17,0,.83,34,line);
+    }
+  }
+}
+function paint(ctx,m,cx,cy,finish,skin){
+  const base=skin.vector[finish==="held"?1:finish==="idle"?2:0];
   const visible=[];
   for(const face of mesh){
     const n=map(m,face.n);if(n[2]<=.002)continue;
@@ -98,7 +116,10 @@ function paint(ctx,m,cx,cy,finish){
     path(ctx,ps,cx,cy);
     const l=brightness(n);
     let finishColor;
-    if(face.normals)finishColor=curveLight(ctx,base,face,m,ps,cx,cy);
+    if(face.normals){
+      const bevel=skin.style===4?base.map((c,i)=>c*.67+[50,151,170][i]*.33):base;
+      finishColor=curveLight(ctx,bevel,face,m,ps,cx,cy);
+    }
     else{
       const grad=ctx.createLinearGradient(cx-27,cy-31,cx+19,cy+27);
       const gloss=Math.pow(Math.max(0,dot(n,WINDOW)),6);
@@ -113,11 +134,12 @@ function paint(ctx,m,cx,cy,finish){
     ctx.fillStyle=finishColor;ctx.fill();
     // Hairline underlap hides antialias cracks without drawing dark seams.
     ctx.lineWidth=.22;ctx.strokeStyle=finishColor;ctx.stroke();
+    if(face.num&&skin.style)skinDetail(ctx,m,face,cx,cy,skin,l);
 
   }
   for(const {face,n} of visible){
     if(!face.num||n[2]<.075)continue;
-    for(const [a,b] of DOTS[face.num])pip(ctx,m,face,a*8.3,b*8.3,cx,cy);
+    for(const [a,b] of DOTS[face.num])pip(ctx,m,face,a*8.3,b*8.3,cx,cy,skin);
   }
 }
 // Use the same projection, bevel, lighting and pips for a resolution-independent hold/landing.
@@ -128,7 +150,7 @@ function svgNode(name,attrs={}){
   for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
   return node;
 }
-export function makeVector(projected,finish="ivory"){
+export function makeVector(projected,finish="ivory",skinId){
   const svg=svgNode("svg",{viewBox:`0 0 ${TILE} ${TILE}`,"aria-hidden":"true",class:"cube-vector"});
   const defs=svgNode("defs");svg.append(defs);
   let d="",last;
@@ -146,10 +168,10 @@ export function makeVector(projected,finish="ivory"){
     fill(){last=svgNode("path",{d,fill:this.fillStyle.ref||this.fillStyle});svg.append(last);},
     stroke(){last.setAttribute("stroke",this.strokeStyle.ref||this.strokeStyle);last.setAttribute("stroke-linejoin","round");last.setAttribute("stroke-width",this.lineWidth);},
   };
-  paint(pen,projected[3],TILE/2,TILE/2,finish);
+  paint(pen,projected[3],TILE/2,TILE/2,finish,skinFor(skinId));
   return {svg,tile:TILE,edge:EDGE};
 }
-export async function makeSprite(track,finish="ivory"){
+export async function makeSprite(track,finish="ivory",skinId){
   const cols=Math.min(COLS,track.length),canvas=document.createElement("canvas");
   const rows=Math.ceil(track.length/cols);
   // Bound temporary decoded sheets during a five-die throw. The final pose is vector.
@@ -158,7 +180,8 @@ export async function makeSprite(track,finish="ivory"){
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   ctx.scale(density,density);
-  track.forEach((p,i)=>paint(ctx,p[3],(i%cols)*TILE+TILE/2,Math.floor(i/cols)*TILE+TILE/2,finish));
+  const skin=skinFor(skinId);
+  track.forEach((p,i)=>paint(ctx,p[3],(i%cols)*TILE+TILE/2,Math.floor(i/cols)*TILE+TILE/2,finish,skin));
   const sprite=document.createElement("span");sprite.className="cube-sprite";
   sprite.style.backgroundSize=`${cols*TILE}px ${rows*TILE}px`;
   sprite.dataset.density=density;

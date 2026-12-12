@@ -1,5 +1,6 @@
 
 import * as T from '../../house-test/vendor/three.module.min.js';
+import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261212-themes1";
 import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut2';
 
 import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
@@ -36,13 +37,35 @@ function resin(){
     envMapIntensity:1.02,sheen:.18,sheenColor:new T.Color(0xffd69b),sheenRoughness:.50,
   });
   // Amber casting has faint subsurface variations and hairline polish, not a flat solid fill.
+  const skinStyle={value:0};
+  m.userData.skinStyle=skinStyle;
   m.onBeforeCompile=shader=>{
+    shader.uniforms.skinStyle=skinStyle;
     shader.vertexShader='varying vec3 vResin;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvResin=position;');
-    shader.fragmentShader='varying vec3 vResin;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='varying vec3 vResin;\nuniform float skinStyle;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float grain = sin(vResin.x*46.0+sin(vResin.y*21.0+vResin.z*17.0)*1.4)*sin(vResin.z*43.0+vResin.y*31.0);
       float clouds = sin(vResin.x*7.0+sin(vResin.y*6.0)*1.2+vResin.z*9.0)*sin(vResin.y*5.0-vResin.z*4.0);
+      vec3 p=vResin;
       diffuseColor.rgb *= vec3(1.0+clouds*.03,1.0+clouds*.055,1.0+clouds*.10)+grain*.012;
+      vec3 a=abs(p);
+      float center=max(min(a.x,a.y),max(min(a.x,a.z),min(a.y,a.z)));
+      if(skinStyle==1.0){
+        float side=max(a.x,a.z);
+        float cheek=(1.0-smoothstep(.105,.135,length(vec2(min(abs(a.x-.34),abs(a.z-.34)),p.y-.01))))*smoothstep(.51,.55,side);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.064,.041),cheek*.92);
+      }else if(skinStyle==2.0){
+        vec3 grid=floor((p+.028)*8.);
+        float mineral=fract(sin(dot(grid,vec3(17.17,48.89,73.09)))*43758.54);
+        diffuseColor.rgb=mix(diffuseColor.rgb*.76,diffuseColor.rgb*1.18,mineral);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.015,.57,.48),step(.82,mineral)*.78);
+      }else if(skinStyle==3.0){
+        float ribbon=.5+.5*sin((p.x+p.y*.83-p.z*.21)*32.+sin(p.z*21.+p.y*13.)*.72);
+        diffuseColor.rgb*=1.0+pow(ribbon,8.)*.2+clouds*.15;
+      }else if(skinStyle==4.0){
+        float strip=smoothstep(.412,.425,center)*(1.0-smoothstep(.456,.475,center));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.53,.63),strip*.95);
+      }
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+grain*.018+clouds*.025,.12,.46);
@@ -53,10 +76,10 @@ function resin(){
 const enamel=new T.MeshPhysicalMaterial({color:0x161414,roughness:.58,clearcoat:.07,clearcoatRoughness:.34,envMapIntensity:.21});
 function solidDice(){
   const group=new T.Group(),die=new T.Mesh(ivoryBody,resin());
-  const pips=new T.Mesh(pipWells,enamel);
+  const pips=new T.Mesh(pipWells,enamel.clone());
   die.castShadow=die.receiveShadow=true;pips.receiveShadow=true;
   group.add(die,pips);group.scale.setScalar(size/1.15);
-  return {group,die};
+  return {group,die,pips,finish:'idle'};
 }
 function roomReflections(renderer){
   const w=192,h=96,pixels=new Uint16Array(w*h*4),pack=T.DataUtils.toHalfFloat;
@@ -107,6 +130,43 @@ function makeTexture(kind){
   }
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;return tex;
 }
+// Generate soft studio fabric, pixelated wool, neon mesh, or the grid.
+function themeTexture(id){
+  const c=document.createElement('canvas');c.width=c.height=512;
+  const g=c.getContext('2d'),w=c.width,h=c.height;
+  let seed=73152;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const tint=({pokemon:[52,65,99],minecraft:[73,91,50],cyberpunk:[66,41,68],tron:[54,68,88]})[id];
+  const data=g.createImageData(w,h),pixel=id==='minecraft'?28:1;
+  for(let y=0;y<h;y+=pixel)for(let x=0;x<w;x+=pixel){
+    const wave=id==='minecraft'?.75+rand()*.34:.87+rand()*.19,texture=1+.035*Math.sin(x*2.9)*Math.sin(y*2.71);
+    for(let j=y;j<Math.min(y+pixel,h);j++)for(let i=x;i<Math.min(x+pixel,w);i++){
+      const k=(j*w+i)*4;
+      for(let n=0;n<3;n++)data.data[k+n]=tint[n]*wave*texture;
+      data.data[k+3]=255;
+    }
+  }
+  g.putImageData(data,0,0);
+  if(id==='tron'){
+    for(let i=0;i<=512;i+=32){
+      g.strokeStyle=i%128===0?'#479eb0':'#35576f';g.lineWidth=i%128===0?6:2;
+      g.beginPath();g.moveTo(i,0);g.lineTo(i,512);g.moveTo(0,i);g.lineTo(512,i);g.stroke();
+    }
+  }else if(id==='cyberpunk'){
+    for(let i=-512;i<512;i+=24){
+      g.strokeStyle='#a1598422';g.lineWidth=1;
+      g.beginPath();g.moveTo(i,0);g.lineTo(i+512,512);g.stroke();
+    }
+    for(const y of [12,488]){
+      g.fillStyle='#ce6f9065';
+      for(let x=24;x<488;x+=34)g.fillRect(x,y,19,2);
+    }
+  }else if(id==='pokemon'){
+    g.strokeStyle='#93a8d132';g.lineWidth=2;
+    g.strokeRect(24,24,464,464);
+  }
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;return tex;
+}
 export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
@@ -127,7 +187,16 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const fill=new T.DirectionalLight(0xc9e7f4,.76);fill.position.set(0,5,6);scene.add(fill);
   const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
   const woodTex=makeTexture('walnut'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shade');
-  for(const [map,x,y] of [[woodTex,.32,.47],[feltTex,.47,.50]]){
+  const warmTimber=woodTex.clone();
+  warmTimber.needsUpdate=true;
+  const roomSurfaces=new Map([
+    ['walnut',feltTex],
+    ...['pokemon','minecraft','cyberpunk','tron'].map(id=>[id,themeTexture(id)])
+  ]);
+  for(const [id,map] of roomSurfaces)if(id!=="walnut"){
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(.19,.29);
+  }
+  for(const [map,x,y] of [[woodTex,.32,.47],[warmTimber,.32,.47],[feltTex,.47,.50]]){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(x,y);
   }
   const wood=new T.MeshPhysicalMaterial({color:0x74594d,map:woodTex,roughness:.60,clearcoat:.11,clearcoatRoughness:.54,envMapIntensity:.28});
@@ -198,6 +267,62 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     const needle=new T.Mesh(new T.ShapeGeometry(rose),stampedInk);needle.rotation.x=-Math.PI/2;needle.rotateZ(a);stamp.add(needle);
   }
   stamp.position.set(.08,-.028,-.73);scene.add(stamp);
+  const accents={pokemon:new T.Group(),minecraft:new T.Group(),cyberpunk:new T.Group(),tron:new T.Group()};
+  for(const group of Object.values(accents)){group.visible=false;scene.add(group);}
+  const hard=(color,metalness=.30,roughness=.33)=>new T.MeshStandardMaterial({color,metalness,roughness});
+  function plate(group,w,h,d,x,y,z,mat){
+    const p=new T.Mesh(new T.BoxGeometry(w,h,d),mat);
+    p.position.set(x,y,z);p.receiveShadow=true;group.add(p);return p;
+  }
+  function faceDisk(group,r,depth,y,z,mat,part=2*Math.PI){
+    const mesh=new T.Mesh(new T.CircleGeometry(r,64,0,part),mat);
+    mesh.position.set(0,y,z+depth);mesh.scale.y=.92;group.add(mesh);return mesh;
+  }
+  const ivory=hard(0xf4e6d3,.06,.29),red=hard(0xcf283a,.11,.24),graphite=hard(0x262733,.32,.29);
+  const front=2.66*D;
+  // Original enamel inlay, mounted flush on the outward apron (not in play).
+  faceDisk(accents.pokemon,.35,0,-.070,front,graphite);
+  faceDisk(accents.pokemon,.301,.008,-.070,front,ivory);
+  faceDisk(accents.pokemon,.301,.012,-.070,front,red,Math.PI);
+  plate(accents.pokemon,.60,.044,.012,0,-.070,front+.018,graphite);
+  faceDisk(accents.pokemon,.102,.022,-.070,front,graphite);
+  faceDisk(accents.pokemon,.064,.028,-.070,front,ivory);
+  for(const x of [-4.65,-3.96,3.96,4.65]){
+    plate(accents.pokemon,.39,.045,.021,x,-.13,front,ivory);
+  }
+  // Square wood-end inlays and metal joinery read as block-built, not a wood recolor.
+  const iron=hard(0x605d55,.54,.48),agedIron=hard(0x969288,.60,.40);
+  const bark=hard(0x593d2d,.04,.80),cutEnd=hard(0xae8054,.02,.78),year=hard(0x755339,.025,.85);
+  for(const x of [-5.26,5.26])for(const z of [-1,1]){
+    const az=z*2.12*D;
+    plate(accents.minecraft,.56,.083,.55,x,.427,az,iron);
+    for(const dx of [-.176,.176])for(const dz of [-.163,.163])plate(accents.minecraft,.064,.03,.064,x+dx,.481,az+dz,agedIron);
+  }
+  for(let i=-6;i<=6;i++){
+    const x=i*.748;
+    plate(accents.minecraft,.70,.27,.032,x,-.16,front-.032,bark);
+    plate(accents.minecraft,.58,.20,.034,x,-.16,front-.011,cutEnd);
+    const d=[.05,.104,.160];
+    for(const n of d){
+      plate(accents.minecraft,n*2.68,.010,.012,x,-.161+n*.39,front+.011,year);
+      plate(accents.minecraft,n*2.68,.010,.012,x,-.161-n*.39,front+.011,year);
+      for(const sign of [-1,1])plate(accents.minecraft,.014,n*.78,.012,x+sign*n*1.34,-.161,front+.011,year);
+    }
+  }
+  const light=color=>new T.MeshBasicMaterial({color,toneMapped:false});
+  const rose=light(0xef5da1),tangerine=light(0xfba45a),aqua=light(0x62dbe4),ice=light(0xc5fffb);
+  for(const sign of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=sign*(3.15+i*.44);
+      const slash=plate(accents.cyberpunk,.065,.140,.017,x,-.17,front+.006,i<3?rose:tangerine);
+      slash.rotation.z=-.43;
+    }
+    plate(accents.cyberpunk,1.95,.014,.025,sign*4.06,-.278,front,rose);
+    plate(accents.tron,2.05,.023,.017,sign*3.99,-.175,front,aqua);
+    plate(accents.tron,.16,.027,.018,sign*2.75,-.175,front,ice);
+    plate(accents.tron,.85,.016,.017,sign*3.73,-.240,front,aqua);
+  }
+
   const cubes=positions.map((x,i)=>{
     const d=solidDice();d.group.userData.dieIndex=i;scene.add(d.group);
     const sm=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.48});
@@ -209,6 +334,42 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   });
   let raf=0,dead=false,resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
   let padLeft=0,padTop=0,flightScale=1;
+  let room=roomFor(null),skin=skinFor(null);
+  function paintDie(cube,finish){
+    cube.finish=finish;
+    cube.die.material.color.setHex(finish==='held'?skin.held:finish==='idle'?skin.idle:skin.body);
+  }
+  function setTheme(roomId,skinId){
+    const next=applyThemeVariables(stage,roomId,skinId);
+    if(room!==next.room){
+      room=next.room;
+      stage.dataset.look=room.id;
+      wood.color.setHex(room.rail);wood.roughness=room.roughness;wood.clearcoat=room.coat;
+      wood.map=room.id==='walnut'?woodTex:room.id==='minecraft'?warmTimber:null;
+      wood.needsUpdate=true;
+      felt.color.setHex(room.felt);felt.map=roomSurfaces.get(room.id);
+      felt.sheenColor.setHex(room.id==='walnut'?0x43a893:room.felt);felt.needsUpdate=true;
+      brass.color.setHex(room.trim);brass.metalness=room.id==='walnut'||room.id==='minecraft'?.76:.3;
+      brass.emissive.setHex(room.glow);brass.emissiveIntensity=room.glowLevel;
+      leather.color.setHex(room.edge);darkMetal.color.setHex(room.base);
+      threadMat.color.setHex(room.stitch);footMat.color.setHex(room.fastener);
+      lamp.color.setHex(room.key);rim.color.setHex(room.rim);
+      stamp.visible=room.id==='walnut';
+      for(const [id,group] of Object.entries(accents))group.visible=id===room.id;
+    }
+    if(skin!==next.skin){
+      skin=next.skin;
+      for(const cube of cubes){
+        const body=cube.die.material,pip=cube.pips.material;
+        body.userData.skinStyle.value=skin.style;
+        body.roughness=skin.roughness;body.clearcoat=skin.coat;body.metalness=skin.metalness;
+        body.sheenColor.setHex(skin.highlight);
+        pip.color.setHex(skin.pip);pip.emissive.setHex(skin.pip);pip.emissiveIntensity=skin.pipGlow;
+        paintDie(cube,cube.finish);
+      }
+    }
+    draw();
+  }
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
     const ratio=w/h;const span=Math.max(7.45,3.78*ratio);
@@ -264,9 +425,9 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
         d.group.quaternion.copy(rest(n||[2,5,3,6,4][i],(i-2)*.083+(h?.13:0)));
         locate(d,positions[i]+(h?0:landedX[i]),size/2,h?holdZ:landedZ[i]);
       }
-      d.die.material.color.setHex(h?0xf0b569:n?0xc99357:0xd19a57);
-      d.group.visible=d.shadow.visible=!hideDice;
-      d.marker.visible=h&&!hideDice;
+      paintDie(d,h?'held':n?'ready':'idle');
+      d.group.visible=d.shadow.visible=!h&&!hideDice;
+      d.marker.visible=false;
     }
     resize();draw();
   }
@@ -285,7 +446,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       if(held[i])continue;
       const off=i*7,p=plan.poses,d=cubes[i];
       d.group.quaternion.set(p[off+3],p[off+4],p[off+5],p[off+6]);
-      d.die.material.color.setHex(0xc99357);
+      paintDie(d,'ready');
       locate(d,p[off],p[off+1],p[off+2]);
     }
     // The same shadow pass follows the spinning geometry through flight,
@@ -316,7 +477,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
           const from=lo*35+i*7,to=hi*35+i*7,d=cubes[i],p=plan.poses;
           a.set(p[from+3],p[from+4],p[from+5],p[from+6]);b.set(p[to+3],p[to+4],p[to+5],p[to+6]);
           d.group.quaternion.copy(a.slerp(b,t));
-          d.die.material.color.setHex(0xc99357);
+          paintDie(d,'ready');
           locate(d,p[from]+t*(p[to]-p[from]),p[from+1]+t*(p[to+1]-p[from+1]),p[from+2]+t*(p[to+2]-p[from+2]));
         }
         draw();
@@ -343,12 +504,13 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   canvas.addEventListener('click',e=>{
     const r=canvas.getBoundingClientRect();point.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
     ray.setFromCamera(point,cam);
-    const hit=ray.intersectObjects(cubes.map(x=>x.die),false)[0];
+    const hit=ray.intersectObjects(cubes.filter(x=>x.group.visible).map(x=>x.die),false)[0];
     if(hit&&hit.object.parent.visible)onHold(hit.object.parent.userData.dieIndex);
   });
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();onFailure();
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look='walnut';resize();
-  return {settle,playPhysics,projectPose,hideMoving,stop:finish};
+  setTheme(stage.dataset.room,stage.dataset.skin);
+  return {settle,playPhysics,projectPose,hideMoving,setTheme,stop:finish};
 }

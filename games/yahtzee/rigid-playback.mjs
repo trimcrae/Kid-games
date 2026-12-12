@@ -1,5 +1,5 @@
 import {stations as parked,trayDimensions,holdZ} from "./roll-physics.mjs?v=20261212-felt1";
-import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261212-walnut2";
+import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261212-themes1";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
 const workerURL=new URL("./physics-worker.js?v=20261212-felt1",import.meta.url);
@@ -88,14 +88,35 @@ function restingPose(value,held,final,i){
   const q=[a*rot[0]+b*rot[2],b*rot[3],a*rot[2]-b*rot[0],a*rot[3]];
   return [parked[i]+(held?0:laneX[i]),trayDimensions.dieEdge/2,held?holdZ:laneZ[i],...q];
 }
-const poseKey=(stage,tray,pose,finish)=>[stage.clientWidth,stage.clientHeight,Number(Boolean(tray)),finish,...pose.map(v=>v.toFixed(4))].join(':');
+// A held die's previous landing position can be occupied after rerolling.
+// Return it to the nearest free felt position without changing face or score.
+export function releasePose(values,held,final,seat){
+  const prior=restingPose(values[seat],false,final?.[seat],seat);
+  const occupied=values.flatMap((value,i)=>i===seat||held[i]?[]:[restingPose(value,false,final?.[i],i)]);
+  // A face-up die fits a circumscribed disk of radius edge / sqrt(2).
+  // A small safety margin covers bevels and near-flat settled orientations.
+  const clearance=trayDimensions.dieEdge*1.52;
+  const freeAt=(x,z)=>occupied.reduce((d,p)=>Math.min(d,Math.hypot(x-p[0],z-p[2])),Infinity);
+  if(freeAt(prior[0],prior[2])>=clearance)return prior;
+  let best=null,safe=false,dist=Infinity,bestClearance=-Infinity;
+  for(let ix=-10;ix<=10;ix++)for(let iz=-4;iz<=4;iz++){
+    const x=ix*.50,z=iz*.56,gap=freeAt(x,z),d=Math.hypot(x-prior[0],z-prior[2]);
+    const clear=gap>=clearance;
+    if((clear&&(!safe||d<dist))||(!clear&&!safe&&gap>bestClearance)){
+      best=[x,trayDimensions.dieEdge/2,z,...prior.slice(3)];
+      safe=clear;dist=d;bestClearance=gap;
+    }
+  }
+  return best??prior;
+}
+const poseKey=(stage,tray,pose,finish)=>[stage.clientWidth,stage.clientHeight,Number(Boolean(tray)),stage.dataset.skin??"amber",finish,...pose.map(v=>v.toFixed(4))].join(':');
 const placement=([x,y,side],edge)=>"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+(side/edge).toFixed(4)+")";
 function atlasCube(atlas){
   const die=document.createElement("span");die.className="flying-cube solid";
   die.style.setProperty("--atlas-tile",atlas.tile+"px");die.append(atlas.sprite);return die;
 }
-function setVectorPose(die,projected,finish,prepared=makeVector(projected,finish)){
-  const {svg,tile,edge}=prepared;
+function setVectorPose(die,projected,finish,skin){
+  const {svg,tile,edge}=makeVector(projected,finish,skin);
   const [x,y,side]=projected, diameter=side*tile/edge;
   die.replaceChildren(svg);
   die.className="flying-cube solid vector";
@@ -110,13 +131,14 @@ export function renderPhoneRest({layer,stage,tray,values,held,final}){
   const toScreen=tray?.projectPose??((...p)=>fallbackProjection(stage,...p));
   stage.dataset.phoneDice="true";
   for(let i=0;i<5;i++){
-    const p=restingPose(values[i],held[i],final?.[i],i),f=held[i]?"held":values[i]?"ivory":"idle",key=poseKey(stage,tray,p,f);
     const previous=layer.querySelector('[data-seat="'+i+'"]');
+    if(held[i]){previous?.remove();continue;}
+    const p=restingPose(values[i],false,final?.[i],i),f=values[i]?"ivory":"idle",key=poseKey(stage,tray,p,f);
     if(previous?.dataset.poseKey===key)continue;
     const item=document.createElement('span');item.dataset.seat=String(i);item.dataset.poseKey=key;
     const projected=toScreen(...p),cast=shadowAt(toScreen,p),shade=document.createElement('span');shade.className="fly-shadow";
     shade.style.transform=cast.transform;shade.style.opacity=String(cast.opacity);
-    const cube=document.createElement("span");setVectorPose(cube,projected,f);
+    const cube=document.createElement("span");setVectorPose(cube,projected,f,stage.dataset.skin);
     item.append(shade,cube);
     if(previous)previous.replaceWith(item);else layer.append(item);
   }
@@ -131,6 +153,7 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
   // between-frame translation. Avoid making five needlessly large PNG sheets.
   const samples=Math.min(72,count,Math.ceil(duration/42)+1);
   const toScreen=tray?.projectPose??((...pose)=>fallbackProjection(stage,...pose));
+  const skin=stage.dataset.skin;
   const tracks=[],decodes=[],landings=[],disposals=[],sprites=[];
   for(let index=0;index<5;index++){
     if(held[index])continue;
@@ -142,7 +165,7 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
       const pose=[...plan.poses.subarray(k,k+7)];
       poses.push(pose);track.push(toScreen(...pose));ground.push(shadowAt(toScreen,pose));
     }
-    sprites.push(makeSprite(track).catch(()=>null).then(atlas=>{
+    sprites.push(makeSprite(track,"ivory",skin).catch(()=>null).then(atlas=>{
     set.dataset.poseKey=poseKey(stage,tray,poses.at(-1),"ivory");
     if(atlas){
       const die=atlasCube(atlas);set.append(die);
@@ -188,7 +211,7 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
       el.getAnimations?.().forEach(a=>a.cancel());el.style.animation="";
     }
     // Same cube wrapper and final projected pose; discard the sheets after playback.
-    for(const [die,projected] of landings)setVectorPose(die,projected,"ivory");
+    for(const [die,projected] of landings)setVectorPose(die,projected,"ivory",skin);
     disposals.forEach(dispose=>dispose());
   });
 }

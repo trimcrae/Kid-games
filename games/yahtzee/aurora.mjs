@@ -1,6 +1,8 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-felt1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261212-themes1";
+
+import {ROOM_OPTIONS,SKIN_OPTIONS,applyThemeVariables} from "./themes.mjs?v=20261212-themes1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -12,6 +14,25 @@ const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass")
 const dice=[], entries=new Map();
 const sound=lodgeSound(), soundButton=by("sound"), stage=by("stage"), canvas=by("scene");
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
+const roomChoice=by("room-choice"),skinChoice=by("skin-choice");
+const roomKey=slot+"-room",skinKey=slot+"-skin";
+let roomId=ROOM_OPTIONS.some(o=>o.id===read(roomKey))?read(roomKey):"walnut";
+let skinId=SKIN_OPTIONS.some(o=>o.id===read(skinKey))?read(skinKey):"amber";
+function fillLooks(select,options){
+  for(const {id,label} of options) select.add(new Option(label,id));
+}
+function syncLook(){
+  roomChoice.value=roomId;skinChoice.value=skinId;
+  // Apply the visuals to the tray and its sibling rack without changing turn state.
+  applyThemeVariables(stage,roomId,skinId);
+  const title=ROOM_OPTIONS.find(o=>o.id===roomId).label;
+  for(const label of document.querySelectorAll("[data-room-title]"))label.textContent=title;
+  if(tray)tray.setTheme(roomId,skinId);
+  else if(!game.hidden)drawTray();
+}
+fillLooks(roomChoice,ROOM_OPTIONS);fillLooks(skinChoice,SKIN_OPTIONS);
+roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);syncLook();});
+skinChoice.addEventListener("change",()=>{if(shuffling){skinChoice.value=skinId;return;} skinId=skinChoice.value;save(skinKey,skinId);syncLook();});
 function clearCheer(){clearTimeout(cheerTimer);by("cheer").hidden=true;}
 function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
@@ -26,6 +47,7 @@ function syncMotion(){
   motionButton.textContent=reduced()?"Animation: Reduced":"Animation: Full";
   motionButton.setAttribute("aria-pressed",String(!reduced()));
   stage.dataset.motion=reduced()?"reduced":"full";
+  by("rolling").dataset.motion=stage.dataset.motion;
 }
 syncMotion();
 motionButton.addEventListener("click",()=>{save(preference,reduced()?"full":"reduced");syncMotion();});
@@ -56,11 +78,12 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-shadow1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-themes1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
         tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode});
+        tray.setTheme(roomId,skinId);
         if(state&&!shuffling)drawTray();
       }catch{flatMode();}
     };
@@ -85,14 +108,20 @@ layer.addEventListener("click",e=>{
 });
 function hold(i){
   if(shuffling||!state?.rolls||state.rolls===3||state.handoff||done())return;
-  sound.prepare();state.held[i]=!state.held[i];sound.lock(state.held[i]);persist();render();
+  sound.prepare();state.held[i]=!state.held[i];
+  if(!state.held[i]){
+    const restored=releasePose(state.dice,state.held,settledPose,i);
+    settledPose=settledPose?.slice()??Array(5).fill(null);
+    settledPose[i]=restored;
+  }
+  sound.lock(state.held[i]);persist();render();
 }
 const rounds=Array.from({length:13},()=>document.createElement("i"));
 by("round-bars").append(...rounds);
 
 for(let i=0;i<5;i++){
   const b=document.createElement("button"),face=document.createElement("span"),label=document.createElement("span");
-  b.type="button";b.className="die";face.className="cube";label.className="held-label";
+  b.type="button";b.className="die";b.dataset.slot=String(i);face.className="cube";label.className="held-label";
   face.setAttribute("aria-hidden","true");
   b.style.setProperty("--i",String(i));const paint=diceTile(face);
   [i+1,3,6,4,2,5].forEach(paint);
@@ -150,7 +179,7 @@ function render(message=""){
   by("intermission-title").textContent=end?"Round complete · "+high+" points":"Pass & play";
   rollButton.disabled=end||wait||shuffling||state.rolls===3||state.held.every(Boolean);
   rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
-  scoreOpen.disabled=shuffling;
+  scoreOpen.disabled=shuffling;roomChoice.disabled=shuffling;skinChoice.disabled=shuffling;
   const scoreNow=ready&&(state.rolls>=3||state.held.every(Boolean));
   scoreOpen.classList.toggle("primed",scoreNow);
   scoreOpen.textContent=scoreNow?"Score this roll ↗":"Scorecard ↗";
@@ -166,7 +195,7 @@ function render(message=""){
   if(wait||end)layer.replaceChildren();else if(!shuffling)drawTray();
   dice.forEach(({b,paint,label},i)=>{
     const n=(shuffling&&motion?motion.previous:state.dice)[i], held=state.held[i];
-    b.dataset.face=String(n);[n||i+1,n%6+1,(n+1)%6+1,6,5,3].forEach(paint);label.textContent=held?"Held "+n:!n?"Die "+(i+1):shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold "+n;
+    b.dataset.face=String(n);[n||i+1,n%6+1,(n+1)%6+1,6,5,3].forEach(paint);label.textContent=held?"Release "+n:!n||shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold "+n;
     b.disabled=!ready||state.rolls>=3;
     b.setAttribute("aria-pressed",String(held));
     b.setAttribute("aria-label","Die "+(i+1)+": "+(n||"not rolled")+(held?", held":""));
@@ -250,4 +279,4 @@ function beginAgain(){
   rollGeneration++;settledPose=null;state=null;drop(slot);render();by("count").focus();
 }
 by("restart").addEventListener("click",beginAgain);by("again").addEventListener("click",beginAgain);
-names();render();loadTray();prewarm();
+names();syncLook();render();loadTray();prewarm();

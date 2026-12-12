@@ -1,0 +1,41 @@
+// Palettes are cosmetic. Never read them from turn state or the physics solver.
+const rooms=[
+  {id:"walnut",label:"Walnut Room",felt:0x426f59,rail:0x74594d,trim:0xc89552,edge:0x302722,base:0x1e1715,stitch:0xa09869,fastener:0xb08957,key:0xffd4a0,rim:0x8ddbde,glow:0,glowLevel:0,roughness:.60,coat:.11,
+    flat:["#385f5e","#13373b","#d5a970","#563f39"]},
+  {id:"pokemon",label:"Pokémon Center",felt:0xb4c3ea,rail:0xb32136,trim:0xffefdf,edge:0x20344b,base:0x7c2336,stitch:0x7d8fb2,fastener:0xffcab9,key:0xffebd7,rim:0x98bfff,glow:0xc03140,glowLevel:.08,roughness:.27,coat:.91,
+    flat:["#415477","#232d4e","#fff0e6","#b3273d"]},
+  {id:"minecraft",label:"Minecraft Workshop",felt:0xa5bc73,rail:0x906443,trim:0x9b8573,edge:0x373326,base:0x292f26,stitch:0x707a4c,fastener:0xc1b0a2,key:0xffce95,rim:0xa9cc85,glow:0,glowLevel:0,roughness:.74,coat:.10,
+    flat:["#4f6730","#263719","#b29a75","#5b412e"]},
+  {id:"cyberpunk",label:"Cyberpunk Neon Alley",felt:0xb080ae,rail:0x703c63,trim:0xf02c89,edge:0x362234,base:0x281629,stitch:0xec9b79,fastener:0xf6b178,key:0xffb3d8,rim:0xff9763,glow:0xfb1c90,glowLevel:.58,roughness:.31,coat:.83,
+    flat:["#532849","#281631","#f560a5","#502339"]},
+  {id:"tron",label:"TRON Grid",felt:0x6787a4,rail:0x172b3b,trim:0x4bf7ec,edge:0x203b4a,base:0x101c2b,stitch:0x349aab,fastener:0x86f5ee,key:0xd8faff,rim:0x32f5f4,glow:0x1debf4,glowLevel:.65,roughness:.36,coat:.72,
+    flat:["#263b50","#162337","#62e5eb","#244858"]},
+];
+const skins=[
+  {id:"amber",label:"Amber Resin",body:0xc99357,held:0xf0b569,idle:0xd19a57,pip:0x161414,edge:0xa88c67,highlight:0xffd69b,roughness:.25,coat:.91,metalness:0,pipGlow:0,style:0,
+    vector:[[249,235,212],[247,191,97],[221,202,177]],wells:["#1b1822","#2c2a31","#655149"]},
+  {id:"pikachu",label:"Pikachu Yellow",body:0xffc134,held:0xffd950,idle:0xffc93d,pip:0x462125,edge:0xc34b34,highlight:0xffec89,roughness:.20,coat:.98,metalness:0,pipGlow:0,style:1,
+    vector:[[253,188,44],[255,218,84],[244,183,50]],wells:["#2c181d","#4c191f","#79302c"]},
+  {id:"diamond",label:"Diamond Ore",body:0x274c50,held:0x41676a,idle:0x315b5d,pip:0xf0ead1,edge:0x328282,highlight:0x83e6d9,roughness:.49,coat:.42,metalness:.13,pipGlow:.14,style:2,
+    vector:[[58,91,91],[73,116,109],[54,84,83]],wells:["#fdfadf","#efe7bd","#c9c49b"]},
+  {id:"plum",label:"Plum Acrylic",body:0x8a2457,held:0xad3c73,idle:0x932b62,pip:0xffead8,edge:0xb73d7d,highlight:0xfb9cda,roughness:.145,coat:1,metalness:.035,pipGlow:.14,style:3,
+    vector:[[131,49,94],[157,70,119],[123,53,92]],wells:["#fff3e0","#ffd9d6","#e79daa"]},
+  {id:"obsidian",label:"Cyan Obsidian",body:0x212b3c,held:0x354559,idle:0x283647,pip:0xbcf6f4,edge:0x188b9a,highlight:0x87f9f0,roughness:.23,coat:.71,metalness:.23,pipGlow:.27,style:4,
+    vector:[[40,56,74],[61,80,98],[39,58,75]],wells:["#e9ffff","#bffdf7","#8bdade"]},
+];
+export const ROOM_OPTIONS=rooms.map(({id,label})=>({id,label}));
+export const SKIN_OPTIONS=skins.map(({id,label})=>({id,label}));
+export const roomFor=id=>rooms.find(r=>r.id===id)??rooms[0];
+export const skinFor=id=>skins.find(s=>s.id===id)??skins[0];
+const hex=n=>"#"+n.toString(16).padStart(6,"0");
+export function applyThemeVariables(stage,roomId,skinId){
+  const room=roomFor(roomId),skin=skinFor(skinId);
+  stage.dataset.room=room.id;
+  stage.dataset.skin=skin.id;
+  const target=stage.parentElement??stage;
+  for(const [key,value] of Object.entries({
+    "--skin-face":hex(skin.body),"--skin-pip":hex(skin.pip),"--skin-edge":hex(skin.edge),"--skin-highlight":hex(skin.highlight),
+    "--theme-felt-light":room.flat[0],"--theme-felt-dark":room.flat[1],"--theme-trim":room.flat[2],"--theme-case":room.flat[3]
+  }))target.style.setProperty(key,value);
+  return {room,skin};
+}

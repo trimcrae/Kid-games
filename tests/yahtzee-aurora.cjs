@@ -37,6 +37,7 @@ async function proof(page,path){
       const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:3,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1'}:{viewport:{width:1366,height:900}});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
+      page.on('console',m=>{if(m.type()==='error'&&/THREE|shader/i.test(m.text()))errors.push(m.text());});
       page.on('response',res=>{if(isProblem(res))errors.push(res.status()+' '+res.url());});
       if(!overlay)await page.addInitScript(()=>{
         // This scene has one offscreen pass during normal rendering: the
@@ -66,7 +67,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="shadow1"]').count())break;
+          if(await page.locator('script[src*="themes1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -80,6 +81,17 @@ async function proof(page,path){
       await page.locator('#stage').waitFor({state:'visible'});
       if(!overlay)await page.locator('#stage[data-webgl][data-look=walnut]').waitFor({state:'visible',timeout:15000});
       if(mode==='fallback')assert.equal(await page.locator('#scene').isVisible(),false);
+      await page.locator('#settings-open').click();
+      const roomPicker=page.locator('#room-choice'),skinPicker=page.locator('#skin-choice');
+      const trayStyle=page.locator('#stage');
+      assert.equal(await roomPicker.inputValue(),'walnut');
+      assert.equal(await skinPicker.inputValue(),'amber');
+      assert.equal(await roomPicker.locator('option').count(),5);
+      assert.equal(await skinPicker.locator('option').count(),5);
+      // Explicit cross-pair, not one of the original concept pairings.
+      await roomPicker.selectOption('minecraft',{timeout:15000});
+      await skinPicker.selectOption('obsidian',{timeout:15000});
+      await page.locator('#settings-close').click();
       const fit=await page.evaluate(()=>({w:innerWidth,contentW:document.documentElement.scrollWidth,bottom:document.querySelector('#score-open').getBoundingClientRect().bottom,h:innerHeight}));
       assert.ok(fit.contentW<=fit.w,mode+' horizontal overflow');
       assert.ok(fit.bottom<=fit.h,mode+' action dock not visible: '+JSON.stringify(fit));
@@ -164,6 +176,10 @@ async function proof(page,path){
       }
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
+      const dockBoxes=()=>page.locator('#roll,#score-open').evaluateAll(es=>es.map(e=>{
+        const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+      }));
+      const beforeHold=await dockBoxes();
       assert.match(initial,/^[1-6]$/);
       if(overlay){
         const point=await page.locator('#flight-layer [data-seat="0"] .solid').evaluate(el=>{
@@ -178,11 +194,32 @@ async function proof(page,path){
         await page.touchscreen.tap(point.x,point.y);
       }else await die.click();
       assert.equal(await die.getAttribute('aria-pressed'),'true',mode+' did not hold the tapped die');
+      assert.deepEqual(await dockBoxes(),beforeHold,mode+' buttons shifted when holding');
+      assert.equal(await die.evaluate(el=>!el.closest('#stage')),true,mode+' held die stayed on the roll surface');
+      if(overlay)assert.equal(await page.locator('#flight-layer [data-seat="0"]').count(),0);
+      assert.deepEqual([await trayStyle.getAttribute('data-room'),await trayStyle.getAttribute('data-skin')],['minecraft','obsidian']);
       await roll.click();
       await page.locator('#stage[data-toss="full"]').waitFor({state:'visible',timeout:13500});
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:13500});
       await page.waitForFunction(()=>!document.querySelector('#score-open').disabled,null,{timeout:8000});
       assert.equal(await die.getAttribute('data-face'),initial,mode+' held die changed');
+      assert.equal(await die.evaluate(el=>!el.closest('#stage')),true,mode+' held die returned to the tray after reroll');
+      await page.reload();
+      await die.waitFor({state:'visible'});
+      assert.equal(await die.getAttribute('data-face'),initial);
+      assert.equal(await die.getAttribute('aria-pressed'),'true');
+      assert.deepEqual([await trayStyle.getAttribute('data-room'),await trayStyle.getAttribute('data-skin')],['minecraft','obsidian']);
+      const beforeAll=await dockBoxes();
+      for(let i=2;i<=5;i++)await page.getByRole('button',{name:new RegExp('^Die '+i+':')}).click();
+      assert.equal(await roll.isDisabled(),true);
+      assert.deepEqual(await dockBoxes(),beforeAll,mode+' score label shifted the dock');
+      const rackBoxes=await page.locator('.die[aria-pressed="true"]').evaluateAll(es=>es.map(e=>{
+        const r=e.getBoundingClientRect(); return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};
+      }));
+      assert.equal(rackBoxes.length,5);
+      assert.ok(rackBoxes.every((a,i)=>rackBoxes.slice(i+1).every(b=>a.right<=b.x||b.right<=a.x||a.bottom<=b.y||b.bottom<=a.y)),mode+' held dice overlap');
+      await die.click();
+      assert.equal(await die.getAttribute('aria-pressed'),'false');
       await page.locator('#score-open').click();
       await page.getByRole('dialog',{name:'Scorecard'}).waitFor({state:'visible'});
       const chance=page.getByRole('button',{name:/^Chance, score/});

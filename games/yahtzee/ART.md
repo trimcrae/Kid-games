@@ -28,3 +28,16 @@ through the landing, rolling, rail rebounds, and final rest. The key light rende
 moving cast shadows throughout the roll, and contact shadows soften smoothly
 with height.
 The camera stays fixed through the shot except for the existing overscan.
+
+### Mix-and-match rooms and dice (themes1)
+
+Room and dice selections are independent cosmetic preferences. Five rooms
+and five skins include the original Walnut and Amber defaults. The same
+reshaped die, per-face pips, roll trajectories, and moving shadows are kept
+across styles. Theme details are built from procedural materials and tray
+accents without loading a scenic background or any reference image.
+Fallback vector dice and their animation sheets share the skin definition.
+The off-tray rack reserves five fixed hold/release slots; held dice are
+excluded from the tray during a reroll. A released die can return to a free
+resting spot if its former position is occupied. Score and save formats are
+unchanged.

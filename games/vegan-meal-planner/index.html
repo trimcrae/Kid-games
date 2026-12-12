@@ -5,18 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vegan Meal Planner | McRae Arcade</title>
 <link rel="stylesheet" href="../../assets/css/style.css">
-<link rel="stylesheet" href="planner.css">
-<script type="module" src="planner.mjs"></script>
+<link rel="stylesheet" href="planner.css?v=library1">
+<script type="module" src="planner.mjs?v=library1"></script>
 </head>
 <body class="meal-planner">
 <main class="planner">
 <a class="back" href="../../">← McRae Arcade</a>
-<header><p class="eyebrow">THE FAMILY KITCHEN</p><h1>Vegan Meal Planner</h1><p>Pick what you want to cook. Get one grocery list.</p></header>
+<header class="kitchen-hero">
+<div><p class="eyebrow">McRae Arcade &nbsp; / &nbsp; The Family Kitchen</p><h1>Vegan Meal Planner<span>.</span></h1><p>Pick your meals, make them your size, and take one grocery list to the store.</p></div>
+<div class="hero-art" aria-hidden="true"><svg viewBox="0 0 260 170" fill="none">
+<circle cx="152" cy="83" r="63" stroke="currentColor" stroke-width="1.2"/><circle cx="152" cy="83" r="54" stroke="currentColor" stroke-width=".8" opacity=".65"/>
+<path d="M143 118c16-18 20-37 21-64m-9 38c-18 1-32-11-34-27 19 1 32 11 34 27Zm5-15c-12-13-11-28-3-39 10 13 11 27 3 39Zm-11 28c13-16 29-19 41-11-12 15-26 20-41 11Zm13-24c13-15 25-19 34-13-8 13-20 19-34 13Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M73 43v24c0 7-3 10-7 12v48m0-84v32m-7-32v24c0 7 3 10 7 12M229 42c-6 7-8 21-8 36h8m0-36v85" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/>
+<path d="M33 57v14m-7-7h14m211 40v10m-5-5h10" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" opacity=".8"/>
+</svg></div></header>
 <nav class="shortcuts" aria-label="Planner shortcuts"><a href="#recipes">Pick recipes</a><a href="#groceries">Grocery list <span id="badge">0</span></a></nav>
 <div class="layout">
 <section class="panel" id="recipes" aria-labelledby="recipes-title">
-<h2 id="recipes-title">Recipes</h2><p class="muted">Check a recipe to add it to your plan, then adjust its servings.</p>
+<div class="section-heading"><div><p class="section-kicker">01 / Plan</p><h2 id="recipes-title">Recipe library</h2></div><div class="library-actions"><a class="quiet-link" href="#add-ai" id="ai-shortcut">Import from AI</a><a class="quiet-link" href="#add" id="add-shortcut">+ Add a recipe</a></div></div>
+<p class="muted">Check any recipe to add it to the list. Servings update the totals.</p>
+<div class="filters"><label>Search the library<input id="recipe-search" type="search" placeholder="Try chickpeas or noodles"></label><label>Show<select id="recipe-filter"></select></label></div>
+<p class="results-count" id="results-count" aria-live="polite"></p>
 <div id="cards"></div>
+<button id="more-recipes" type="button" hidden>Show more recipes ↓</button>
 <details id="add" class="add">
 <summary>Add your own recipe</summary>
 <form id="recipe-form">
@@ -29,7 +40,7 @@
 <button type="button" id="cancel-edit" hidden>Cancel edit</button>
 </form>
 </details>
-<details class="add"><summary>Get a recipe from AI</summary>
+<details id="add-ai" class="add"><summary>Get a recipe from AI</summary>
 <p>Choose what you’re in the mood for. Copy the prompt into ChatGPT, then paste the recipe back here. This Arcade page doesn’t call an AI service.</p>
 <label>What should the recipe be? <input id="ai-request" maxlength="160" placeholder="e.g. creamy pasta with broccoli, under 30 minutes"></label>
 <div class="actions"><button type="button" id="copy-prompt">Copy recipe prompt</button><a class="button-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a></div>
@@ -39,7 +50,8 @@
 </details>
 </section>
 <section class="panel grocery" id="groceries" aria-labelledby="grocery-title">
-<h2 id="grocery-title">Grocery list</h2><p class="muted" id="list-info"></p>
+<div class="section-heading"><div><p class="section-kicker">02 / Shop</p><h2 id="grocery-title">Grocery list</h2></div><span class="plan-count"><strong id="planned">0</strong> selected</span></div>
+<p class="muted" id="list-info"></p>
 <ul id="grocery-items"></ul>
 <div class="actions"><button class="primary" type="button" id="copy-list">Copy list</button><button type="button" id="clear-checks">Uncheck all</button></div>
 <label id="list-label" hidden>Grocery list text <textarea id="list-text" rows="7" readonly></textarea></label>

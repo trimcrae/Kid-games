@@ -1,0 +1,44 @@
+/* Room accents belong on the table, not behind the game. */
+.stage[data-room]:not([data-room="walnut"]) .flat-table {
+  --surface: radial-gradient(ellipse at 39% 27%, var(--theme-felt-light), var(--theme-felt-dark) 77%);
+  border: 3px solid var(--theme-trim);
+  border-radius: 8% / 16%;
+  background: var(--surface);
+  box-shadow: 0 11px 0 var(--theme-case), 0 20px 29px #07090fc9,
+    inset 0 0 0 8px var(--theme-case), inset 0 0 22px #06101b91;
+}
+.stage[data-room]:not([data-room="walnut"]) .flat-table span { display: none; }
+.stage[data-room="pokemon"] .flat-table::after {
+  content: "";
+  position: absolute;
+  left: 50%; bottom: -13px;
+  width: 22px; aspect-ratio: 1;
+  transform: translateX(-50%);
+  border: 2px solid #282632; border-radius: 50%;
+  background:
+    radial-gradient(circle, #fcf2e5 0 15%, #2a293a 16% 23%, transparent 24%),
+    linear-gradient(#dc3749 0 43%, #282632 44% 56%, #fcf2e5 57% 100%);
+  box-shadow: 0 2px 3px #1013238f;
+}
+.stage[data-room="minecraft"] .flat-table {
+  border-radius: 4px;
+  background:
+    repeating-conic-gradient(#92bb4e11 0 25%, #15260a22 0 50%) 5px 5px / 24px 24px,
+    var(--surface);
+}
+.stage[data-room="cyberpunk"] .flat-table {
+  background: repeating-linear-gradient(130deg, #f68bae11 0 1px, transparent 1px 17px), var(--surface);
+  box-shadow: 0 10px 0 var(--theme-case), 0 0 15px #ed4e8566, inset 0 0 0 7px var(--theme-case), inset 0 0 22px #120921;
+}
+.stage[data-room="tron"] .flat-table {
+  background:
+    linear-gradient(#55d8f037 1px,transparent 1px) center / 22px 22px,
+    linear-gradient(90deg,#55d8f037 1px,transparent 1px) center / 22px 22px,
+    var(--surface);
+  box-shadow: 0 11px 0 var(--theme-case), 0 0 16px #57f4fa66, inset 0 0 0 7px var(--theme-case), inset 0 0 27px #050913c0;
+}
+.stage[data-skin]:not([data-skin="amber"]) :is(.tile,.flying-cube .tile:nth-child(2n)) {
+  background: radial-gradient(ellipse at 23% 16%, var(--skin-highlight), transparent 60%), var(--skin-face);
+  border: 1px solid var(--skin-edge);
+}
+.stage[data-skin]:not([data-skin="amber"]) .tile i { background: var(--skin-pip); }
