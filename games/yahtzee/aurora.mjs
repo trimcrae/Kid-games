@@ -53,7 +53,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-ar1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-ar2").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
@@ -125,7 +125,7 @@ function render(message=""){
   const high=Math.max(...outcome.map(p=>p.total));
   const winners=outcome.filter(p=>p.total===high).map(p=>p.name);
   by("round").textContent=end?"13 rounds complete":"Round "+round+" of 13";
-  by("turn").textContent=end?(outcome.length===1?"Final score: "+high:winners.length>1?"Tie: "+winners.join(", "):winners[0]+" wins!"):wait?"Pass to "+player.name:player.name+"'s turn";
+  by("turn").textContent=end?(outcome.length===1?"Final score: "+high:winners.length>1?"Tie: "+winners.join(", "):winners[0]+" wins!"):wait?"Pass to "+player.name:player.name==="You"?"Your turn":player.name+"'s turn";
   by("rolling").hidden=wait||end;by("intermission").hidden=!wait&&!end;pass.hidden=!wait||end;by("again").hidden=!end;by("end-score").hidden=!end;
   by("intermission-title").textContent=end?"Round complete · "+high+" points":"Pass & play";
   rollButton.disabled=end||wait||shuffling||state.rolls===3||state.held.every(Boolean);

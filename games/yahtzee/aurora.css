@@ -3,7 +3,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{background:#131c28}
 body{min-height:100vh;margin:0;color:var(--white);font:16px/1.45 var(--body);isolation:isolate}
-.observatory{position:fixed;z-index:-1;inset:0;background:#101b2a url('observatory.webp?v=20261212-ar1') center 42%/cover no-repeat;pointer-events:none}
+.observatory{position:fixed;z-index:-1;inset:0;background:#101b2a url('observatory.webp?v=20261212-ar2') center 42%/cover no-repeat;pointer-events:none}
 .observatory::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#07111bd6 0%,#07111b49 18%,#07111b06 44%,#0a0c14a8 74%,#070c14f5 100%),radial-gradient(ellipse at 49% 35%,transparent 40%,#08101b64 85%);}
 .room{width:min(1520px,100%);margin:auto;padding:0 clamp(14px,4vw,62px) max(12px,env(safe-area-inset-bottom));}
 h1,h2,h3,p{margin-top:0}a{color:inherit}a,button,summary{touch-action:manipulation}
@@ -35,7 +35,7 @@ button:disabled{cursor:default}
 .live-total{flex:none;text-align:right;display:grid;line-height:1}.live-total strong{font:700 clamp(2rem,5vw,4.4rem)/1 var(--display);color:#fbe0a4;text-shadow:0 2px 18px #08101a;font-variant-numeric:tabular-nums}.live-total span{color:#fff0d7;font-size:.65rem;letter-spacing:.23em;text-transform:uppercase;font-weight:780}
 .round-bars{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;margin:8px 0 0;width:min(64vw,230px)}.round-bars i{height:3px;border-radius:3px;background:#e2e7e044}.round-bars i.done{background:#a9e4c5}.round-bars i.current{background:#ffe0a2;box-shadow:0 0 10px #ffd47c}
 .rolling{margin-top:auto}
-.stage{width:min(100%,1050px);height:clamp(255px,48svh,495px);margin:0 auto;position:relative;isolation:isolate}
+.stage{width:min(100%,1050px);height:clamp(255px,52svh,500px);margin:0 auto;position:relative;isolation:isolate}
 .pool{position:absolute;inset:30% -2% 3%;background:radial-gradient(ellipse at 50% 58%,#0d1520ba 0%,#0f1c23a8 42%,transparent 70%);pointer-events:none}
 #scene{display:block;position:absolute;inset:0;width:100%;height:100%;z-index:1;touch-action:manipulation}
 .flat-table{position:absolute;inset:25% 3% 14%;border:2px solid #d5a970;border-radius:46% 46% 40% 40% / 18% 18% 12% 12%;background:radial-gradient(ellipse at 40% 25%,#385f5e,#13373b 75%);box-shadow:0 13px 0 #231c2b,0 25px 28px #050713,inset 0 0 0 6px #563f39,inset 0 0 40px #041e25;color:#dab37c;text-align:center;font-size:1.1rem;padding-top:8px}

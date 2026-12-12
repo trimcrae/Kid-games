@@ -81,11 +81,12 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.33;
   const scene=new T.Scene();
   const cam=new T.PerspectiveCamera(35,1,.1,90);
-  cam.position.set(.53,10.6,8.9);cam.lookAt(0,.07,.05);
+  cam.position.set(.53,10.6,8.9);cam.lookAt(0,.37,.05);
   const hemi=new T.HemisphereLight(0xffead9,0x4b2d76,2.25);scene.add(hemi);
   const lamp=new T.DirectionalLight(0xffcf8e,3.2);lamp.position.set(-3,6,3);scene.add(lamp);
   const rim=new T.DirectionalLight(0xb8c8ff,2.1);rim.position.set(5,4,-4);scene.add(rim);
   const woodTex=makeTexture('wood'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shadow');
+  for(const [map,scale] of [[woodTex,.38],[feltTex,.68]]){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(scale,scale);}
   const wood=new T.MeshStandardMaterial({color:0x6b4b3d,map:woodTex,roughness:.46});
   const felt=new T.MeshStandardMaterial({color:0x5a9e95,map:feltTex,roughness:.97});
   const brass=new T.MeshStandardMaterial({color:0xe3b67a,metalness:.36,roughness:.36});
@@ -109,10 +110,10 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   cast(cut(11.64,5.12,1.05),null,.18,-.30,wood);
   cast(cut(10.93,4.42,.84),null,.065,-.108,felt,.025);
   cast(cut(11.65,5.13,1.05),cut(10.93,4.41,.82,T.Path),.36,-.103,wood);
-  cast(cut(11.51,5.00,1.01),cut(11.34,4.83,.97,T.Path),.02,.237,brass,.011);
+  cast(cut(11.51,5.00,1.01),cut(11.34,4.83,.97,T.Path),.02,.294,brass,.011);
   cast(cut(10.97,4.46,.85),cut(10.88,4.37,.83,T.Path),.014,.005,brass,.009);
   for(const x of [-5.05,5.05])for(const z of [-2.20,2.20]){
-    const pin=new T.Mesh(new T.CylinderGeometry(.058,.061,.022,14),brass);pin.position.set(x,.289,z);scene.add(pin);
+    const pin=new T.Mesh(new T.CylinderGeometry(.058,.061,.022,14),brass);pin.position.set(x,.318,z);scene.add(pin);
   }
   // A stamped motif is drawn directly into the tray, not painted over the dice.
   const emblem=new T.Group();
@@ -137,7 +138,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0;
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
-    const ratio=w/h;const span=Math.max(6.5,3.36*ratio);
+    const ratio=w/h;const span=Math.max(6.55,3.58*ratio);
     cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((span/ratio)/cam.position.length()));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
     if(w!==cssW||h!==cssH){
