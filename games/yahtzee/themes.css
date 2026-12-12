@@ -42,3 +42,64 @@
   border: 1px solid var(--skin-edge);
 }
 .stage[data-skin]:not([data-skin="amber"]) .tile i { background: var(--skin-pip); }
+
+/* The room sets the light and texture around the table. Keep the center quiet. */
+body[data-yahtzee-room]:not([data-yahtzee-room="walnut"]) .table-backdrop {
+  overflow: hidden;
+  isolation: isolate;
+}
+body[data-yahtzee-room]:not([data-yahtzee-room="walnut"]) .table-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--room-pattern);
+  opacity: var(--room-pattern-opacity,.32);
+  mask-image: radial-gradient(ellipse at 50% 57%,transparent 24%,#000 94%);
+}
+body[data-yahtzee-room="pokemon"] .table-backdrop {
+  background:
+    radial-gradient(ellipse at -9% 31%,#793043 0%,transparent 48%),
+    radial-gradient(ellipse at 105% 22%,#333d56 0%,transparent 52%),
+    radial-gradient(ellipse at 50% 57%,#2a3447 0%,#151c2b 79%);
+  --room-pattern:
+    linear-gradient(0deg,#b8485e25,transparent 48%),
+    repeating-linear-gradient(90deg,#f1dbe41b 0 1px,transparent 1px 76px),
+    repeating-linear-gradient(0deg,#f1dbe41b 0 1px,transparent 1px 76px);
+  --room-pattern-opacity:.74;
+}
+body[data-yahtzee-room="minecraft"] .table-backdrop {
+  background:
+    radial-gradient(ellipse at 0% 52%,#3c492a 0%,transparent 46%),
+    radial-gradient(ellipse at 101% 76%,#4e3624 0%,transparent 43%),
+    radial-gradient(ellipse at 49% 47%,#292a1d 0%,#1c1c17 79%);
+  --room-pattern:
+    repeating-conic-gradient(#b0b97d13 0 25%,#0c150c30 0 50%) 0 0/64px 64px,
+    repeating-conic-gradient(#8f9a5e2a 0 25%,#30271c18 0 50%) 0 0/128px 128px;
+  --room-pattern-opacity:.7;
+}
+body[data-yahtzee-room="cyberpunk"] .table-backdrop {
+  background:
+    radial-gradient(ellipse at -12% 74%,#713352 0%,transparent 49%),
+    radial-gradient(ellipse at 108% 24%,#663c29 0%,transparent 41%),
+    radial-gradient(ellipse at 51% 46%,#2a2036 0%,#18121f 79%);
+  --room-pattern:
+    repeating-linear-gradient(122deg,#e9839e24 0 1px,transparent 1px 37px),
+    repeating-linear-gradient(122deg,transparent 0 90px,#ce73a323 90px 93px,transparent 93px 154px);
+  --room-pattern-opacity:.75;
+}
+body[data-yahtzee-room="tron"] .table-backdrop {
+  background:
+    radial-gradient(ellipse at 50% 102%,#174a57 0%,transparent 61%),
+    radial-gradient(ellipse at 97% 21%,#113246 0%,transparent 51%),
+    radial-gradient(ellipse at 50% 46%,#152735 0%,#0c1520 78%);
+  --room-pattern:
+    linear-gradient(0deg,#4de9ef37 1px,transparent 1px) center 100%/44px 44px,
+    linear-gradient(90deg,#4de9ef37 1px,transparent 1px) center 100%/44px 44px;
+  --room-pattern-opacity:.66;
+}
+@media(max-width:680px) {
+  body[data-yahtzee-room]:not([data-yahtzee-room="walnut"]) .table-backdrop::before {
+    mask-image: radial-gradient(ellipse at 50% 49%,transparent 30%,#000 112%);
+    opacity: calc(var(--room-pattern-opacity,.32)*.75);
+  }
+}

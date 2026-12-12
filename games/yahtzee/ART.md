@@ -41,3 +41,11 @@ The off-tray rack reserves five fixed hold/release slots; held dice are
 excluded from the tray during a reroll. A released die can return to a free
 resting spot if its former position is occupied. Score and save formats are
 unchanged.
+
+### Surround and direct taps (rooms2)
+
+Each room lights the area around the table: muted Center panels, square
+Workshop shadows, magenta and amber alley light, or the TRON grid. The
+patterns fade behind the tray and do not depend on the selected dice skin.
+Walnut retains its original surround. Dice can be held by clicking the
+rendered die as well as using its fixed rack control.

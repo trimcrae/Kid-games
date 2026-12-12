@@ -501,11 +501,37 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     return [(projected.x+1)*cssW/2-padLeft,(1-projected.y)*cssH/2-padTop,side,m];
   }
   const ray=new T.Raycaster(), point=new T.Vector2();
-  canvas.addEventListener('click',e=>{
-    const r=canvas.getBoundingClientRect();point.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+  function pickDie(x,y){
+    if(dead||rolling||stage.dataset.canHold!=="true")return null;
+    const r=canvas.getBoundingClientRect();
+    if(!r.width||!r.height||x<r.left||x>r.right||y<r.top||y>r.bottom)return null;
+    point.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);
     ray.setFromCamera(point,cam);
-    const hit=ray.intersectObjects(cubes.filter(x=>x.group.visible).map(x=>x.die),false)[0];
-    if(hit&&hit.object.parent.visible)onHold(hit.object.parent.userData.dieIndex);
+    const meshes=cubes.flatMap(d=>d.group.visible?[d.die,d.pips]:[]);
+    const hit=ray.intersectObjects(meshes,false)[0];
+    return hit?.object.parent.userData.dieIndex??null;
+  }
+  let press=null;
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.isPrimary&&e.button===0&&stage.dataset.canHold==="true")
+      press={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='touch')canvas.style.cursor=pickDie(e.clientX,e.clientY)===null?"":"pointer";
+    if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)press=null;
+  });
+  canvas.addEventListener('pointercancel',()=>{press=null;});
+  canvas.addEventListener('pointerleave',e=>{
+    canvas.style.cursor="";
+    if(e.pointerType!=='touch')press=null;
+  });
+  canvas.addEventListener('pointerup',e=>{
+    if(press?.id!==e.pointerId)return;
+    const delta=Math.hypot(e.clientX-press.x,e.clientY-press.y);
+    press=null;
+    if(delta>10)return;
+    const i=pickDie(e.clientX,e.clientY);
+    if(i!==null){canvas.style.cursor="";onHold(i);}
   });
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();onFailure();

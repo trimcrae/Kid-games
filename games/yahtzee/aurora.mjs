@@ -23,6 +23,7 @@ function fillLooks(select,options){
 }
 function syncLook(){
   roomChoice.value=roomId;skinChoice.value=skinId;
+  document.body.dataset.yahtzeeRoom=roomId;
   // Apply the visuals to the tray and its sibling rack without changing turn state.
   applyThemeVariables(stage,roomId,skinId);
   const title=ROOM_OPTIONS.find(o=>o.id===roomId).label;
@@ -78,7 +79,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-themes1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-rooms2").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
@@ -169,6 +170,7 @@ function render(message=""){
   const end=done(), wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
   const ready=state.rolls>0&&!wait&&!end&&!shuffling;
+  stage.dataset.canHold=String(ready&&state.rolls<3);
   const next=ready?choices(state.dice,player.scores):null;
   const outcome=[...state.players].map(p=>({name:p.name,...total(p)}));
   const high=Math.max(...outcome.map(p=>p.total));

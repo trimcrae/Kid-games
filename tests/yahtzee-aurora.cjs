@@ -71,7 +71,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="themes1"]').count())break;
+          if(await page.locator('script[src*="rooms2"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -94,7 +94,11 @@ async function proof(page,path){
       assert.equal(await skinPicker.locator('option').count(),5);
       // Explicit cross-pair, not one of the original concept pairings.
       await roomPicker.selectOption('minecraft',{timeout:15000});
+      const roomBackdrop=await page.locator('.table-backdrop').evaluate(el=>[getComputedStyle(el).backgroundImage,getComputedStyle(el,'::before').backgroundImage]);
+      assert.notEqual(roomBackdrop[0],backdrop);
+      assert.match(roomBackdrop[1],/repeating-conic-gradient/);
       await skinPicker.selectOption('obsidian',{timeout:15000});
+      assert.deepEqual(await page.locator('.table-backdrop').evaluate(el=>[getComputedStyle(el).backgroundImage,getComputedStyle(el,'::before').backgroundImage]),roomBackdrop,'dice skin changed the room backdrop');
       await page.locator('#settings-close').click();
       const fit=await page.evaluate(()=>({w:innerWidth,contentW:document.documentElement.scrollWidth,bottom:document.querySelector('#score-open').getBoundingClientRect().bottom,h:innerHeight}));
       assert.ok(fit.contentW<=fit.w,mode+' horizontal overflow');
