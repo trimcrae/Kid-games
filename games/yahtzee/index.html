@@ -1,63 +1,67 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f3ebd9">
-<title>Yahtzee · McRae Family Arcade</title>
-<link rel="stylesheet" href="../../assets/css/style.css">
-<script type="module" src="game.mjs"></script>
-<link rel="stylesheet" href="table.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100e22">
+<title>Yahtzee | McRae Family Arcade</title>
+<link rel="stylesheet" href="lodge.css?v=20261212-lodge1">
+<script type="module" src="lodge.mjs?v=20261212-lodge1"></script>
 </head>
-<body class="yz">
-<a class="skip-link" href="#yahtzee-game">Skip to Yahtzee</a>
-<div class="shell">
-<nav class="topbar" aria-label="Arcade navigation"><a href="../../">← McRae Family Arcade</a><span>Game night · 01–06 players</span></nav>
-<header class="intro"><div><p class="eyeline">The dice table</p><h1>Yahtzee</h1></div><p>Roll. Hold your favorites. Make it count.</p></header>
-<main id="yahtzee-game">
-  <noscript><p>Turn on JavaScript to play Yahtzee.</p></noscript>
-  <div class="setup-grid" id="lobby">
-  <section class="table" aria-label="Game introduction">
-    <p class="kicker">Five dice · Thirteen rounds</p><h2>Take a seat.</h2>
-    <div class="show-dice" aria-hidden="true"><div class="die" data-face="2" style="--tilt:-10deg"><span class="face"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="die" data-face="4" style="--tilt:7deg"><span class="face"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="die" data-face="5" style="--tilt:-3deg"><span class="face"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="die" data-face="6" style="--tilt:9deg"><span class="face"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="die" data-face="3" style="--tilt:-8deg"><span class="face"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></div>
-    <p>Play solo for a personal best or pass the dice around.</p>
-  </section>
-  <form class="yz-card" id="setup">
-    <h2>Who's playing?</h2>
-    <div class="setup-row"><label for="count">Players</label><select id="count"><option value="1">1 · Solo</option><option value="2">2 · Pass and play</option><option value="3">3 · Pass and play</option><option value="4">4 · Pass and play</option><option value="5">5 · Pass and play</option><option value="6">6 · Pass and play</option></select></div>
-    <div id="names"></div>
-    <button class="primary" type="submit">Start game</button>
-  </form>
+<body>
+<a class="skip" href="#play">Skip to game</a>
+<div class="scenery" aria-hidden="true"></div>
+<div class="frame">
+<header class="top">
+<a class="back" href="../../"><span aria-hidden="true">‹</span> McRae Arcade</a>
+<span class="brand">THE DICE LODGE</span>
+<button class="sound" id="sound" type="button" aria-pressed="false">Sound off</button>
+</header>
+<main id="play">
+<noscript><p>Turn on JavaScript to play Yahtzee.</p></noscript>
+<section class="lobby" id="lobby" hidden>
+  <div class="billboard">
+    <p class="eyebrow">Five dice. One great roll.</p>
+    <h1>YAHTZEE<span>.</span></h1>
+    <p class="intro">A little luck. A lot of nerve. See what you can make in thirteen rounds.</p>
+    <svg class="splash" aria-hidden="true" width="320" height="133" viewBox="0 0 320 133"><defs><linearGradient id="ivory"><stop stop-color="#fff2d4"/><stop offset="1" stop-color="#d9ae79"/></linearGradient></defs><g fill="none" stroke="#ffa6bd" stroke-width="2"><path d="M13 61h21m-10-11v22m250-29h29m-15-14v28M60 19h12m-6-6v12m199 68h19m-9-9v18"/><path opacity=".45" d="M12 112c76 28 222 26 291-30"/></g><g transform="translate(79 46) rotate(-17 34 34)"><rect width="70" height="70" y="7" rx="17" fill="#9e6447"/><rect width="70" height="70" rx="17" fill="#ffe6ac"/><g fill="#293345"><circle cx="18" cy="18" r="5"/><circle cx="52" cy="18" r="5"/><circle cx="35" cy="35" r="5"/><circle cx="18" cy="52" r="5"/><circle cx="52" cy="52" r="5"/></g></g><g transform="translate(151 18) rotate(13 43 43)"><rect width="86" height="86" y="8" rx="20" fill="#923f6a"/><rect width="86" height="86" rx="20" fill="#ffc0c9"/><g fill="#512542"><circle cx="22" cy="22" r="6"/><circle cx="64" cy="22" r="6"/><circle cx="22" cy="43" r="6"/><circle cx="64" cy="43" r="6"/><circle cx="22" cy="64" r="6"/><circle cx="64" cy="64" r="6"/></g></g></svg>
   </div>
-  <section class="board" id="game" hidden>
-    <div class="table turn">
-      <p class="kicker" id="round"></p>
-      <h2 id="turn"></h2>
-      <div id="round-bars" class="round-bars" aria-hidden="true"></div>
-      <div id="rolling"><div class="tray" id="dice" role="group" aria-label="Five dice"></div><button class="primary" id="roll" type="button">Roll dice</button><p class="progress-line" id="dice-info"></p></div>
-      <button class="primary" id="pass" type="button" hidden>Ready to roll</button>
-      <p id="tip" role="status" aria-live="polite"></p>
-    </div>
-    <section class="yz-card" id="scorecard" aria-labelledby="card-title">
-      <header class="scores-header"><h2 id="card-title">Scorecard</h2><p id="score-hint">Roll to see your options</p></header>
-      <div class="columns">
-        <section class="column"><h3>Numbers</h3><div id="upper"></div><p class="mini" id="upper-status"></p></section>
-        <section class="column"><h3>Combinations</h3><div id="lower"></div><p class="mini" id="extra-status"></p></section>
+  <form class="setup card" id="setup">
+    <p class="eyebrow">Set the table</p><h2>Who’s playing?</h2>
+    <label class="players" for="count">Players <select id="count"><option value="1">1 · Solo</option><option value="2">2 · Pass &amp; play</option><option value="3">3 · Pass &amp; play</option><option value="4">4 · Pass &amp; play</option><option value="5">5 · Pass &amp; play</option><option value="6">6 · Pass &amp; play</option></select></label>
+    <div id="names"></div><button class="action" type="submit">Start game <span aria-hidden="true">→</span></button>
+    <p class="aside">One screen. Up to six players.</p>
+  </form>
+</section>
+<section class="board" id="game" hidden aria-label="Yahtzee game">
+  <section class="playfield card" aria-labelledby="turn">
+    <div class="turn-head"><div><p class="eyebrow" id="round"></p><h1 id="turn">Yahtzee</h1></div><div class="live-total"><strong id="live-total">0</strong><span>POINTS</span></div></div>
+    <div id="round-bars" class="round-bars" aria-hidden="true"></div>
+    <div id="rolling">
+      <div class="stage" id="stage">
+        <canvas id="scene" aria-hidden="true" hidden></canvas>
+        <div class="cheer" id="cheer" aria-hidden="true" hidden><span>✦</span> Five alike! <span>✦</span></div>
+        <div class="flat-felt" aria-hidden="true"><b>✦</b><span>THE DICE LODGE</span></div>
+        <div class="dice-controls" id="dice" role="group" aria-label="Hold or release dice"></div>
       </div>
-    </section>
-    <section class="yz-card scoreboard" aria-labelledby="scores-heading">
-      <h3 id="scores-heading">Scoreboard</h3><ol id="totals"></ol>
-      <p id="best"></p>
-      <button id="restart" type="button">New game</button>
-    </section>
+      <div class="play-actions"><button class="action roll" id="roll" type="button">Roll dice</button><span id="dice-info" class="rolls-info"></span></div>
+    </div>
+    <button class="action" id="pass" type="button" hidden>Ready to roll <span aria-hidden="true">→</span></button>
+    <p id="tip" role="status" aria-live="polite"></p>
   </section>
-  <details class="yz-card help">
-    <summary>How to play</summary>
-    <p>Roll up to three times each turn. Tap a die to hold or release it. Tap a score box to lock in its points (even zero). Fill all 13 boxes to finish.</p>
-    <p>Score at least 63 in the number boxes for 35 bonus points. A further five-of-a-kind after scoring 50 in Yahtzee earns 100 extra points. If the Yahtzee box is already filled, score five-of-a-kind in its matching number box first, then any open combination box as a joker. If neither is open, take a zero in an open number box.</p>
-    <p><a href="https://www.hasbro.com/common/instruct/Yahtzee_Deluxe_Edition_2004.pdf">Hasbro’s full rules</a></p>
-  </details>
-</main>
-</div>
-</body>
-</html>
+  <section class="card scores" id="scorecard" aria-labelledby="card-title">
+    <header class="score-head"><div><p class="eyebrow">Thirteen ways to score</p><h2 id="card-title">Scorecard</h2></div><p id="score-hint">Roll to preview points.</p></header>
+    <div class="score-cols">
+      <section class="score-group"><h3>Numbers</h3><div id="upper"></div><p class="mini" id="upper-status"></p></section>
+      <section class="score-group"><h3>Combinations</h3><div id="lower"></div><p class="mini" id="extra-status"></p></section>
+    </div>
+  </section>
+  <section class="card party" aria-labelledby="scores-heading">
+    <div><p class="eyebrow">At the table</p><h2 id="scores-heading">Scoreboard</h2></div><ol id="totals"></ol>
+    <p id="best"></p><button id="restart" type="button">New game</button>
+  </section>
+</section>
+<details class="rules">
+  <summary>How to play</summary><p>Roll up to three times. Hold any dice you want to keep, then roll the rest. Pick a category to bank its points and end your turn. You can use each category only once, and a zero uses it up too.</p>
+  <p>Score 63 or more in Numbers for 35 bonus points. Another five of a kind after scoring 50 in Yahtzee earns 100 extra points. The matching number category takes priority, followed by an available combination under the joker rule. <a href="https://www.hasbro.com/common/instruct/Yahtzee_Deluxe_Edition_2004.pdf">Official rules</a></p>
+</details>
+</main></div></body></html>
