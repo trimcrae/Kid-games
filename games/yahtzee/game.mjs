@@ -8,11 +8,15 @@ function drop(k){try{localStorage.removeItem(k);}catch{/* optional storage */}}
 let state=loadGame(read(slot)), best=Math.max(0,Number(read(bestSlot))||0);
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
+const rounds=Array.from({length:13},()=>document.createElement("i"));
+by("round-bars").append(...rounds);
 
 for(let i=0;i<5;i++){
   const b=document.createElement("button"),face=document.createElement("span"),label=document.createElement("span");
   b.type="button"; b.className="die"; face.className="face"; label.className="held-label";
   face.ariaHidden=label.ariaHidden="true";
+  face.append(...Array.from({length:9},()=>document.createElement("i")));
+  b.style.setProperty("--die-index",String(i));
   b.append(face,label); by("dice").append(b); dice.push({b,face,label});
   b.addEventListener("click",()=>{
     if(!state?.rolls||state.rolls===3||state.handoff)return;
@@ -50,7 +54,7 @@ function names(){
 function done(){return state.turns===13*state.players.length;}
 function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
-  setup.hidden=Boolean(state); game.hidden=!state;
+  by("lobby").hidden=Boolean(state); game.hidden=!state;
   if(!state)return;
   const end=done(), wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
@@ -64,10 +68,15 @@ function render(message=""){
   by("rolling").hidden=wait||end; pass.hidden=!wait||end; by("scorecard").hidden=wait||end;
   rollButton.disabled=end||wait||state.rolls===3||state.held.every(Boolean);
   rollButton.textContent=state.rolls===3?"No rolls left":state.rolls?"Reroll ("+(3-state.rolls)+" left)":"Roll dice";
-  const diceSymbols=["–","⚀","⚁","⚂","⚃","⚄","⚅"];
+  rounds.forEach((bar,i)=>{
+    bar.classList.toggle("done",end||i<round-1);
+    bar.classList.toggle("current",!end&&i===round-1);
+  });
+  by("score-hint").textContent=ready?"Pick a score to end your turn":"Roll to see your options";
+  by("dice-info").textContent=state.held.filter(Boolean).length+" of 5 held · "+(3-state.rolls)+" rolls left";
   dice.forEach(({b,face,label},i)=>{
     const n=state.dice[i], held=state.held[i];
-    face.textContent=diceSymbols[n]; label.textContent=!n?"":held?"Held":state.rolls===3?String(n):"Keep "+n;
+    b.dataset.face=String(n); label.textContent=!n?"":held?"Held":state.rolls===3?String(n):"Hold";
     b.disabled=!ready||state.rolls>=3;
     b.setAttribute("aria-pressed",String(held));
     b.setAttribute("aria-label","Die "+(i+1)+": "+(n||"not rolled")+(held?", held":""));
@@ -83,8 +92,11 @@ function render(message=""){
   by("upper-status").textContent="Number subtotal: "+subtotal.upper+" / 63 · 35-point bonus "+(subtotal.upperBonus?"earned":"at 63");
   by("extra-status").textContent="Extra Yahtzee bonus: "+player.extras+" points.";
   by("totals").replaceChildren(...outcome.map((p,i)=>{
-    const li=document.createElement("li");
-    li.textContent=p.name+": "+p.total+" points"+(!end&&i===state.active?" · current player":"");
+    const li=document.createElement("li"), who=document.createElement("span"), points=document.createElement("strong");
+    const active=!end&&i===state.active;
+    li.classList.toggle("active",active);
+    who.textContent=p.name+(active?" · Playing":""); points.textContent=p.total+" pts";
+    li.append(who,points);
     return li;
   }));
   by("best").textContent=best?"Best solo game on this device: "+best:"";
@@ -98,7 +110,16 @@ setup.addEventListener("submit",e=>{
   persist();render();rollButton.focus();
 });
 by("count").addEventListener("change",names);
-rollButton.addEventListener("click",()=>{if(roll(state)){persist();render("Rolled "+state.dice.join(", ")+".");}});
+rollButton.addEventListener("click",()=>{
+  if(!roll(state))return;
+  persist();render("Rolled "+state.dice.join(", ")+".");
+  dice.forEach(({b},i)=>{
+    b.classList.remove("toss");
+    if(!state.held[i]){
+      requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add("toss")));
+    }
+  });
+});
 pass.addEventListener("click",()=>{if(state.handoff){state.handoff=false;persist();render();rollButton.focus();}});
 by("restart").addEventListener("click",()=>{
   if(!done()&&state.turns+state.rolls>0&&!window.confirm("Start over? The game in progress will be cleared."))return;

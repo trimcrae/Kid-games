@@ -7,7 +7,7 @@
    local code and styles, with a small queue and no media crawl.
    =========================================================== */
 
-const VERSION = "v15";
+const VERSION = "v16";
 const SCOPE = new URL(self.registration.scope);
 // GitHub Pages projects share an origin, so each arcade scope owns
 // its cache names as well as its URLs.
@@ -29,6 +29,7 @@ const CORE = [
   "games/vegan-meal-planner/planner.css",
   "games/vegan-meal-planner/planner.mjs",
   "games/yahtzee/",
+  "games/yahtzee/table.css",
   "games/yahtzee/game.mjs",
   "games/yahtzee/rules.mjs",
 ];
