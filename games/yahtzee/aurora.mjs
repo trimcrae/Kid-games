@@ -1,6 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-solid1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-hidpi1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -57,7 +57,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-solid1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-hidpi1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
@@ -78,14 +78,11 @@ function drawTray(){
 if(typeof ResizeObserver==="function"){
   const reposition=new ResizeObserver(drawTray);reposition.observe(stage);
 }
-stage.addEventListener("click",e=>{
-  if(!stage.dataset.phoneDice||shuffling||e.target.closest?.(".die"))return;
-  const bounds=stage.getBoundingClientRect(),x=e.clientX-bounds.left,y=e.clientY-bounds.top;
-  const candidates=[...layer.children].map(item=>{
-    const [cx,cy,r]=(item.dataset.hit||"").split(",").map(Number);
-    return {i:Number(item.dataset.seat),r,d:Math.hypot(cx-x,cy-y)};
-  }).filter(d=>d.d<=d.r).sort((a,b)=>a.d-b.d);
-  if(candidates.length)hold(candidates[0].i);
+layer.addEventListener("click",e=>{
+  const direct=e.target.closest?.(".flying-cube");
+  if(!direct||shuffling)return;
+  const i=Number(direct.parentElement.dataset.seat);
+  if(Number.isInteger(i)&&i>=0&&i<5)hold(i);
 });
 function hold(i){
   if(shuffling||!state?.rolls||state.rolls===3||state.handoff||done())return;

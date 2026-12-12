@@ -1,7 +1,7 @@
-import {makeSprite} from "./phone-dice.mjs?v=20261212-solid1";
+import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261212-hidpi1";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
-const workerURL=new URL("./physics-worker.js?v=20261212-solid1",import.meta.url);
+const workerURL=new URL("./physics-worker.js?v=20261212-hidpi1",import.meta.url);
 const vendorURL=new URL("./vendor/cannon-0.6.2.min.js",import.meta.url);
 function mainThreadSolver(){
   if(!mainSolver)mainSolver=(async()=>{
@@ -12,7 +12,7 @@ function mainThreadSolver(){
         document.head.append(tag);
       });
     }
-    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-solid1");
+    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-hidpi1");
     return (held,previous)=>rollWithRetries(window.CANNON,held,previous);
   })().catch(e=>{mainSolver=null;throw e;});
   return mainSolver;
@@ -90,10 +90,16 @@ function restingPose(value,held,final,i){
 }
 const poseKey=(stage,tray,pose,finish)=>[stage.clientWidth,stage.clientHeight,Number(Boolean(tray)),finish,...pose.map(v=>v.toFixed(4))].join(':');
 const placement=([x,y,side],edge)=>"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+(side/edge).toFixed(4)+")";
-const hitArea=([x,y,s])=>[x,y,s*.74].map(v=>v.toFixed(2)).join(",");
 function atlasCube(atlas){
   const die=document.createElement("span");die.className="flying-cube solid";
   die.style.setProperty("--atlas-tile",atlas.tile+"px");die.append(atlas.sprite);return die;
+}
+function setVectorPose(die,projected,finish,prepared=makeVector(projected,finish)){
+  const {svg,tile,edge}=prepared;
+  const [x,y,side]=projected, diameter=side*tile/edge;
+  die.replaceChildren(svg);
+  die.className="flying-cube solid vector";
+  Object.assign(die.style,{width:diameter+"px",height:diameter+"px",left:(x-diameter/2)+"px",top:(y-diameter/2)+"px",transform:"none"});
 }
 function shadowAt(toScreen,pose){
   const p=toScreen(pose[0],.02,pose[2],...pose.slice(3));
@@ -109,11 +115,8 @@ export function renderPhoneRest({layer,stage,tray,values,held,final}){
     if(previous?.dataset.poseKey===key)continue;
     const item=document.createElement('span');item.dataset.seat=String(i);item.dataset.poseKey=key;
     const projected=toScreen(...p),cast=shadowAt(toScreen,p),shade=document.createElement('span');shade.className="fly-shadow";
-    item.dataset.hit=hitArea(projected);
     shade.style.transform=cast.transform;shade.style.opacity=String(cast.opacity);
-    let atlas=null;try{atlas=makeSprite([projected],f);}catch{}
-    const cube=atlas?atlasCube(atlas):makeCube();
-    cube.style.transform=atlas?placement(projected,atlas.edge):transform(projected);
+    const cube=document.createElement("span");setVectorPose(cube,projected,f);
     item.append(shade,cube);
     if(previous)previous.replaceWith(item);else layer.append(item);
   }
@@ -125,7 +128,7 @@ function transform(p){
 export async function animateCompositor({layer,stage,tray,plan,held,impact}){
   const count=plan.poses.length/35, samples=Math.min(97,count), duration=playbackMs(plan);
   const toScreen=tray?.projectPose??((...pose)=>fallbackProjection(stage,...pose));
-  const tracks=[],decodes=[];
+  const tracks=[],decodes=[],landings=[];
   for(let index=0;index<5;index++){
     if(held[index])continue;
     layer.querySelector('[data-seat="'+index+'"]')?.remove();
@@ -138,9 +141,10 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
     }
     let atlas=null;
     try{atlas=makeSprite(track);}catch{}
-    set.dataset.poseKey=poseKey(stage,tray,poses.at(-1),"ivory");set.dataset.hit=hitArea(track.at(-1));
+    set.dataset.poseKey=poseKey(stage,tray,poses.at(-1),"ivory");
     if(atlas){
       const die=atlasCube(atlas);set.append(die);
+      landings.push([die,track.at(-1)]);
       const decode=new Image();decode.src=atlas.url;
       if(decode.decode)decodes.push(decode.decode().catch(()=>{}));
       const frames=track.map((p,i)=>({offset:i/(samples-1),transform:placement(p,atlas.edge)}));
@@ -148,6 +152,7 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
       tracks.push([atlas.sprite,"backgroundPosition",atlas.frames]);
     }else{
       const die=makeCube();set.append(die);
+      landings.push([die,track.at(-1)]);
       tracks.push([die,"transform",track.map((p,i)=>({offset:i/(samples-1),transform:transform(p)}))]);
     }
     const shade=document.createElement("span");shade.className="fly-shadow";set.prepend(shade);
@@ -177,6 +182,8 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
       if(end.opacity!==undefined)el.style.opacity=String(end.opacity);
       el.getAnimations?.().forEach(a=>a.cancel());el.style.animation="";
     }
+    // Same cube wrapper and final projected pose; discard the sheets after playback.
+    for(const [die,projected] of landings)setVectorPose(die,projected,"ivory");
   });
 }
 export function finalPoses(plan,held,previous){

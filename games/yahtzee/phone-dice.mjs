@@ -1,6 +1,6 @@
 
 /* Every phone frame, including the idle and landed dice, uses this exact bevelled mesh. */
-const TILE=94, EDGE=46, H=EDGE/2, B=4.6, A=H-B, COLS=10;
+const TILE=84, EDGE=46, H=EDGE/2, B=4.6, A=H-B, COLS=10;
 const F=[
   [2,[0,0,1],[1,0,0],[0,1,0]],[3,[1,0,0],[0,0,-1],[0,1,0]],
   [5,[0,0,-1],[-1,0,0],[0,1,0]],[4,[-1,0,0],[0,0,1],[0,1,0]],
@@ -46,8 +46,8 @@ function path(ctx,ps,cx,cy){
 function pip(ctx,m,face,x,y,cx,cy){
   function pipPath(dx,dy,r){
     const ps=[];
-    for(let i=0;i<14;i++){
-      const a=i*Math.PI/7;
+    for(let i=0;i<28;i++){
+      const a=i*Math.PI/14;
       ps.push(map(m,point(face.n,face.u,face.v,x+dx+r*Math.cos(a),y+dy+r*Math.sin(a))));
     }
     path(ctx,ps,cx,cy);
@@ -82,13 +82,48 @@ function paint(ctx,m,cx,cy,finish){
     for(const [a,b] of DOTS[face.num])pip(ctx,m,face,a*8.3,b*8.3,cx,cy);
   }
 }
+// Use the same projection, bevel, lighting and pips for a resolution-independent hold/landing.
+const svgNS="http://www.w3.org/2000/svg";
+let gradientId=0;
+function svgNode(name,attrs={}){
+  const node=document.createElementNS(svgNS,name);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
+  return node;
+}
+export function makeVector(projected,finish="ivory"){
+  const svg=svgNode("svg",{viewBox:`0 0 ${TILE} ${TILE}`,"aria-hidden":"true",class:"cube-vector"});
+  const defs=svgNode("defs");svg.append(defs);
+  let d="",last;
+  const pen={
+    beginPath(){d="";},
+    moveTo(x,y){d=`M${x.toFixed(3)} ${y.toFixed(3)}`;},
+    lineTo(x,y){d+=`L${x.toFixed(3)} ${y.toFixed(3)}`;},
+    closePath(){d+="Z";},
+    createLinearGradient(x1,y1,x2,y2){
+      const id="die-light-"+(++gradientId);
+      const gradient=svgNode("linearGradient",{id,x1,y1,x2,y2,gradientUnits:"userSpaceOnUse"});
+      defs.append(gradient);
+      return {ref:`url(#${id})`,addColorStop(offset,color){gradient.append(svgNode("stop",{offset,"stop-color":color}));}};
+    },
+    fill(){last=svgNode("path",{d,fill:this.fillStyle.ref||this.fillStyle});svg.append(last);},
+    stroke(){last.setAttribute("stroke",this.strokeStyle);last.setAttribute("stroke-width",this.lineWidth);},
+  };
+  paint(pen,projected[3],TILE/2,TILE/2,finish);
+  return {svg,tile:TILE,edge:EDGE};
+}
 export function makeSprite(track,finish="ivory"){
   const cols=Math.min(COLS,track.length),canvas=document.createElement("canvas");
-  canvas.width=cols*TILE;canvas.height=Math.ceil(track.length/cols)*TILE;
+  const rows=Math.ceil(track.length/cols);
+  // Bound temporary decoded sheets during a five-die throw. The final pose is vector.
+  const density=2;
+  canvas.width=cols*TILE*density;canvas.height=rows*TILE*density;
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
+  ctx.scale(density,density);
   track.forEach((p,i)=>paint(ctx,p[3],(i%cols)*TILE+TILE/2,Math.floor(i/cols)*TILE+TILE/2,finish));
   const sprite=document.createElement("span");sprite.className="cube-sprite";
+  sprite.style.backgroundSize=`${cols*TILE}px ${rows*TILE}px`;
+  sprite.dataset.density=density;
   const url=canvas.toDataURL("image/png");sprite.style.backgroundImage="url("+url+")";
   canvas.width=1;canvas.height=1;
   return {sprite,url,tile:TILE,edge:EDGE,frames:track.map((_,i)=>({offset:track.length===1?0:i/(track.length-1),backgroundPosition:(-(i%cols)*TILE)+"px "+(-Math.floor(i/cols)*TILE)+"px",easing:"steps(1,end)"}))};

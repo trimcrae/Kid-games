@@ -125,19 +125,27 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,1.68);marker.visible=false;scene.add(marker);
     return {...d,shadow,marker};
   });
-  let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0;
+  let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0,dpr=0;
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
     const ratio=w/h;const span=Math.max(6.55,3.58*ratio);
     cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((span/ratio)/cam.position.length()));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
-    if(w!==cssW||h!==cssH){
-      cssW=w;cssH=h;renderer.setPixelRatio(Math.min(devicePixelRatio||1,w*h>330000?1.25:1.35));renderer.setSize(w,h,false);
+    const zoom=window.visualViewport?.scale||1;
+    const nextDpr=Math.min(6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt(3000000/(w*h)));
+    if(w!==cssW||h!==cssH||Math.abs(nextDpr-dpr)>.03){
+      cssW=w;cssH=h;dpr=nextDpr;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
     }
     renderer.render(scene,cam);
   }
   function draw(){if(!dead)renderer.render(scene,cam);}
   const ro=new ResizeObserver(resize);ro.observe(stage);
+  let resizeFrame=0;
+  function queueResize(){
+    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resize();});
+  }
+  window.visualViewport?.addEventListener("resize",queueResize);
+  window.addEventListener("resize",queueResize);
   function locate(d,x,y,z){
     d.group.position.set(x,y,z);d.shadow.position.set(x+.1,.013,z+.10);
     const alpha=Math.max(.18,.78-(y-.48)*.48);
@@ -218,7 +226,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(hit&&hit.object.parent.visible)onHold(hit.object.parent.userData.dieIndex);
   });
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();dead=true;finish();ro.disconnect();onFailure();
+    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);onFailure();
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';resize();
   return {settle,playPhysics,projectPose,hideMoving,stop:finish};

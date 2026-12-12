@@ -27,7 +27,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
   try {
     for (const mode of live?['phone','warm']:webKit?['phone','fallback']:['desktop','phone','fallback']) {
       const mobile=mode!=='desktop';
-      const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1'}:{viewport:{width:1366,height:900}});
+      const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:3,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1'}:{viewport:{width:1366,height:900}});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('response',res=>{if(isProblem(res))errors.push(res.status()+' '+res.url());});
@@ -42,7 +42,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="solid1"]').count())break;
+          if(await page.locator('script[src*="hidpi1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -57,7 +57,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       assert.ok(fit.bottom<=fit.h,mode+' action dock not visible: '+JSON.stringify(fit));
       assert.equal(await page.locator('#lobby').isVisible(),false);
       const roll=page.locator('#roll');
-      let movingNode=null,movingImage=null;
+      let movingNode=null,landingFrame=null;
       if(mobile){await page.locator('#flight-layer [data-seat="0"] .solid').waitFor({state:'visible'});assert.equal(await page.locator('#stage').getAttribute('data-phone-dice'),'true');}
       const clickedAt=Date.now();
       await roll.click();
@@ -76,7 +76,14 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
         },{stamp,transform},{timeout:5000});
         assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'compositor');
         movingNode=await page.locator('#flight-layer [data-seat="0"] .solid').elementHandle();
-        movingImage=await movingNode.evaluate(el=>getComputedStyle(el.firstElementChild).backgroundImage);
+        landingFrame=await movingNode.evaluate(el=>{
+          if(el.firstElementChild.dataset.density!=="2")return null;
+          const last=el.getAnimations().flatMap(a=>a.effect.getKeyframes()).at(-1);
+          if(!last?.transform)return null;
+          const pose=new DOMMatrix(last.transform);
+          return [pose.m41,pose.m42,pose.m11*el.offsetWidth];
+        });
+        assert.ok(landingFrame,mode+' missing high-density motion sheet or final frame');
       }else{
         await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3);
       }
@@ -85,13 +92,31 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       if(mobile){
         assert.equal(await page.locator('#flight-layer .flying-cube.solid').count(),5);
         assert.equal(await movingNode.evaluate(el=>el.isConnected&&document.querySelector('#flight-layer [data-seat="0"] .solid')===el),true,mode+' swapped the die at landing');
-        assert.equal(await movingNode.evaluate(el=>getComputedStyle(el.firstElementChild).backgroundImage),movingImage,mode+' swapped the sprite sheet at landing');
-        if(mode!=='fallback')await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png'});
+        const restingFrame=await movingNode.evaluate(el=>{
+          if(!el.querySelector('svg.cube-vector path'))return null;
+          const {left,top,width,height}=el.style;
+          return [parseFloat(left)+parseFloat(width)/2,parseFloat(top)+parseFloat(height)/2,parseFloat(width)];
+        });
+        assert.ok(restingFrame,mode+' landed dice must be vectors');
+        assert.ok(restingFrame.every((v,i)=>Math.abs(v-landingFrame[i])<.06),mode+' changed die center or size on settling');
+        if(mode!=='fallback'){
+          await page.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png'});
+          if(mode==='phone'){
+            const stage=page.locator('#stage');
+            const backing=await stage.evaluate(s=>{const c=s.querySelector('canvas');return {pixels:c.width,css:c.clientWidth,gl:s.hasAttribute('data-webgl')};});
+            if(backing.gl)assert.ok(backing.pixels/backing.css>=2.95,'tray is not rendered at phone pixel density');
+            const cube=page.locator('#flight-layer [data-seat="2"] svg.cube-vector');
+            // Magnify the actual vector at 3x, not a screenshot bitmap.
+            const detailStyle=await page.addStyleTag({content:'#flight-layer [data-seat="2"] svg{transform:scale(3)}'});
+            await cube.screenshot({path:'/tmp/yahtzee-aurora-phone-'+mode+'-detail.png',timeout:5000});
+            await detailStyle.evaluate(el=>el.remove());
+          }
+        }
       }
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
       assert.match(initial,/^[1-6]$/);
-      await die.click();
+      if(mobile)await page.locator('#flight-layer [data-seat="0"] .solid').click();else await die.click();
       assert.equal(await die.getAttribute('aria-pressed'),'true',mode+' did not hold the tapped die');
       await roll.click();
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:8000});
