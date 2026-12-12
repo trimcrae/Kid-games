@@ -37,7 +37,11 @@ async function proof(page,path){
       const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:3,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1'}:{viewport:{width:1366,height:900}});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      page.on('console',m=>{if(m.type()==='error'&&/THREE|shader/i.test(m.text()))errors.push(m.text());});
+      page.on('console',m=>{
+        const message=m.text();
+        const expectedFallback=overlay&&message==='THREE.WebGLRenderer: Error creating WebGL context.';
+        if(m.type()==='error'&&!expectedFallback&&/THREE|shader/i.test(message))errors.push(message);
+      });
       page.on('response',res=>{if(isProblem(res))errors.push(res.status()+' '+res.url());});
       if(!overlay)await page.addInitScript(()=>{
         // This scene has one offscreen pass during normal rendering: the
