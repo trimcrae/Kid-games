@@ -7,7 +7,7 @@
    local code and styles, with a small queue and no media crawl.
    =========================================================== */
 
-const VERSION = "v14";
+const VERSION = "v15";
 const SCOPE = new URL(self.registration.scope);
 // GitHub Pages projects share an origin, so each arcade scope owns
 // its cache names as well as its URLs.
@@ -17,7 +17,7 @@ const CACHE = CACHE_PREFIX + VERSION;
 const CORE = [
   "./",
   "assets/css/style.css?v=20261001-improvements",
-  "assets/js/games.js?v=20261130-number-wheel",
+  "assets/js/games.js?v=20261212-meal-planner-yahtzee",
   "assets/js/app.js?v=20261001-improvements",
   "manifest.webmanifest",
   "assets/icons/icon-192.png",
@@ -25,6 +25,12 @@ const CORE = [
   "games/number-wheel/",
   "games/number-wheel/wheel.css",
   "games/number-wheel/wheel.mjs",
+  "games/vegan-meal-planner/",
+  "games/vegan-meal-planner/planner.css",
+  "games/vegan-meal-planner/planner.mjs",
+  "games/yahtzee/",
+  "games/yahtzee/game.mjs",
+  "games/yahtzee/rules.mjs",
 ];
 const MAX_WARM_PAGES = 64;
 const MAX_WARM_RESOURCES = 384;

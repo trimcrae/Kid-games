@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vegan Meal Planner | McRae Arcade</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="planner.css">
+<script type="module" src="planner.mjs"></script>
+</head>
+<body class="meal-planner">
+<main class="planner">
+<a class="back" href="../../">← McRae Arcade</a>
+<header><p class="eyebrow">THE FAMILY KITCHEN</p><h1>Vegan Meal Planner</h1><p>Pick what you want to cook. Get one grocery list.</p></header>
+<nav class="shortcuts" aria-label="Planner shortcuts"><a href="#recipes">Pick recipes</a><a href="#groceries">Grocery list <span id="badge">0</span></a></nav>
+<div class="layout">
+<section class="panel" id="recipes" aria-labelledby="recipes-title">
+<h2 id="recipes-title">Recipes</h2><p class="muted">Check a recipe to add it to your plan, then adjust its servings.</p>
+<div id="cards"></div>
+<details id="add" class="add">
+<summary>Add your own recipe</summary>
+<form id="recipe-form">
+<label>Recipe name <input name="title" required maxlength="100"></label>
+<label>Recipe serves <input name="serves" type="number" min="1" max="60" step="1" value="4" required></label>
+<label>Ingredients, one per line <textarea name="ingredients" required rows="7" maxlength="7000" placeholder="2 cups chickpeas&#10;1 lemon&#10;1/2 tsp salt"></textarea></label>
+<p class="hint">Paste a plain ingredient list, or use <code>amount | unit | ingredient</code> to specify an exact amount. Use <code>-</code> for no unit or for an ingredient without a measured amount.</p>
+<label>Directions (optional) <textarea name="directions" rows="4" maxlength="8000" placeholder="Paste or write the cooking steps."></textarea></label>
+<button class="primary" type="submit">Save and select recipe</button>
+<button type="button" id="cancel-edit" hidden>Cancel edit</button>
+</form>
+</details>
+<details class="add"><summary>Get a recipe from AI</summary>
+<p>Choose what you’re in the mood for. Copy the prompt into ChatGPT, then paste the recipe back here. This Arcade page doesn’t call an AI service.</p>
+<label>What should the recipe be? <input id="ai-request" maxlength="160" placeholder="e.g. creamy pasta with broccoli, under 30 minutes"></label>
+<div class="actions"><button type="button" id="copy-prompt">Copy recipe prompt</button><a class="button-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a></div>
+<label id="ai-label" hidden>Recipe prompt <textarea id="ai-prompt" rows="5" readonly></textarea></label>
+<label>Paste the AI recipe here <textarea id="ai-recipe" rows="4" maxlength="20000" placeholder="Paste the JSON recipe from ChatGPT"></textarea></label>
+<button type="button" id="import-recipe">Review pasted recipe</button>
+</details>
+</section>
+<section class="panel grocery" id="groceries" aria-labelledby="grocery-title">
+<h2 id="grocery-title">Grocery list</h2><p class="muted" id="list-info"></p>
+<ul id="grocery-items"></ul>
+<div class="actions"><button class="primary" type="button" id="copy-list">Copy list</button><button type="button" id="clear-checks">Uncheck all</button></div>
+<label id="list-label" hidden>Grocery list text <textarea id="list-text" rows="7" readonly></textarea></label>
+</section>
+</div>
+<p class="foot">Recipes, serving choices and grocery checkmarks stay in this browser. They aren’t synced or sent anywhere.</p>
+<p id="toast" role="status" aria-live="polite"></p>
+</main>
+</body></html>

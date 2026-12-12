@@ -25,6 +25,26 @@
 
 const GAMES = [
   {
+    title: "Vegan Meal Planner",
+    emoji: "🥕",
+    blurb: "Pick vegan recipes, scale servings and combine groceries. Paste your own recipes or import a recipe from ChatGPT. Practice fractions and meal planning.",
+    url: "games/vegan-meal-planner/",
+    ages: "All ages",
+    kids: ["shannon", "tristan"],
+    color: "#33835b",
+    ready: true
+  },
+  {
+    title: "Yahtzee",
+    emoji: "🎲",
+    blurb: "Roll, hold and reroll dice, then choose a score. Play solo or pass the screen around. Practice addition, patterns and probability.",
+    url: "games/yahtzee/",
+    ages: "6+",
+    kids: ["jeannie", "cory", "ellie", "shannon", "tristan"],
+    color: "#248775",
+    ready: true
+  },
+  {
     title: "Number Wheel",
     emoji: "🎡",
     blurb: "Spin to pick a random number, starting with 1–4. Count the equal slices and see what a one-in-four chance means. Handy for picking who goes first!",
