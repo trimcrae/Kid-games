@@ -1,5 +1,6 @@
 
-const { chromium } = require('playwright-core');
+const { chromium, webkit } = require('playwright-core');
+const webKit=process.env.YAHTZEE_WEBKIT==='1';
 const { createServer } = require('node:http');
 const { createReadStream, statSync } = require('node:fs');
 const { resolve, sep, extname } = require('node:path');
@@ -21,11 +22,11 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const url='http://127.0.0.1:'+server.address().port+'/games/yahtzee/';
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const browser=webKit?await webkit.launch({headless:true}):await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
-    for (const mode of ['desktop','phone','fallback']) {
+    for (const mode of webKit?['phone','fallback']:['desktop','phone','fallback']) {
       const mobile=mode!=='desktop';
-      const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1366,height:900}});
+      const page=await browser.newPage(mobile?{viewport:{width:390,height:706},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1'}:{viewport:{width:1366,height:900}});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('response',res=>{if(isProblem(res))errors.push(res.status()+' '+res.url());});
@@ -37,8 +38,8 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       await page.locator('#count').selectOption('2');
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.locator('#stage').waitFor({state:'visible'});
-      if(mode!=='fallback')await page.locator('#stage[data-webgl]').waitFor({state:'visible',timeout:15000});
-      else assert.equal(await page.locator('#scene').isVisible(),false);
+      if(mode==='desktop')await page.locator('#stage[data-webgl]').waitFor({state:'visible',timeout:15000});
+      if(mode==='fallback')assert.equal(await page.locator('#scene').isVisible(),false);
       const fit=await page.evaluate(()=>({w:innerWidth,contentW:document.documentElement.scrollWidth,bottom:document.querySelector('#score-open').getBoundingClientRect().bottom,h:innerHeight}));
       assert.ok(fit.contentW<=fit.w,mode+' horizontal overflow');
       assert.ok(fit.bottom<=fit.h,mode+' action dock not visible: '+JSON.stringify(fit));
@@ -48,8 +49,16 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       await page.locator('#stage[data-toss="full"]').waitFor({state:'visible',timeout:10000});
       assert.equal(await page.locator('#score-open').isDisabled(),true);
       assert.equal(await page.locator('#roll').innerText(),'Rolling…');
-      if(mode==='fallback'){
-        await page.waitForFunction(()=>document.querySelector('.cube').getAnimations().length>0);
+      if(mobile){
+        await page.locator('#flight-layer .flying-cube').first().waitFor({state:'visible',timeout:5000});
+        const stamp=await page.evaluate(()=>performance.now());
+        const transform=await page.locator('#flight-layer .flying-cube').first().evaluate(x=>getComputedStyle(x).transform);
+        assert.notEqual(transform,'none');
+        await page.waitForFunction(({stamp,transform})=>{
+          const x=document.querySelector('#flight-layer .flying-cube');
+          return x&&performance.now()-stamp>145&&getComputedStyle(x).transform!==transform;
+        },{stamp,transform},{timeout:5000});
+        assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'compositor');
       }else{
         await page.waitForFunction(()=>Number(document.querySelector('#stage').dataset.animationFrames)>=3);
       }
@@ -73,18 +82,18 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       await page.getByRole('heading',{name:"Player 2's turn"}).waitFor({state:'visible'});
       assert.equal(await page.locator('#lobby').isVisible(),false);
       assert.deepEqual(errors,[]);
-      console.log(mode+': visible dock, motion, held reroll, score sheet, handoff, restored save');
+      console.log((webKit?'WebKit ':'Chromium ')+mode+': visible dock, changing rendered dice transforms, held reroll, scoring, handoff and restored save');
       await page.close();
     }
     const reduced=await browser.newPage({reducedMotion:'reduce',viewport:{width:390,height:700},isMobile:true,hasTouch:true});
     await reduced.goto(url);
     await reduced.getByRole('button',{name:/Enter the room/}).click();
     await reduced.getByRole('button',{name:'Options',exact:true}).click();
-    assert.equal(await reduced.locator('#motion').innerText(),'Animation: Reduced');
-    await reduced.locator('#motion').click();
     assert.equal(await reduced.locator('#motion').innerText(),'Animation: Full');
+    await reduced.locator('#motion').click();
+    assert.equal(await reduced.locator('#motion').innerText(),'Animation: Reduced');
     await reduced.getByRole('button',{name:'Close options'}).click();
-    console.log('Reduced-motion setting honored; full motion opt-in verified.');
+    console.log('Full roll is the default; explicit in-game reduced motion verified.');
     await reduced.close();
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

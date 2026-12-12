@@ -5,10 +5,6 @@ const positions=[-3.92,-1.96,0,1.96,3.92];
 const faces=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
 const patterns=[[],[[0,0]],[[-1,1],[1,-1]],[[-1,1],[0,0],[1,-1]],[[-1,-1],[-1,1],[1,-1],[1,1]],[[-1,-1],[-1,1],[0,0],[1,-1],[1,1]],[[-1,-1],[-1,0],[-1,1],[1,-1],[1,0],[1,1]]];
 const up=new T.Vector3(0,1,0), front=new T.Vector3(0,0,1);
-const lerp=(a,b,t)=>a+(b-a)*t, clamp=(t)=>Math.min(1,Math.max(0,t));
-const ease=t=>1-Math.pow(1-clamp(t),3);
-const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
-const AXIS=new T.Vector3();
 const size=1.15;
 function rounded(side,r){
   const g=new T.BoxGeometry(side,side,side,7,7,7), p=g.attributes.position;
@@ -69,12 +65,6 @@ function makeTexture(kind){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
   return tex;
 }
-const scratch=new T.Matrix4();
-function halfHeight(q){
-  const m=scratch.makeRotationFromQuaternion(q).elements;
-  return (Math.abs(m[1])+Math.abs(m[5])+Math.abs(m[9]))*(size/2-.18)+.18;
-}
-
 export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
   renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;
@@ -132,7 +122,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     const shadow=new T.Mesh(new T.PlaneGeometry(1.6,1.18),sm);
     shadow.rotation.x=-Math.PI/2;shadow.position.set(x,.014,.2);scene.add(shadow);
     const marker=new T.Mesh(new T.RingGeometry(.59,.64,36),new T.MeshBasicMaterial({color:0xffd184,side:T.DoubleSide}));
-    marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,1.07);marker.visible=false;scene.add(marker);
+    marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,1.68);marker.visible=false;scene.add(marker);
     return {...d,shadow,marker};
   });
   let raf=0,dead=false, resolve=null,generation=0,cssW=0,cssH=0;
@@ -155,14 +145,18 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   }
   const landedZ=[-.15,.23,-.22,.33,-.08];
   const landedX=[-.08,.13,-.11,.08,-.10];
-  function settle(values,held){
+  function settle(values,held,final=null){
     if(dead)return;
     for(let i=0;i<5;i++){
       const d=cubes[i], h=Boolean(held[i]), n=values[i];
-      d.group.quaternion.copy(rest(n||[2,5,3,6,4][i],(i-2)*.083+(h?.13:0)));
+      const p=final?.[i];
+      if(p&&!h){d.group.quaternion.set(p[3],p[4],p[5],p[6]);locate(d,p[0],p[1],p[2]);}
+      else{
+        d.group.quaternion.copy(rest(n||[2,5,3,6,4][i],(i-2)*.083+(h?.13:0)));
+        locate(d,positions[i]+(h?0:landedX[i]),size/2,h?1.68:landedZ[i]);
+      }
       d.die.material.color.setHex(h?0xffcc75:n?0xffead0:0xd9bfa6);
       d.marker.visible=h;
-      locate(d,positions[i]+(h?0:landedX[i]),size/2,h?1.07:landedZ[i]);
     }
     resize();draw();
   }
@@ -170,68 +164,61 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     generation++;if(raf)cancelAnimationFrame(raf);raf=0;
     const wake=resolve;resolve=null;if(wake)wake();
   }
-  function toss(values,held,{reduced=false}={}){
+  function playPhysics(plan,held,duration){
     finish();
-    if(dead||reduced){settle(values,held);return Promise.resolve();}
-    const serial=generation;
-    const work=positions.map((x,i)=>{
-      if(held[i])return null;
-      const offset=(Math.random()-.5)*1.2;
-      const velocity=3.4+Math.random()*1.3, gravity=12.7;
-      const launch=.72+Math.random()*.36;
-      const first=(velocity+Math.sqrt(velocity*velocity+2*gravity*launch))/gravity;
-      const bounce1=first+.36, bounce2=bounce1+.24;
-      AXIS.set(.55+Math.random()*.38,.42+Math.random()*.57,(i%2?.95:-.87)).normalize();
-      return {x,offset,velocity,gravity,launch,first,bounce1,bounce2,depth:-1.1+(Math.random()-.5)*.95,delay:i*.085,
-        from:cubes[i].group.quaternion.clone(),axis:AXIS.clone(),speed:12+Math.random()*9,
-        end:rest(values[i],(i-2)*.083),tilt:new T.Quaternion(),q:new T.Quaternion(),contacts:0};
-    });
-    let last=null,clock=0,frames=0;
+    if(dead)return Promise.resolve();
+    const serial=generation,count=plan.poses.length/35;
+    let last=null,clock=0,frames=0,impactIndex=0;
     stage.dataset.animationFrames="0";
+    stage.dataset.presentation="webgl";
     return new Promise(done=>{
       resolve=done;
+      const a=new T.Quaternion(), b=new T.Quaternion();
       const tick=stamp=>{
         if(serial!==generation||dead)return;
-        if(last!==null)clock+=Math.min(57,Math.max(0,stamp-last));last=stamp;
-        if(++frames<=3)stage.dataset.animationFrames=String(frames);
-        let alive=false;
+        if(last!==null)clock+=Math.min(65,Math.max(0,stamp-last));
+        last=stamp;
+        if(++frames<4)stage.dataset.animationFrames=String(frames);
+        const fraction=Math.min(1,clock/duration), index=fraction*(count-1), lo=Math.floor(index),hi=Math.min(count-1,lo+1),t=index-lo;
+        while(impactIndex<plan.impactTimes.length&&plan.impactTimes[impactIndex][0]<=fraction*plan.duration)onImpact(plan.impactTimes[impactIndex++][1]);
         for(let i=0;i<5;i++){
-          const w=work[i],d=cubes[i];if(!w)continue;
-          const elapsed=clock/1000-w.delay;
-          if(elapsed<0){alive=true;continue;}
-          const t=Math.min(elapsed,w.bounce2+.32);
-          const first=w.first, b=w.bounce1, c=w.bounce2;
-          if(t>=first&&w.contacts<1){w.contacts=1;onImpact(.8+i*.014);}
-          if(t>=b&&w.contacts<2){w.contacts=2;onImpact(.37);}
-          if(t>=c&&w.contacts<3){w.contacts=3;onImpact(.19);}
-          const flight=t<first?w.launch+w.velocity*t-w.gravity*t*t/2:t<b?.58*4*(t-first)/(b-first)*(1-(t-first)/(b-first)):t<c?.19*4*(t-b)/(c-b)*(1-(t-b)/(c-b)):0;
-          w.tilt.setFromAxisAngle(w.axis,w.speed*(Math.min(t,first)+Math.max(0,t-first)*.38));
-          w.q.copy(w.from).premultiply(w.tilt);
-          w.q.slerp(w.end,smooth((t-first*.76)/(c+.24-first*.76)));
-          d.group.quaternion.copy(w.q);
-          const settleT=smooth(t/(c+.27));
+          if(held[i])continue;
+          const from=lo*35+i*7,to=hi*35+i*7,d=cubes[i],p=plan.poses;
+          a.set(p[from+3],p[from+4],p[from+5],p[from+6]);b.set(p[to+3],p[to+4],p[to+5],p[to+6]);
+          d.group.quaternion.copy(a.slerp(b,t));
           d.die.material.color.setHex(0xffead0);
-          const x=w.x+lerp(w.offset,landedX[i],settleT)+Math.sin(t*6+i)*.36*(1-settleT);
-          const z=lerp(w.depth,landedZ[i],settleT);
-          locate(d,x,halfHeight(w.q)+Math.max(0,flight),z);
-          if(elapsed<c+.32)alive=true;
+          locate(d,p[from]+t*(p[to]-p[from]),p[from+1]+t*(p[to+1]-p[from+1]),p[from+2]+t*(p[to+2]-p[from+2]));
         }
         draw();
-        if(alive)raf=requestAnimationFrame(tick);else{settle(values,held);finish();}
+        if(fraction<1)raf=requestAnimationFrame(tick);else finish();
       };
       raf=requestAnimationFrame(tick);
     });
+  }
+  function hideMoving(held,hide){
+    for(let i=0;i<5;i++)if(!held[i])cubes[i].group.visible=cubes[i].shadow.visible=!hide;
+    draw();
+  }
+  const pr=new T.Vector3(),projected=new T.Vector3(), viewRotation=new T.Quaternion(), modelRotation=new T.Quaternion(), mm=new T.Matrix4();
+  function projectPose(x,y,z,a,b,c,d){
+    pr.set(x,y,z);projected.copy(pr).project(cam);
+    const distance=-pr.applyMatrix4(cam.matrixWorldInverse).z;
+    const side=stage.clientHeight*size/(2*Math.max(3,distance)*Math.tan(T.MathUtils.degToRad(cam.fov)/2));
+    modelRotation.set(a,b,c,d);
+    viewRotation.copy(cam.quaternion).invert().multiply(modelRotation);
+    const m=mm.makeRotationFromQuaternion(viewRotation).elements.map((v,i)=>((i%4===1)!==(Math.floor(i/4)===1))?-v:v);
+    return [(projected.x+1)*stage.clientWidth/2,(1-projected.y)*stage.clientHeight/2,side,m];
   }
   const ray=new T.Raycaster(), point=new T.Vector2();
   canvas.addEventListener('click',e=>{
     const r=canvas.getBoundingClientRect();point.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
     ray.setFromCamera(point,cam);
     const hit=ray.intersectObjects(cubes.map(x=>x.die),false)[0];
-    if(hit)onHold(hit.object.parent.userData.dieIndex);
+    if(hit&&hit.object.parent.visible)onHold(hit.object.parent.userData.dieIndex);
   });
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();dead=true;finish();ro.disconnect();onFailure();
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';resize();
-  return {settle,toss,stop:finish};
+  return {settle,playPhysics,projectPose,hideMoving,stop:finish};
 }

@@ -3,7 +3,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{background:#131c28}
 body{min-height:100vh;margin:0;color:var(--white);font:16px/1.45 var(--body);isolation:isolate}
-.observatory{position:fixed;z-index:-1;inset:0;background:#101b2a url('observatory.webp?v=20261212-ar2') center 42%/cover no-repeat;pointer-events:none}
+.observatory{position:fixed;z-index:-1;inset:0;background:#101b2a url('observatory.webp?v=20261212-rigid1') center 42%/cover no-repeat;pointer-events:none}
 .observatory::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#07111bd6 0%,#07111b49 18%,#07111b06 44%,#0a0c14a8 74%,#070c14f5 100%),radial-gradient(ellipse at 49% 35%,transparent 40%,#08101b64 85%);}
 .room{width:min(1520px,100%);margin:auto;padding:0 clamp(14px,4vw,62px) max(12px,env(safe-area-inset-bottom));}
 h1,h2,h3,p{margin-top:0}a{color:inherit}a,button,summary{touch-action:manipulation}
@@ -55,8 +55,6 @@ button:disabled{cursor:default}
 .tile:nth-child(4){transform:rotateY(-90deg) translateZ(calc(var(--s) / 2))}
 .tile:nth-child(5){transform:rotateX(90deg) translateZ(calc(var(--s) / 2))}
 .tile:nth-child(6){transform:rotateX(-90deg) translateZ(calc(var(--s) / 2))}
-.stage[data-toss] .die:not([aria-pressed=true]) .cube{animation:cube-roll 1.74s cubic-bezier(.2,.42,.33,1) both;animation-delay:calc(var(--i)*35ms)}
-@keyframes cube-roll{0%{transform:translate(-50%,-36%) rotateX(-19deg) rotateY(24deg)}28%{transform:translate(-68%,-125%) rotateX(207deg) rotateY(295deg)}55%{transform:translate(-30%,-17%) rotateX(475deg) rotateY(415deg)}71%{transform:translate(-51%,-74%) rotateX(645deg) rotateY(615deg)}87%{transform:translate(-58%,-27%) rotateX(708deg) rotateY(718deg)}100%{transform:translate(-50%,-36%) rotateX(701deg) rotateY(744deg)}}
 .stage[data-motion='reduced'] .cube{animation:none!important}
 .cheer{position:absolute;left:50%;top:15%;z-index:3;transform:translateX(-50%);white-space:nowrap;font:700 clamp(1.4rem,3.8vw,2.85rem)/1 var(--display);color:#fff2ac;text-shadow:0 2px 20px #f4ad49,0 2px 7px #111;padding:.4rem .6rem;pointer-events:none;animation:reveal .45s both}
 @keyframes reveal{from{opacity:0;translate:0 6px;scale:.9}to{opacity:1;translate:0 0;scale:1}}
@@ -82,3 +80,11 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 }
 @media(max-height:610px) and (orientation:landscape){.stage{height:250px}.game{min-height:auto}.turnplate h1{font-size:2rem}}
 @media(prefers-reduced-motion:reduce){.cheer{animation:none}}
+
+/* The phone layer plays the simulated transforms on the compositor, not rAF. */
+#flight-layer{position:absolute;inset:0;z-index:2;pointer-events:none;perspective:none;overflow:visible}
+.flying-cube{--s:40px;position:absolute;left:-20px;top:-20px;width:40px;height:40px;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform;pointer-events:none}
+.flying-cube .tile{border:1px solid #b19579;background:linear-gradient(145deg,#fffcf0,#e9cda5);-webkit-backface-visibility:hidden}
+.flying-cube .tile:nth-child(2n){background:linear-gradient(145deg,#f4dec0,#d9b28e)}
+.flying-cube .tile i{background:#273235}
+.stage[data-presentation="compositor"][data-toss="full"] .die[aria-pressed="false"] .cube{visibility:hidden}

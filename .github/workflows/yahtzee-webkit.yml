@@ -1,0 +1,43 @@
+name: Yahtzee WebKit playtest
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'games/yahtzee/**'
+      - 'tests/yahtzee*'
+      - '.github/workflows/yahtzee-webkit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: yahtzee-webkit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  safari-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify rigid-body outcomes
+        run: node yahtzee-physics.mjs
+      - name: Install test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install WebKit
+        run: node node_modules/playwright-core/cli.js install --with-deps webkit
+      - name: Check the motion on phone-size WebKit
+        env:
+          YAHTZEE_WEBKIT: '1'
+        run: node yahtzee-aurora.cjs
+      - name: Keep WebKit motion screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yahtzee-webkit-phone-previews
+          path: /tmp/yahtzee-aurora-phone-*.png
+          if-no-files-found: ignore
+          retention-days: 7

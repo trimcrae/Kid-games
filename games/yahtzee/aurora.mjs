@@ -1,5 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses} from "./rigid-playback.mjs?v=20261212-rigid1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -10,21 +11,22 @@ let state=loadGame(read(slot)), best=Math.max(0,Number(read(bestSlot))||0);
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
 const sound=lodgeSound(), soundButton=by("sound"), stage=by("stage"), canvas=by("scene");
-let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0;
+let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
 function clearCheer(){clearTimeout(cheerTimer);by("cheer").hidden=true;}
 function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
   cheerTimer=setTimeout(clearCheer,1350);
 }
-const reduce=matchMedia("(prefers-reduced-motion: reduce)"), preference="mcrae-yahtzee-motion";
+const touchScreen=matchMedia("(pointer: coarse) and (hover: none)"), preference="mcrae-yahtzee-motion";
+const onAppleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const sheet=by("score-dialog"), settings=by("settings"), scoreOpen=by("score-open"), motionButton=by("motion"), settingsOpen=by("settings-open");
-const reduced=()=>read(preference)==="reduced"||(read(preference)!=="full"&&reduce.matches);
+const reduced=()=>read(preference)==="reduced";
 function syncMotion(){
   motionButton.textContent=reduced()?"Animation: Reduced":"Animation: Full";
   motionButton.setAttribute("aria-pressed",String(!reduced()));
   stage.dataset.motion=reduced()?"reduced":"full";
 }
-syncMotion();reduce.addEventListener?.("change",syncMotion);
+syncMotion();
 motionButton.addEventListener("click",()=>{save(preference,reduced()?"full":"reduced");syncMotion();});
 scoreOpen.addEventListener("click",()=>{if(!shuffling)sheet.showModal();});
 by("end-score").addEventListener("click",()=>sheet.showModal());
@@ -53,12 +55,12 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-ar2").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-rigid1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
         tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode});
-        if(state)tray.settle(state.dice,state.held);
+        if(state)tray.settle(state.dice,state.held,settledPose);
       }catch{flatMode();}
     };
     if(!shuffling)mountTray();
@@ -90,6 +92,7 @@ for(const [key,name,detail] of categories){
     clearCheer();sound.prepare();
     const result=score(state,key);
     if(!result)return;
+    settledPose=null;
     sound.score(result.bonus>0 || (key==="yahtzee"&&result.points===50));
     if(done()&&state.players.length===1){
       best=Math.max(best,total(state.players[0]).total);
@@ -129,7 +132,7 @@ function render(message=""){
   by("rolling").hidden=wait||end;by("intermission").hidden=!wait&&!end;pass.hidden=!wait||end;by("again").hidden=!end;by("end-score").hidden=!end;
   by("intermission-title").textContent=end?"Round complete · "+high+" points":"Pass & play";
   rollButton.disabled=end||wait||shuffling||state.rolls===3||state.held.every(Boolean);
-  rollButton.textContent=shuffling?"Rolling…":state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
+  rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
   scoreOpen.disabled=shuffling;
   const scoreNow=ready&&(state.rolls>=3||state.held.every(Boolean));
   scoreOpen.classList.toggle("primed",scoreNow);
@@ -140,10 +143,10 @@ function render(message=""){
   });
   const left=3-state.rolls;
   by("score-hint").textContent=shuffling?"Dice are rolling":ready?"Choose a score to end your turn":"Roll to preview points";
-  by("dice-info").textContent=shuffling?"Dice in motion":state.held.filter(Boolean).length+" held · "+left+" "+(left===1?"roll":"rolls")+" left";
+  by("dice-info").textContent=shuffling?(motion?.waiting?"Setting up the roll":"Dice in motion"):state.held.filter(Boolean).length+" held · "+left+" "+(left===1?"roll":"rolls")+" left";
   by("live-total").textContent=end?high:total(player).total;
   by("restart").disabled=shuffling;
-  if(!shuffling&&!wait&&!end)tray?.settle(state.dice,state.held);
+  if(!shuffling&&!wait&&!end)tray?.settle(state.dice,state.held,settledPose);
   dice.forEach(({b,paint,label},i)=>{
     const n=(shuffling&&motion?motion.previous:state.dice)[i], held=state.held[i];
     b.dataset.face=String(n);[n||i+1,n%6+1,(n+1)%6+1,6,5,3].forEach(paint);label.textContent=held?"Held "+n:!n?"Die "+(i+1):shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold "+n;
@@ -170,46 +173,53 @@ function render(message=""){
     return li;
   }));
   by("best").textContent=best?"Best solo game on this device: "+best:"";
-  const tip=shuffling?"The unheld dice are in motion.":end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"Roll the five dice to start.":next.joker?(next.bonus?"Extra Yahtzee! Your next legal score also earns 100 points.":"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
+  const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"Roll the five dice to start.":next.joker?(next.bonus?"Extra Yahtzee! Your next legal score also earns 100 points.":"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
   by("tip").textContent=(message?message+" ":"")+tip;
 }
 setup.addEventListener("submit",e=>{
   e.preventDefault();
   const fields=[...by("names").querySelectorAll("input")];
-  state=startGame(fields.map(input=>input.value.trim()||input.placeholder));
+  settledPose=null;state=startGame(fields.map(input=>input.value.trim()||input.placeholder));
   sound.prepare(); persist();render();loadTray();rollButton.focus();
 });
 by("count").addEventListener("change",names);
 rollButton.addEventListener("click",async ()=>{
-  if(!state||shuffling)return;
-  sound.prepare();
-  clearCheer();
-  const previous=[...state.dice];
-  if(!roll(state))return;
-  persist();
-  const receipt=++rollGeneration, activeTray=tray, easeMotion=reduced();
-  motion={previous};shuffling=true;render();
-  stage.dataset.toss=easeMotion?"reduced":"full";
-  let watchdog;
+  if(!state||shuffling||state.handoff||done()||state.rolls>=3||state.held.every(Boolean))return;
+  sound.prepare();clearCheer();
+  const previous=[...state.dice], held=[...state.held], receipt=++rollGeneration;
+  motion={previous,waiting:true};shuffling=true;render();
+  let result,watchdog,failed=null;
   try{
+    result=await runDice(held,previous);
+    if(receipt!==rollGeneration||!state)return;
+    // The existing rule engine records the faces returned by the physics.
+    let i=0;const moved=result.values.filter((_,index)=>!held[index]);
+    if(!roll(state,()=>(moved[i++]-.5)/6))throw Error("Could not record the roll.");
+    settledPose=finalPoses(result,held,settledPose);
+    persist();
+    motion.waiting=false;render();
+    const scene=tray, easeMotion=reduced();
+    stage.dataset.toss=easeMotion?"reduced":"full";
     if(easeMotion){
-      activeTray?.settle(state.dice,state.held);
-      await new Promise(r=>setTimeout(r,220));
-    }else if(activeTray){
-      await Promise.race([
-        activeTray.toss(state.dice,state.held),
-        new Promise(r=>{watchdog=setTimeout(()=>{activeTray.stop();r();},5000);}),
-      ]);
+      stage.dataset.presentation="reduced";
+      scene?.settle(state.dice,state.held,settledPose);
+      await new Promise(r=>setTimeout(r,175));
+    }else if(!scene||touchScreen.matches||onAppleTouch){
+      await animateCompositor({layer:by("flight-layer"),stage,tray:scene,plan:result,held,impact:sound.impact});
     }else{
-      sound.impact(.45);
-      await new Promise(r=>setTimeout(r,1850));
-      sound.impact(.8);
+      const duration=playbackMs(result);
+      await Promise.race([
+        scene.playPhysics(result,held,duration),
+        new Promise(r=>{watchdog=setTimeout(()=>{scene.stop();r();},duration+2450);}),
+      ]);
     }
-  }catch{flatMode();}finally{clearTimeout(watchdog);}
+  }catch(e){
+    failed=e.message||"The dice couldn’t roll. Try again.";
+  }finally{clearTimeout(watchdog);}
   if(receipt!==rollGeneration||!state)return;
   delete stage.dataset.toss;shuffling=false;motion=null;mountTray?.();
-  render("Rolled "+state.dice.join(", ")+".");
-  if(state.dice.every(d=>d===state.dice[0]))cheer();
+  render(result?"Rolled "+state.dice.join(", ")+".":failed||"The dice couldn’t roll. Try again.");
+  if(result&&state.dice.every(d=>d===state.dice[0]))cheer();
   (rollButton.disabled?scoreOpen:rollButton).focus({preventScroll:true});
 });
 pass.addEventListener("click",()=>{if(state.handoff){state.handoff=false;persist();render();rollButton.focus();}});
@@ -219,7 +229,7 @@ function beginAgain(){
   by("count").value=String(state.players.length);
   names(); [...by("names").querySelectorAll("input")].forEach((e,i)=>{e.value=state.players[i].name;});
   if(settings.open)settings.close();
-  rollGeneration++;state=null;drop(slot);render();by("count").focus();
+  rollGeneration++;settledPose=null;state=null;drop(slot);render();by("count").focus();
 }
 by("restart").addEventListener("click",beginAgain);by("again").addEventListener("click",beginAgain);
-names();render();loadTray();
+names();render();loadTray();prewarm();
