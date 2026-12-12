@@ -42,7 +42,7 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="hidpi1"]').count())break;
+          if(await page.locator('script[src*="hidpi2"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -104,7 +104,10 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
           if(mode==='phone'){
             const stage=page.locator('#stage');
             const backing=await stage.evaluate(s=>{const c=s.querySelector('canvas');return {pixels:c.width,css:c.clientWidth,gl:s.hasAttribute('data-webgl')};});
-            if(backing.gl)assert.ok(backing.pixels/backing.css>=2.95,'tray is not rendered at phone pixel density');
+            assert.equal(backing.gl,true,'normal phone entry must render the actual WebGL tray');
+            assert.ok(backing.pixels/backing.css>=2.95,'tray is not rendered at phone pixel density');
+            console.log('WebKit/phone tray backing width: '+backing.pixels+' for '+backing.css+' CSS pixels');
+            await stage.screenshot({path:'/tmp/yahtzee-aurora-phone-tray-full.png'});
             const cube=page.locator('#flight-layer [data-seat="2"] svg.cube-vector');
             // Magnify the actual vector at 3x, not a screenshot bitmap.
             const detailStyle=await page.addStyleTag({content:'#flight-layer [data-seat="2"] svg{transform:scale(3)}'});
@@ -116,7 +119,21 @@ function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url(
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
       assert.match(initial,/^[1-6]$/);
-      if(mobile)await page.locator('#flight-layer [data-seat="0"] .solid').click();else await die.click();
+      if(mobile){
+        const point=await page.locator('#flight-layer [data-seat="0"] .solid').evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          for(const x of [.5,.43,.57,.36,.64])for(const y of [.5,.43,.57,.36,.64]){
+            const point={x:r.x+r.width*x,y:r.y+r.height*y};
+            if(el.contains(document.elementFromPoint(point.x,point.y)))return point;
+          }
+          return null;
+        });
+        assert.ok(point,mode+' no exposed tap target on the rendered die');
+        await page.touchscreen.tap(point.x,point.y);
+      }else{
+        await page.screenshot({path:'/tmp/yahtzee-aurora-phone-desktop-landed.png'});
+        await die.click();
+      }
       assert.equal(await die.getAttribute('aria-pressed'),'true',mode+' did not hold the tapped die');
       await roll.click();
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:8000});

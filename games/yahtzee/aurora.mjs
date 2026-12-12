@@ -1,6 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-hidpi1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest} from "./rigid-playback.mjs?v=20261212-hidpi2";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -57,7 +57,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261212-hidpi1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261212-hidpi2").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{

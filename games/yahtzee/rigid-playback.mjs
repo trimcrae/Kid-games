@@ -1,7 +1,7 @@
-import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261212-hidpi1";
+import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261212-hidpi2";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
-const workerURL=new URL("./physics-worker.js?v=20261212-hidpi1",import.meta.url);
+const workerURL=new URL("./physics-worker.js?v=20261212-hidpi2",import.meta.url);
 const vendorURL=new URL("./vendor/cannon-0.6.2.min.js",import.meta.url);
 function mainThreadSolver(){
   if(!mainSolver)mainSolver=(async()=>{
@@ -12,7 +12,7 @@ function mainThreadSolver(){
         document.head.append(tag);
       });
     }
-    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-hidpi1");
+    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-hidpi2");
     return (held,previous)=>rollWithRetries(window.CANNON,held,previous);
   })().catch(e=>{mainSolver=null;throw e;});
   return mainSolver;
@@ -126,9 +126,9 @@ function transform(p){
   return "translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+scale.toFixed(4)+") matrix3d("+m.map(v=>v.toFixed(5)).join(",")+")";
 }
 export async function animateCompositor({layer,stage,tray,plan,held,impact}){
-  const count=plan.poses.length/35, samples=Math.min(97,count), duration=playbackMs(plan);
+  const count=plan.poses.length/35, samples=Math.min(88,count), duration=playbackMs(plan);
   const toScreen=tray?.projectPose??((...pose)=>fallbackProjection(stage,...pose));
-  const tracks=[],decodes=[],landings=[];
+  const tracks=[],decodes=[],landings=[],disposals=[],sprites=[];
   for(let index=0;index<5;index++){
     if(held[index])continue;
     layer.querySelector('[data-seat="'+index+'"]')?.remove();
@@ -139,11 +139,11 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
       const pose=[...plan.poses.subarray(k,k+7)];
       poses.push(pose);track.push(toScreen(...pose));ground.push(shadowAt(toScreen,pose));
     }
-    let atlas=null;
-    try{atlas=makeSprite(track);}catch{}
+    sprites.push(makeSprite(track).catch(()=>null).then(atlas=>{
     set.dataset.poseKey=poseKey(stage,tray,poses.at(-1),"ivory");
     if(atlas){
       const die=atlasCube(atlas);set.append(die);
+      disposals.push(atlas.dispose);
       landings.push([die,track.at(-1)]);
       const decode=new Image();decode.src=atlas.url;
       if(decode.decode)decodes.push(decode.decode().catch(()=>{}));
@@ -157,7 +157,9 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
     }
     const shade=document.createElement("span");shade.className="fly-shadow";set.prepend(shade);
     tracks.unshift([shade,"transform",ground.map((appearance,i)=>({offset:i/(samples-1),...appearance}))]);
+    }));
   }
+  await Promise.all(sprites);
   if(decodes.length)await Promise.race([Promise.all(decodes),new Promise(r=>setTimeout(r,300))]);
   stage.dataset.presentation="compositor";stage.dataset.toss="full";
   stage.dataset.phoneDice="true";
@@ -184,6 +186,7 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
     }
     // Same cube wrapper and final projected pose; discard the sheets after playback.
     for(const [die,projected] of landings)setVectorPose(die,projected,"ivory");
+    disposals.forEach(dispose=>dispose());
   });
 }
 export function finalPoses(plan,held,previous){
