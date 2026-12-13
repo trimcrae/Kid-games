@@ -74,7 +74,7 @@ for(const [id,files] of Object.entries(artwork)){
 // would pull parts of adjacent poses into the frame.
 const sheets={
   firelight:[208,136,8],sleigh:[320,240,1],reindeer:[192,160],
-  cat:[160,128],walker:[128,176],courier:[128,176],moss:[176,176],
+  cat:[160,128],walker:[128,176],courier:[128,176],cow:[272,176],
   blossom:[192,192],swift:[192,192],owl:[160,208]
 };
 for(const [name,[width,height,side=4]] of Object.entries(sheets)){
