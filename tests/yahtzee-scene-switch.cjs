@@ -21,7 +21,7 @@ const server=createServer((req,res)=>{
   try{
     const p=await b.newPage({viewport:{width:1366,height:900}});
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
-    await p.addInitScript(()=>localStorage.setItem('mcrae-arcade-yahtzee-v1-room','hogwarts'));
+    await p.addInitScript(()=>{if(!localStorage.getItem('mcrae-arcade-yahtzee-v1-room'))localStorage.setItem('mcrae-arcade-yahtzee-v1-room','christmas');});
     const stage=p.locator('#stage'),canvas=p.locator('#scene');
     const assertLook=async (room,skin,bounds)=>{
       assert.deepEqual(await stage.evaluate(el=>[el.dataset.blenderRoom,el.dataset.look,el.dataset.room,el.dataset.skin]),[room,room,room,skin]);
@@ -35,9 +35,9 @@ const server=createServer((req,res)=>{
     };
     await p.goto('http://127.0.0.1:'+server.address().port+'/games/yahtzee/');
     await p.getByRole('button',{name:/Enter the room/}).click();
-    await p.locator('#stage[data-blender-room="hogwarts"]').waitFor({timeout:60000});
+    await p.locator('#stage[data-blender-room="christmas"]').waitFor({timeout:60000});
     const bounds=await canvas.boundingBox();
-    await assertLook('hogwarts','spellbound',bounds);
+    await assertLook('christmas','holly',bounds);
     const screenshot=process.env.YAHTZEE_VISUAL_PROOF;
     if(screenshot)await p.screenshot({path:screenshot,timeout:45000});
     const observe=()=>p.evaluate(()=>{
@@ -54,13 +54,32 @@ const server=createServer((req,res)=>{
     await p.route('**/art/rooms/tron.room.gz*',async r=>{request();await gate;await r.continue();});
     await observe();
     await choose('tron');await incoming;
-    await assertLook('hogwarts','spellbound',bounds);
+    await assertLook('christmas','holly',bounds);
     assert.deepEqual(await p.evaluate(()=>window.sceneChanges),[]);
     release();
     await p.locator('#stage[data-blender-room="tron"]').waitFor({timeout:60000});
     await assertLook('tron','obsidian',bounds);
     const frames=await p.evaluate(()=>window.sceneChanges);
     assert.ok(frames.length&&frames.every(f=>f.join(',')==='tron,obsidian,tron'),JSON.stringify(frames));
+    // Reload a saved game while its modeled room is deliberately delayed.
+    // No temporary illustration, old tray, or stale roll button can paint.
+    let reveal,loading;
+    const loadingGate=new Promise(r=>reveal=r);
+    const loadingNow=new Promise(r=>loading=r);
+    await p.unroute('**/art/rooms/tron.room.gz*');
+    await p.route('**/art/rooms/tron.room.gz*',async r=>{loading();await loadingGate;await r.continue();});
+    await p.reload({waitUntil:'domcontentloaded'});
+    await loadingNow;
+    await p.locator('#room-loading').waitFor({state:'visible'});
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.ok(await p.locator('#roll').isDisabled());
+    assert.equal(await p.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+    for(const part of ['#scene','.flat-table','#flight-layer'])
+      assert.equal(await stage.locator(part).evaluate(el=>getComputedStyle(el).visibility),'hidden');
+    reveal();
+    await p.locator('body:not([data-room-loading]) #stage[data-blender-room="tron"]').waitFor({timeout:60000});
+    await assertLook('tron','obsidian',bounds);
+    assert.ok(!(await p.locator('#roll').isDisabled()));
     // An unavailable asset should not replace the room with either the
     // legacy plate or a blank frame, or leave the dice falsely recolored.
     await p.route('**/art/rooms/christmas.room.gz*',r=>r.abort());

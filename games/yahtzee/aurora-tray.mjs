@@ -3,7 +3,7 @@ import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
-import {ivoryMesh} from './ivory-mesh.mjs?v=20261213-pips1';
+import {ivoryMesh} from './ivory-mesh.mjs?v=20261213-clear1';
 
 import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
 const {widthScale:W,depthScale:D,dieEdge:size}=trayDimensions;
@@ -86,11 +86,19 @@ function resin(){
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+grain*.018+clouds*.025,.12,.46);
+    `).replace('#include <opaque_fragment>',`
+      // Ink must stay legible even when a face points at the bright window.
+      // The polished bevel keeps its real highlights; the flat panels are
+      // satin and use controlled diffuse light instead of a white reflection.
+      float panel=1.0-smoothstep(.454,.507,center);
+      float soft=.71+.26*max(0.,dot(normal,normalize(vec3(-.24,.82,.52))));
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*soft,panel*.985);
+      #include <opaque_fragment>
     `);
   };
   return m;
 }
-const enamel=new T.MeshPhysicalMaterial({color:0x161414,roughness:.78,clearcoat:.035,clearcoatRoughness:.48,envMapIntensity:.13});
+const enamel=new T.MeshBasicMaterial({color:0x161414,toneMapped:false});
 function solidDice(){
   const group=new T.Group(),die=new T.Mesh(ivoryBody,resin());
   const pips=new T.Mesh(pipWells,enamel.clone());
@@ -198,7 +206,7 @@ function themeTexture(id){
   }
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;return tex;
 }
-export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomError}){
+export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomError,onReady}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   renderer.transmissionResolutionScale=.62;
@@ -448,7 +456,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
   });
   let raf=0,dead=false,resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
   let padLeft=0,padTop=0,flightScale=1;
-  let model=null, queuedModel=null, modelRequest=0, requestedId=null;
+  let model=null, queuedModel=null, modelRequest=0, requestedId=null, revealed=false;
   let room=roomFor(null),skin=skinFor(null);
   function paintDie(cube,finish){
     cube.finish=finish;
@@ -467,9 +475,9 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
       if(rolling){queuedModel={group,id,skinId};return;}
       enterScenery(group,id,skinId);
     },()=>{
-      if(dead||ticket!==modelRequest||!model)return;
-      requestedId=room.id;
-      onRoomError?.(room.id);
+      if(dead||ticket!==modelRequest)return;
+      if(!model){revealFallback();return;}
+      requestedId=room.id;onRoomError?.(room.id);
     });
   }
   function enterScenery(group,id,skinId){
@@ -487,6 +495,17 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     applyLook(id,skinId);
     resize();
     if(previous)discardBlenderRoom(previous);
+    reveal();
+  }
+  function reveal(){
+    if(revealed)return;
+    revealed=true;onReady?.();
+  }
+  function revealFallback(){
+    if(revealed||dead)return;
+    ++modelRequest;
+    if(queuedModel){discardBlenderRoom(queuedModel.group);queuedModel=null;}
+    resize();reveal();
   }
   function applyLook(roomId,skinId){
     const next=applyThemeVariables(stage,roomId,skinId);
@@ -514,7 +533,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
         body.userData.skinStyle.value=skin.style;
         body.roughness=skin.roughness;body.clearcoat=skin.coat;body.metalness=skin.metalness;
         body.sheenColor.setHex(skin.highlight);
-        pip.color.setHex(skin.pip);pip.emissive.setHex(skin.pip);pip.emissiveIntensity=skin.pipGlow?Math.min(.44,skin.pipGlow+.17):0;
+        pip.color.setHex(skin.pip);
         paintDie(cube,cube.finish);
       }
     }
@@ -696,5 +715,5 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look='walnut';resize();
   setTheme(stage.dataset.room,stage.dataset.skin);
-  return {settle,playPhysics,projectPose,hideMoving,setTheme,stop:finish};
+  return {settle,playPhysics,projectPose,hideMoving,setTheme,revealFallback,stop:finish};
 }

@@ -153,3 +153,13 @@ body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden]))::after {
   pointer-events: none;
   background: linear-gradient(180deg, #0a101b63, transparent 26%, transparent 70%, #0a101b55);
 }
+
+#room-loading { display:none; }
+body[data-room-loading]:has(#game:not([hidden]) #rolling:not([hidden])) .table-backdrop {
+  background:#15171b;
+}
+body[data-room-loading] #stage > :not(#room-loading) { visibility:hidden!important; }
+body[data-room-loading] #room-loading {
+  position:absolute;inset:0;display:grid;place-items:center;margin:0;
+  color:#e0c997;font:700 .92rem var(--display);letter-spacing:.11em;
+}

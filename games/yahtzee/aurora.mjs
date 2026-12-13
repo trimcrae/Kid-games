@@ -13,6 +13,7 @@ let state=loadGame(read(slot)), best=Math.max(0,Number(read(bestSlot))||0);
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
 const sound=lodgeSound(), soundButton=by("sound"), stage=by("stage"), canvas=by("scene");
+let stageReady=false, startupTimer=null;
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
 const roomChoice=by("room-choice"),skinLabel=by("skin-current");
 const roomKey=slot+"-room";
@@ -81,19 +82,33 @@ function setSoundLabel(){
   soundButton.setAttribute("aria-pressed",String(sound.enabled));
 }
 setSoundLabel();soundButton.addEventListener("click",()=>{sound.set(!sound.enabled);setSoundLabel();sound.lock(true);});
+function releaseStage(){
+  if(stageReady)return;
+  stageReady=true;
+  clearTimeout(startupTimer);
+  delete document.body.dataset.roomLoading;
+  stage.setAttribute("aria-busy","false");
+  render();
+}
 function flatMode(){
   tray=null;canvas.hidden=true;delete stage.dataset.webgl;
   showLook(roomId,skinId);
+  releaseStage();
+  drawTray();
 }
 function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
-  if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261213-pips1").then(({makeTray})=>{
+  if(typeof ResizeObserver!=="function"){flatMode();return;}
+  // Prefer a brief neutral loading state to showing the legacy tray and
+  // replacing it on every cold reload. Slow or offline loads still fail open.
+  startupTimer=setTimeout(()=>{if(tray)tray.revealFallback();else flatMode();},9000);
+  import("./aurora-tray.mjs?v=20261213-clear1").then(({makeTray})=>{
+    if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
       try{
-        tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode,onLook:showLook,onRoomError:keepRoom});
+        tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode,onLook:showLook,onRoomError:keepRoom,onReady:releaseStage});
         tray.setTheme(roomId,skinId);
         if(state&&!shuffling)drawTray();
       }catch{flatMode();}
@@ -189,7 +204,7 @@ function render(message=""){
   by("turn").textContent=end?(outcome.length===1?"Final score: "+high:winners.length>1?"Tie: "+winners.join(", "):winners[0]+" wins!"):wait?"Pass to "+player.name:player.name==="You"?"Your turn":player.name+"'s turn";
   by("rolling").hidden=wait||end;by("intermission").hidden=!wait&&!end;pass.hidden=!wait||end;by("again").hidden=!end;by("end-score").hidden=!end;
   by("intermission-title").textContent=end?"Round complete · "+high+" points":"Pass & play";
-  rollButton.disabled=end||wait||shuffling||state.rolls===3||state.held.every(Boolean);
+  rollButton.disabled=!stageReady||end||wait||shuffling||state.rolls===3||state.held.every(Boolean);
   rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
   scoreOpen.disabled=shuffling;roomChoice.disabled=shuffling;
   const scoreNow=ready&&(state.rolls>=3||state.held.every(Boolean));
@@ -242,7 +257,7 @@ setup.addEventListener("submit",e=>{
 });
 by("count").addEventListener("change",names);
 rollButton.addEventListener("click",async ()=>{
-  if(!state||shuffling||state.handoff||done()||state.rolls>=3||state.held.every(Boolean))return;
+  if(!state||!stageReady||shuffling||state.handoff||done()||state.rolls>=3||state.held.every(Boolean))return;
   sound.prepare();clearCheer();
   const previous=[...state.dice], held=[...state.held], receipt=++rollGeneration;
   motion={previous,waiting:true};shuffling=true;render();

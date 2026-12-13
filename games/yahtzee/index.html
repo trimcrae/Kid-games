@@ -7,10 +7,10 @@
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <title>Yahtzee • The Walnut Room</title>
 <link rel="stylesheet" href="aurora.css?v=20261213-stages1">
-<link rel="stylesheet" href="themes.css?v=20261213-blender1">
-<script type="module" src="aurora.mjs?v=20261213-pips1"></script>
+<link rel="stylesheet" href="themes.css?v=20261213-clear1">
+<script type="module" src="aurora.mjs?v=20261213-clear1"></script>
 </head>
-<body>
+<body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
 <div class="table-backdrop" aria-hidden="true"></div>
 <div class="room">
@@ -36,7 +36,8 @@
     <div class="live-total"><strong id="live-total">0</strong><span>Points</span></div>
   </header>
   <div id="rolling" class="rolling">
-    <div class="stage" id="stage">
+    <div class="stage" id="stage" aria-busy="true">
+      <p id="room-loading" role="status">Opening room…</p>
       <div class="pool" aria-hidden="true"></div>
       <canvas id="scene" aria-hidden="true" hidden></canvas>
       <div id="flight-layer" aria-hidden="true"></div>
