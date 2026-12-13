@@ -12,6 +12,8 @@ const rooms=[
     flat:["#263b50","#162337","#62e5eb","#244858"]},
   {id:"christmas",label:"Christmas Parlor",felt:0x70b48d,rail:0x135238,trim:0xd9b56a,edge:0x291619,base:0x261910,stitch:0xcda664,fastener:0xe7c77a,key:0xffdcaa,rim:0xc9e9eb,glow:0xb77820,glowLevel:.05,roughness:.26,coat:.90,
     flat:["#285d41","#102e23","#d9b672","#2e1c16"]},
+  {id:"hogwarts",label:"Hogwarts Great Hall",felt:0xa2a0be,rail:0x47444e,trim:0xc59652,edge:0x332542,base:0x231d2b,stitch:0xba925a,fastener:0xc4a275,key:0xffcc8e,rim:0xb4b9e7,glow:0xd19c51,glowLevel:.12,roughness:.64,coat:.26,
+    flat:["#343753","#1c2339","#c5a171","#38303b"]},
 ];
 const skins=[
   {id:"amber",label:"Amber Resin",body:0xc99357,held:0xf0b569,idle:0xd19a57,pip:0x161414,edge:0xa88c67,highlight:0xffd69b,roughness:.25,coat:.91,metalness:0,pipGlow:0,style:0,
@@ -26,11 +28,20 @@ const skins=[
     vector:[[40,56,74],[61,80,98],[39,58,75]],wells:["#e9ffff","#bffdf7","#8bdade"]},
   {id:"holly",label:"Holly Resin",body:0xa92439,held:0xb72a40,idle:0x9c2639,pip:0xfff3d8,edge:0xc3975e,highlight:0xf48683,roughness:.17,coat:1,metalness:.04,pipGlow:.20,style:5,
     vector:[[169,36,57],[183,42,64],[156,38,57]],wells:["#fff8e7","#f9e6bc","#e7c593"]},
+  {id:"spellbound",label:"Spellbound Gold",body:0x332149,held:0x482b63,idle:0x3b2851,pip:0xffdd91,edge:0x91622b,highlight:0xc08fdb,roughness:.25,coat:.84,metalness:.14,pipGlow:.22,style:6,
+    vector:[[53,34,75],[70,45,102],[59,40,81]],wells:["#fff0bd","#ffdf93","#ce9856"]},
 ];
 export const ROOM_OPTIONS=rooms.map(({id,label})=>({id,label}));
 export const SKIN_OPTIONS=skins.map(({id,label})=>({id,label}));
 export const roomFor=id=>rooms.find(r=>r.id===id)??rooms[0];
 export const skinFor=id=>skins.find(s=>s.id===id)??skins[0];
+const roomSkins=Object.freeze({
+  walnut:"amber",pokemon:"pikachu",minecraft:"diamond",cyberpunk:"plum",
+  tron:"obsidian",christmas:"holly",hogwarts:"spellbound",
+});
+export function skinForRoom(id){
+  return skinFor(Object.hasOwn(roomSkins,id)?roomSkins[id]:"amber");
+}
 const hex=n=>"#"+n.toString(16).padStart(6,"0");
 export function applyThemeVariables(stage,roomId,skinId){
   const room=roomFor(roomId),skin=skinFor(skinId);

@@ -1,6 +1,7 @@
 
 import * as T from '../../house-test/vendor/three.module.min.js';
-import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-scenes1";
+import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
+import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
 import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut2';
 
 import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
@@ -62,6 +63,13 @@ function resin(){
       }else if(skinStyle==3.0){
         float ribbon=.5+.5*sin((p.x+p.y*.83-p.z*.21)*32.+sin(p.z*21.+p.y*13.)*.72);
         diffuseColor.rgb*=1.0+pow(ribbon,8.)*.2+clouds*.15;
+      }else if(skinStyle==6.0){
+        // Warm inlaid filigree over a dark polished violet stone.
+        float fine=smoothstep(.412,.425,center)*(1.0-smoothstep(.437,.451,center));
+        float inner=smoothstep(.360,.366,center)*(1.0-smoothstep(.371,.378,center));
+        float stipple=.6+.4*sin(p.x*118.+p.y*118.+p.z*118.);
+        diffuseColor.rgb*=1.0+clouds*.18;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.235,.05),fine*.66+inner*stipple*.34);
       }else if(skinStyle==5.0){
         // A lacquered holly-red casting with gold leaf flecks just below the bevel.
         // The face centers stay uniformly red so the ivory wells remain easy to read.
@@ -144,7 +152,7 @@ function themeTexture(id){
   const g=c.getContext('2d'),w=c.width,h=c.height;
   let seed=73152;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const tint=({pokemon:[52,65,99],minecraft:[73,91,50],cyberpunk:[66,41,68],tron:[54,68,88],christmas:[43,83,63]})[id];
+  const tint=({pokemon:[52,65,99],minecraft:[73,91,50],cyberpunk:[66,41,68],tron:[54,68,88],christmas:[43,83,63],hogwarts:[47,46,71]})[id];
   const data=g.createImageData(w,h),pixel=id==='minecraft'?28:1;
   for(let y=0;y<h;y+=pixel)for(let x=0;x<w;x+=pixel){
     const wave=id==='minecraft'?.75+rand()*.34:.87+rand()*.19,texture=1+.035*Math.sin(x*2.9)*Math.sin(y*2.71);
@@ -169,6 +177,13 @@ function themeTexture(id){
       g.fillStyle='#ce6f9065';
       for(let x=24;x<488;x+=34)g.fillRect(x,y,19,2);
     }
+  }else if(id==='hogwarts'){
+    // Quiet, small jacquard lozenges in the tower's indigo cloth.
+    g.strokeStyle='#b9a69023';g.lineWidth=1.0;
+    for(let k=-512;k<1024;k+=28){
+      g.beginPath();g.moveTo(k,0);g.lineTo(k+512,512);g.stroke();
+      g.beginPath();g.moveTo(k,0);g.lineTo(k-512,512);g.stroke();
+    }
   }else if(id==='christmas'){
     // Close, quiet weave; the brass rails carry the holiday decoration.
     g.strokeStyle='#aac79513';g.lineWidth=.85;
@@ -192,7 +207,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   let reflections=null;
   try{reflections=roomReflections(renderer);scene.environment=reflections.texture;}catch{/* Direct lighting still works. */}
   const cam=new T.PerspectiveCamera(35,1,.1,90);
-  cam.position.set(1.2,11.8,9.9);cam.lookAt(0,.56,1.04);
+  cam.position.set(0,10.9,11.6);cam.lookAt(0,-.53,.83);
   const hemi=new T.HemisphereLight(0xe0ebf6,0x234436,.84);scene.add(hemi);
   const lamp=new T.DirectionalLight(0xffd4a0,2.86);lamp.position.set(-4.2,10.3,3.0);scene.add(lamp);
   lamp.castShadow=true;
@@ -202,11 +217,13 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const fill=new T.DirectionalLight(0xc9e7f4,.76);fill.position.set(0,5,6);scene.add(fill);
   const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
   const woodTex=makeTexture('walnut'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shade');
+  const foundation=stageFoundation(scene,shadowTex);
+  foundation("walnut");
   const warmTimber=woodTex.clone();
   warmTimber.needsUpdate=true;
   const roomSurfaces=new Map([
     ['walnut',feltTex],
-    ...['pokemon','minecraft','cyberpunk','tron','christmas'].map(id=>[id,themeTexture(id)])
+    ...['pokemon','minecraft','cyberpunk','tron','christmas','hogwarts'].map(id=>[id,themeTexture(id)])
   ]);
   for(const [id,map] of roomSurfaces)if(id!=="walnut"){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(.19,.29);
@@ -282,7 +299,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     const needle=new T.Mesh(new T.ShapeGeometry(rose),stampedInk);needle.rotation.x=-Math.PI/2;needle.rotateZ(a);stamp.add(needle);
   }
   stamp.position.set(.08,-.028,-.73);scene.add(stamp);
-  const accents={pokemon:new T.Group(),minecraft:new T.Group(),cyberpunk:new T.Group(),tron:new T.Group(),christmas:new T.Group()};
+  const accents={pokemon:new T.Group(),minecraft:new T.Group(),cyberpunk:new T.Group(),tron:new T.Group(),christmas:new T.Group(),hogwarts:new T.Group()};
   for(const group of Object.values(accents)){group.visible=false;scene.add(group);}
   const hard=(color,metalness=.30,roughness=.33)=>new T.MeshStandardMaterial({color,metalness,roughness});
   function plate(group,w,h,d,x,y,z,mat){
@@ -367,6 +384,43 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       }
     }
   }
+  // Hand-built pointed arches, colored inset glass and an architect's shield.
+  // Decoration stays on the apron, clear of dice and camera hit testing.
+  const hall=accents.hogwarts;
+  const slate=hard(0x34313a,.23,.64),goldLeaf=hard(0xd1a366,.59,.31);
+  const glass=[0x681c40,0x31656e,0x896335,0x3b4e87].map(color=>
+    new T.MeshPhysicalMaterial({color,metalness:.20,roughness:.16,clearcoat:.93,
+      emissive:color,emissiveIntensity:.28}));
+  const crest=new T.Shape();
+  crest.moveTo(-.21,.106);crest.quadraticCurveTo(0,.183,.21,.106);
+  crest.lineTo(.18,-.061);crest.quadraticCurveTo(.10,-.146,0,-.169);
+  crest.quadraticCurveTo(-.10,-.146,-.18,-.061);crest.closePath();
+  const badge=new T.Mesh(new T.ShapeGeometry(crest,12),goldLeaf);
+  badge.position.set(0,-.101,front+.030);hall.add(badge);
+  const inset=new T.Mesh(badge.geometry,glass[3]);
+  inset.scale.setScalar(.82);inset.position.set(0,-.099,front+.034);hall.add(inset);
+  for(const x of [-.062,.062])plate(hall,.026,.159,.010,x,-.097,front+.045,goldLeaf);
+  plate(hall,.126,.024,.010,0,-.097,front+.045,goldLeaf);
+  const gothic=(w,h)=>{
+    const shape=new T.Shape();
+    shape.moveTo(-w,-h);shape.lineTo(-w,0);
+    shape.quadraticCurveTo(-w,h*.48,0,h);
+    shape.quadraticCurveTo(w,h*.48,w,0);
+    shape.lineTo(w,-h);shape.closePath();return shape;
+  };
+  const lead=new T.ShapeGeometry(gothic(.115,.111),8);
+  const pane=new T.ShapeGeometry(gothic(.080,.079),8);
+  for(let i=-6;i<=6;i++){
+    if(i===0)continue;
+    const x=i*.76,z=front+.009;
+    plate(hall,.59,.239,.025,x,-.101,z-.011,slate);
+    const frame=new T.Mesh(lead,goldLeaf);
+    frame.position.set(x,-.109,z+.009);hall.add(frame);
+    const lights=new T.Mesh(pane,glass[(i+8)%4]);
+    lights.position.set(x,-.099,z+.011);hall.add(lights);
+    plate(hall,.012,.138,.010,x,-.101,z+.015,goldLeaf);
+    plate(hall,.11,.012,.010,x,-.111,z+.015,goldLeaf);
+  }
   const light=color=>new T.MeshBasicMaterial({color,toneMapped:false});
   const rose=light(0xef5da1),tangerine=light(0xfba45a),aqua=light(0x62dbe4),ice=light(0xc5fffb);
   for(const sign of [-1,1]){
@@ -402,6 +456,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(room!==next.room){
       room=next.room;
       stage.dataset.look=room.id;
+      foundation(room.id);
       wood.color.setHex(room.rail);wood.roughness=room.roughness;wood.clearcoat=room.coat;
       wood.map=room.id==='walnut'?woodTex:room.id==='minecraft'?warmTimber:null;
       wood.needsUpdate=true;
@@ -430,7 +485,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   }
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
-    const ratio=w/h;const span=Math.max(7.45,3.78*ratio);
+    const ratio=w/h;const span=Math.max(8.58,4.27*ratio);
     const box=stage.getBoundingClientRect();
     padLeft=rolling?Math.max(0,Math.floor(Math.min(w*.043,box.left))):0;
     const padRight=rolling?Math.max(0,Math.floor(Math.min(w*.043,document.documentElement.clientWidth-box.right))):0;

@@ -60,3 +60,15 @@ held rack and scoring stay in front of the backdrop. Images load only when
 their room is selected, with crops for portrait screens. Christmas Parlor
 adds an emerald, brass and holly tray, and Holly Resin adds red lacquer dice
 with ivory pips; either can be mixed with any other style.
+
+### Playable stage foundations (stages1)
+
+The scene and playable stage now share a centered, straight-on composition.
+Room-specific 3D foundations sit under the play surface, rather than leaving
+a tray floating over the picture. Stonework, panels, light channels and
+cabinet bases belong to the chosen environment. Foundations and backgrounds
+do not intercept input or change any playable boundaries. The stage selector
+chooses the matching dice finish as well as the room; old room preferences
+migrate automatically, and old independent dice selections are ignored.
+Hogwarts Great Hall adds a candlelit stone scene, castle stage, and gilt
+Spellbound dice.

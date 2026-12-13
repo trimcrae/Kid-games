@@ -71,7 +71,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="scenes1"]').count())break;
+          if(await page.locator('script[src*="stages1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -85,19 +85,19 @@ async function proof(page,path){
       if(!overlay)await page.locator('#stage[data-webgl][data-look=walnut]').waitFor({state:'visible',timeout:15000});
       if(mode==='fallback')assert.equal(await page.locator('#scene').isVisible(),false);
       await page.locator('#settings-open').click();
-      const roomPicker=page.locator('#room-choice'),skinPicker=page.locator('#skin-choice');
+      const roomPicker=page.locator('#room-choice'),skinLabel=page.locator('#skin-current');
       const trayStyle=page.locator('#stage');
       assert.equal(await roomPicker.inputValue(),'walnut');
-      assert.equal(await skinPicker.inputValue(),'amber');
-      assert.equal(await roomPicker.locator('option').count(),6);
-      assert.equal(await skinPicker.locator('option').count(),6);
-      // Explicit cross-pair, not one of the original concept pairings.
+      assert.equal(await skinLabel.textContent(),'Amber Resin');
+      assert.equal(await roomPicker.locator('option').count(),7);
+      assert.equal(await page.locator('#skin-choice').count(),0);
+      // A room always supplies its matching set, even on reloaded games.
       await roomPicker.selectOption('minecraft',{timeout:15000});
       const roomBackdrop=await page.locator('.table-backdrop').evaluate(el=>[getComputedStyle(el).backgroundImage,getComputedStyle(el,'::before').backgroundImage]);
       assert.notEqual(roomBackdrop[0],backdrop);
       assert.match(roomBackdrop[0],/minecraft\.webp/);
-      await skinPicker.selectOption('obsidian',{timeout:15000});
-      assert.deepEqual(await page.locator('.table-backdrop').evaluate(el=>[getComputedStyle(el).backgroundImage,getComputedStyle(el,'::before').backgroundImage]),roomBackdrop,'dice skin changed the room backdrop');
+      assert.equal(await skinLabel.textContent(),'Diamond Ore');
+      assert.equal(await trayStyle.getAttribute('data-skin'),'diamond');
       await page.locator('#settings-close').click();
       const fit=await page.evaluate(()=>({w:innerWidth,contentW:document.documentElement.scrollWidth,bottom:document.querySelector('#score-open').getBoundingClientRect().bottom,h:innerHeight}));
       assert.ok(fit.contentW<=fit.w,mode+' horizontal overflow');
@@ -204,7 +204,7 @@ async function proof(page,path){
       assert.deepEqual(await dockBoxes(),beforeHold,mode+' buttons shifted when holding');
       assert.equal(await die.evaluate(el=>!el.closest('#stage')),true,mode+' held die stayed on the roll surface');
       if(overlay)assert.equal(await page.locator('#flight-layer [data-seat="0"]').count(),0);
-      assert.deepEqual([await trayStyle.getAttribute('data-room'),await trayStyle.getAttribute('data-skin')],['minecraft','obsidian']);
+      assert.deepEqual([await trayStyle.getAttribute('data-room'),await trayStyle.getAttribute('data-skin')],['minecraft','diamond']);
       await roll.click();
       await page.locator('#stage[data-toss="full"]').waitFor({state:'visible',timeout:13500});
       await page.locator('#stage:not([data-toss])').waitFor({state:'visible',timeout:13500});
@@ -215,7 +215,7 @@ async function proof(page,path){
       await die.waitFor({state:'visible'});
       assert.equal(await die.getAttribute('data-face'),initial);
       assert.equal(await die.getAttribute('aria-pressed'),'true');
-      assert.deepEqual([await trayStyle.getAttribute('data-room'),await trayStyle.getAttribute('data-skin')],['minecraft','obsidian']);
+      assert.deepEqual([await trayStyle.getAttribute('data-room'),await trayStyle.getAttribute('data-skin')],['minecraft','diamond']);
       const beforeAll=await dockBoxes();
       for(let i=2;i<=5;i++)await page.getByRole('button',{name:new RegExp('^Die '+i+':')}).click();
       assert.equal(await roll.isDisabled(),true);

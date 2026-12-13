@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify stage-to-dice pairing and room assets
+        run: node yahtzee-themes.mjs
       - name: Verify rigid-body outcomes
         run: node yahtzee-physics.mjs
       - name: Install test dependencies
@@ -37,7 +39,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           YAHTZEE_WEBKIT: '1'
-          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=scenes1'
+          YAHTZEE_LIVE_URL: 'https://trimcrae.github.io/Kid-games/games/yahtzee/?build=stages1'
         run: node yahtzee-aurora.cjs
       - name: Keep WebKit motion screenshots
         if: always()

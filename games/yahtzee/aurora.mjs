@@ -1,8 +1,8 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-scenes1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-stages1";
 
-import {ROOM_OPTIONS,SKIN_OPTIONS,applyThemeVariables} from "./themes.mjs?v=20261213-scenes1";
+import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -14,15 +14,16 @@ const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass")
 const dice=[], entries=new Map();
 const sound=lodgeSound(), soundButton=by("sound"), stage=by("stage"), canvas=by("scene");
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
-const roomChoice=by("room-choice"),skinChoice=by("skin-choice");
-const roomKey=slot+"-room",skinKey=slot+"-skin";
+const roomChoice=by("room-choice"),skinLabel=by("skin-current");
+const roomKey=slot+"-room";
 let roomId=ROOM_OPTIONS.some(o=>o.id===read(roomKey))?read(roomKey):"walnut";
-let skinId=SKIN_OPTIONS.some(o=>o.id===read(skinKey))?read(skinKey):"amber";
+let skinId=skinForRoom(roomId).id;
 function fillLooks(select,options){
   for(const {id,label} of options) select.add(new Option(label,id));
 }
 function syncLook(){
-  roomChoice.value=roomId;skinChoice.value=skinId;
+  const skin=skinForRoom(roomId);
+  roomChoice.value=roomId;skinId=skin.id;skinLabel.textContent=skin.label;
   document.body.dataset.yahtzeeRoom=roomId;
   // Apply the visuals to the tray and its sibling rack without changing turn state.
   applyThemeVariables(stage,roomId,skinId);
@@ -31,9 +32,8 @@ function syncLook(){
   if(tray)tray.setTheme(roomId,skinId);
   else if(!game.hidden)drawTray();
 }
-fillLooks(roomChoice,ROOM_OPTIONS);fillLooks(skinChoice,SKIN_OPTIONS);
+fillLooks(roomChoice,ROOM_OPTIONS);
 roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);syncLook();});
-skinChoice.addEventListener("change",()=>{if(shuffling){skinChoice.value=skinId;return;} skinId=skinChoice.value;save(skinKey,skinId);syncLook();});
 function clearCheer(){clearTimeout(cheerTimer);by("cheer").hidden=true;}
 function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
@@ -79,7 +79,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261213-scenes1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-stages1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
@@ -181,7 +181,7 @@ function render(message=""){
   by("intermission-title").textContent=end?"Round complete · "+high+" points":"Pass & play";
   rollButton.disabled=end||wait||shuffling||state.rolls===3||state.held.every(Boolean);
   rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
-  scoreOpen.disabled=shuffling;roomChoice.disabled=shuffling;skinChoice.disabled=shuffling;
+  scoreOpen.disabled=shuffling;roomChoice.disabled=shuffling;
   const scoreNow=ready&&(state.rolls>=3||state.held.every(Boolean));
   scoreOpen.classList.toggle("primed",scoreNow);
   scoreOpen.textContent=scoreNow?"Score this roll ↗":"Scorecard ↗";

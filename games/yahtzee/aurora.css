@@ -124,3 +124,7 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 #settings-open{display:inline-flex;align-items:center;justify-content:center;gap:.4rem}
 .customize-label{display:none}
 @media(min-width:681px){#settings-open{width:auto;padding:0 .85rem;border-radius:8px}.customize-label{display:inline;font-size:.73rem;letter-spacing:.04em;font-weight:750}}
+
+.paired-dice{align-self:end;display:grid;align-content:center;min-height:42px;padding:.14rem .6rem;border-left:1px solid #c3ae8a;color:#273a3d}
+.paired-dice small{font-size:.60rem;letter-spacing:.08em;text-transform:uppercase;font-weight:740}
+.paired-dice output{font-weight:780;font-size:.84rem}

@@ -60,6 +60,7 @@ body[data-yahtzee-room="minecraft"] .table-backdrop { --scene: url("./art/scenes
 body[data-yahtzee-room="cyberpunk"] .table-backdrop { --scene: url("./art/scenes/cyberpunk.webp"); }
 body[data-yahtzee-room="tron"] .table-backdrop { --scene: url("./art/scenes/tron.webp"); }
 body[data-yahtzee-room="christmas"] .table-backdrop { --scene: url("./art/scenes/christmas.webp"); }
+body[data-yahtzee-room="hogwarts"] .table-backdrop { --scene: url("./art/scenes/hogwarts.webp"); }
 @media(orientation:portrait) {
   body[data-yahtzee-room="minecraft"] .table-backdrop { --scene-x: 25%; }
   body[data-yahtzee-room="cyberpunk"] .table-backdrop { --scene-x: 34%; }
@@ -92,3 +93,44 @@ body[data-yahtzee-room="christmas"] .table-backdrop { --scene: url("./art/scenes
     #1b573a;
   box-shadow: 0 2px 3px #1013238f,inset 0 0 0 3px #203c2e;
 }
+
+.stage[data-room="hogwarts"] .flat-table {
+  background:
+    repeating-linear-gradient(45deg,#a2779e20 0 1px,transparent 1px 17px),
+    repeating-linear-gradient(-45deg,#b9a49115 0 1px,transparent 1px 17px),
+    var(--surface);
+  box-shadow: 0 11px 0 var(--theme-case),0 20px 29px #07090fc9,
+    inset 0 0 0 7px #30283b,inset 0 0 0 8px #9e7b5582,inset 0 0 24px #08122983;
+}
+.stage[data-room="hogwarts"] .flat-table::after {
+  content: "H";
+  position:absolute;
+  left:50%;bottom:-13px;width:29px;height:29px;
+  transform:translateX(-50%);
+  display:grid;place-items:center;
+  color:#f6dab1;font:700 15px/1 Georgia,serif;
+  text-shadow:0 1px 2px #150822;
+  clip-path:polygon(0 0,100% 0,91% 73%,50% 100%,9% 73%);
+  background:
+    linear-gradient(135deg,#3d2a63,#301f46) center/78% 78% no-repeat,
+    linear-gradient(150deg,#dec295,#946139);
+  box-shadow:0 2px 3px #141025ad;
+}
+
+/* No-WebGL platforms use the same footprint and a themed visible front. */
+.stage:not([data-webgl]) .flat-table::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 1%; right: 1%; top: calc(100% - 4px);
+  height: clamp(20px,6.8vw,43px);
+  clip-path: polygon(0 0,100% 0,96% 82%,90% 100%,10% 100%,4% 82%);
+  background: var(--stage-apron,linear-gradient(180deg,#98714c 0%,#593e29 19%,#33241a 75%,#251b16 100%));
+}
+.stage[data-room="pokemon"] { --stage-apron: linear-gradient(180deg,#9a293e 0 19%,#e9d9cb 19% 69%,#314559 70% 76%,#202a37 77%); }
+.stage[data-room="minecraft"] { --stage-apron: repeating-linear-gradient(90deg,#7b7455 0 25px,#605a47 25px 48px,#514b3c 48px 65px); }
+.stage[data-room="cyberpunk"] { --stage-apron: repeating-linear-gradient(116deg,#472c43 0 21px,#ac536e 21px 24px,#ad744d 24px 27px,#2d2537 27px 60px); }
+.stage[data-room="tron"] { --stage-apron: linear-gradient(180deg,#0a1a27 0 19%,#4bc4cc 21% 24%,#234152 27% 55%,#111e31 56% 86%,#335d6b 89%); }
+.stage[data-room="christmas"] { --stage-apron: linear-gradient(180deg,#35563f 0 21%,#bb955c 21% 28%,#5a2e25 28% 86%,#2b2421 86%); }
+.stage[data-room="hogwarts"] { --stage-apron: repeating-linear-gradient(90deg,#403b48 0 2px,#5f5b62 2px 34px,#504b54 34px 62px); }
