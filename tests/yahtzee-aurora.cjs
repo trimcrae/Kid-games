@@ -71,7 +71,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src$="aurora.mjs?v=20261213-pasture1"]').count())break;
+          if(await page.locator('script[src$="aurora.mjs?v=20261213-players1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -86,7 +86,7 @@ async function proof(page,path){
       await page.locator('#edit').click();
       assert.equal(await page.locator('#names input').count(),2);
       await page.locator('#names input').first().fill('Alex');
-      await page.locator('#players button').click();
+      await page.locator('#players button[type=submit]').click();
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.locator('#stage').waitFor({state:'visible'});
       if(!overlay)await page.locator('#stage[data-webgl][data-look=christmas]').waitFor({state:'visible',timeout:15000});

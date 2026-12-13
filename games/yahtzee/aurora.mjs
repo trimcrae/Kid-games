@@ -7,10 +7,27 @@ import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackM
 import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
 
 const by=id=>document.getElementById(id);
-const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
+const gameKey="mcrae-arcade-yahtzee-v1", bestSlot=gameKey+"-best";
 function read(k){try{return localStorage.getItem(k);}catch{return null;}}
 function save(k,v){try{localStorage.setItem(k,v);}catch{/* play still works */}}
 function drop(k){try{localStorage.removeItem(k);}catch{/* optional storage */}}
+// The arcade's Everybody selection keeps the original, unowned save.
+// A nickname belongs to the game and never changes which profile owns it.
+const profiles=["Jeannie","Cory","Ellie","Kieran","Shannon","Tristan"];
+function arcadePlayer(){
+  const kid=read("arcade.kid");
+  return profiles.find(name=>name.toLowerCase()===kid)??"";
+}
+const profile=arcadePlayer();
+const slot=profile?gameKey+"-"+profile.toLowerCase():gameKey;
+function checkProfile(){
+  if(arcadePlayer()!==profile)location.reload();
+}
+// Back/forward navigation can restore the previous player's live page.
+window.addEventListener("pageshow",checkProfile);
+window.addEventListener("storage",event=>{
+  if(event.key==="arcade.kid"||event.key===null)checkProfile();
+});
 let state=loadGame(read(slot)), best=Math.max(0,Number(read(bestSlot))||0);
 // Opening rolls saved by earlier versions can arrive in arbitrary order.
 if(state?.rolls===1){
@@ -26,8 +43,8 @@ let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, 
 const roomChoice=by("room-choice"),skinLabel=by("skin-current");
 // Older builds saved Walnut even when the player never chose a room.
 // Carry other selections forward and remember future Walnut choices too.
-const roomKey=slot+"-chosen-room";
-const previousRoom=read(slot+"-room");
+const roomKey=gameKey+"-chosen-room";
+const previousRoom=read(gameKey+"-room");
 const savedRoom=read(roomKey)??(previousRoom==="walnut"?null:previousRoom);
 const linkRoom=new URL(location.href).searchParams.get("room");
 const validRoom=id=>ROOM_OPTIONS.some(o=>o.id===id);
@@ -103,7 +120,7 @@ by("select-room").addEventListener("click",()=>{
   settings.showModal();
   roomChoice.focus();
 });
-by("edit").addEventListener("click",()=>by("players").showModal());
+for(const id of ["edit","edit-turn","edit-settings"])by(id).addEventListener("click",editNames);
 by("help").addEventListener("click",()=>by("instructions").showModal());
 by("settings-close").addEventListener("click",()=>settings.close());
 settings.addEventListener("close",()=>tray?.setTheme(roomId,skinId));
@@ -247,24 +264,60 @@ for(const [key,name,detail] of categories){
     (done()?by("again"):state.handoff?pass:rollButton).focus({preventScroll:true});
   });
 }
-function names(){
-  const target=by("names"), kept=[...target.querySelectorAll("input")].map(x=>x.value);
-  target.replaceChildren();
-  const n=Number(setup.elements.players.value);
-  by("edit").querySelector("span").textContent=n===1?"Player name":"Player names";
-  for(let i=0;i<n;i++){
-    const label=document.createElement("label"),input=document.createElement("input");
-    label.textContent="Player "+(i+1)+" name"; input.maxLength=24; input.autocomplete="off";
-    input.placeholder=n===1?"You":"Player "+(i+1); input.value=kept[i]??"";
-    label.append(input); target.append(label);
-  }
+const players=by("players"), nameFields=by("names");
+let lobbyNames=[profile];
+function defaultName(i,n){
+  if(i===0&&profile)return profile;
+  return n===1?"You":"Player "+(i+1);
 }
+function roster(){
+  const n=Number(setup.elements.players.value);
+  return Array.from({length:n},(_,i)=>lobbyNames[i]||defaultName(i,n));
+}
+function showRoster(){
+  const names=roster();
+  by("roster").textContent=names.join(" · ");
+  by("edit-label").textContent=names.length===1?"Edit name":"Edit names";
+}
+function editNames(){
+  if(shuffling)return;
+  if(settings.open)settings.close();
+  const names=state?state.players.map(p=>p.name):roster();
+  by("names-title").textContent=names.length===1?"Player name":"Player names";
+  nameFields.replaceChildren(...names.map((name,i)=>{
+    const label=document.createElement("label"),input=document.createElement("input");
+    label.textContent="Player "+(i+1)+" name";
+    input.maxLength=24;input.autocomplete="off";
+    input.placeholder=defaultName(i,names.length);
+    input.value=state?name:lobbyNames[i]??"";
+    input.autofocus=i===(state?.active??0);
+    label.append(input);
+    return label;
+  }));
+  players.showModal();
+  nameFields.querySelector("input[autofocus]").select();
+}
+by("cancel-names").addEventListener("click",()=>players.close());
+by("name-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const inputs=[...nameFields.querySelectorAll("input")];
+  if(state){
+    // Only change the labels. Scores, held dice and the current turn stay put.
+    inputs.forEach((input,i)=>{state.players[i].name=input.value.trim()||input.placeholder;});
+    persist();render();
+  }else{
+    inputs.forEach((input,i)=>{lobbyNames[i]=input.value.trim();});
+    showRoster();
+  }
+  players.close();
+});
 function done(){return state.turns===13*state.players.length;}
 function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
   document.body.classList.toggle("at-entrance",!state);
   by("lobby").hidden=Boolean(state); game.hidden=!state;
   by("restart").hidden=!state;
+  by("edit-settings").disabled=by("edit-turn").disabled=shuffling;
   if(!state){layer.replaceChildren();delete stage.dataset.phoneDice;return;}
   const end=done(), wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
@@ -275,6 +328,7 @@ function render(message=""){
   const outcome=[...state.players].map(p=>({name:p.name,...total(p)}));
   const high=Math.max(...outcome.map(p=>p.total));
   const winners=outcome.filter(p=>p.total===high).map(p=>p.name);
+  by("edit-turn").hidden=end&&state.players.length===1;
   by("round").textContent=end?"13 rounds complete":"Round "+round+" of 13";
   by("turn").textContent=end?(outcome.length===1?"Final score: "+high:winners.length>1?"Tie: "+winners.join(", "):winners[0]+" wins!"):wait?"Pass to "+player.name:player.name==="You"?"Your turn":player.name+"'s turn";
   by("rolling").hidden=wait||end;by("intermission").hidden=!wait&&!end;pass.hidden=!wait||end;by("again").hidden=!end;by("end-score").hidden=!end;
@@ -338,12 +392,11 @@ function render(message=""){
 }
 setup.addEventListener("submit",e=>{
   e.preventDefault();
-  const fields=[...by("names").querySelectorAll("input")];
   save(roomKey,roomId);
-  settledPose=null;state=startGame(fields.map(input=>input.value.trim()||input.placeholder));
+  settledPose=null;state=startGame(roster());
   sound.prepare(); persist();render();loadTray();if(stageReady)rollButton.focus();
 });
-by("count").addEventListener("change",names);
+by("count").addEventListener("change",showRoster);
 rollButton.addEventListener("click",async ()=>{
   if(!state||!stageReady||shuffling||state.handoff||done()||state.rolls>=3||state.held.every(Boolean))return;
   sound.prepare();clearCheer();
@@ -385,11 +438,11 @@ function beginAgain(){
   if(!state||shuffling)return;
   if(!done()&&state.turns+state.rolls>0&&!window.confirm("Start over? The game in progress will be cleared."))return;
   setup.elements.players.value=String(state.players.length);
-  names(); [...by("names").querySelectorAll("input")].forEach((e,i)=>{e.value=state.players[i].name;});
+  lobbyNames=[profile];showRoster();
   if(settings.open)settings.close();
   rollGeneration++;settledPose=null;state=null;drop(slot);render();setup.querySelector(":checked").focus();
 }
 by("restart").addEventListener("click",beginAgain);by("again").addEventListener("click",beginAgain);
-names();syncLook();render();
+showRoster();syncLook();render();
 if(state)loadTray();
 prewarm(!state);
