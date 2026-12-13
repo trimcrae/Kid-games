@@ -155,9 +155,9 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     generation++;if(raf)cancelAnimationFrame(raf);raf=0;
     const wake=resolve;resolve=null;if(wake)wake();
   }
-  function toss(values,held,{reduced=false}={}){
+  function toss(values,held){
     finish();
-    if(dead||reduced){settle(values,held);return Promise.resolve();}
+    if(dead){settle(values,held);return Promise.resolve();}
     const serial=generation;
     const work=positions.map((x,i)=>{
       if(held[i])return null;

@@ -91,4 +91,3 @@ body.yz{--felt:#124b41;--deep:#0c2b26;--paper:#fff9e9;--ink:#17342d;--gold:#f8c9
 
 @media(max-width:850px){.yz .setup-grid,.yz .board{grid-template-columns:minmax(0,1fr)}.yz .board{grid-template-areas:"tray" "sheet" "scores";grid-template-rows:auto}.yz .intro{align-items:start;flex-direction:column}.yz .setup-grid .table{min-height:0}.yz .show-dice{max-width:350px}.yz .face{width:clamp(22px,7vw,47px)}}
 @media(max-width:370px){.yz .topbar span{display:none}.yz .columns{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.yz *{animation:none!important;transition:none!important}}

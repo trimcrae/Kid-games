@@ -1,8 +1,8 @@
 import {recordTable,showLeaderboard} from "./leaderboard.mjs?v=20261213-players1";
-import {roomMotion} from "./room-motion.mjs?v=20261213-carols1";
+import {roomMotion} from "./room-motion.mjs?v=20261213-film1";
 import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
 import {categories,startGame,roll,choices,total,claimBonus,score,loadGame} from "./rules.mjs?v=20261213-bonus2";
-import {lodgeSound} from "./sound.mjs?v=20261213-carols1";
+import {lodgeSound} from "./sound.mjs?v=20261213-audio3";
 import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-players1";
 
 import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
@@ -56,7 +56,7 @@ if(state?.rolls===1){
 }
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
-const sound=lodgeSound(waiting=>{by("audio-hint").hidden=!waiting;});
+const sound=lodgeSound();
 const stage=by("stage"), canvas=by("scene");
 let stageReady=false, startupTimer=null, flat=false, flatRoom=null, still=null, stillMotion=null;
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
@@ -77,7 +77,7 @@ function warmLobby(){
     if(state||tray||document.hidden)return;
     prepareRoom(roomId);
     // Fetch and parse the renderer without starting a WebGL context.
-    import("./aurora-tray.mjs?v=20261213-carols1").catch(()=>{});
+    import("./aurora-tray.mjs?v=20261213-film1").catch(()=>{});
   },180);
 }
 let skinId=skinForRoom(roomId).id;
@@ -107,7 +107,7 @@ function syncLook(repaint=true){
 }
 function keepRoom(id){
   roomId=id;save(roomKey,id);syncLook(false);
-  by("turn-hint").textContent="That room couldn’t load. Kept the current room.";
+  by("tip").textContent="That room couldn’t load. Kept the current room.";
 }
 
 fillLooks(roomChoice,ROOM_OPTIONS);
@@ -242,7 +242,7 @@ function loadTray(){
   // Prefer a brief neutral loading state to showing the legacy tray and
   // replacing it on every cold reload. Slow or offline loads still fail open.
   startupTimer=setTimeout(flatMode,9000);
-  import("./aurora-tray.mjs?v=20261213-carols1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-film1").then(({makeTray})=>{
     if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
@@ -473,7 +473,7 @@ function render(message=""){
   }));
   by("best").textContent=best?"Best solo game on this device: "+best:"";
   const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"":next.joker?(next.bonus?(state.bonusClaimed?"100 banked! Choose a category to finish your turn.":"Choose Bonus Yahtzee for 100 points!"):"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
-  by("turn-hint").textContent=(message?message+" ":"")+tip;
+  by("tip").textContent=(message?message+" ":"")+tip;
 }
 setup.addEventListener("submit",e=>{
   e.preventDefault();

@@ -81,11 +81,8 @@ button:disabled{cursor:default}
 .cover h1 img{display:block;width:100%;height:auto}
 .toss{top:auto;width:77%;bottom:1%;filter:drop-shadow(0 13px 5px #00191361) drop-shadow(0 24px 13px #002518a8)}
 .shine{width:100%;overflow:visible}
-.glints{opacity:.78}
-@media(prefers-reduced-motion:no-preference){
-  .glints{animation:twinkle 3.8s ease-in-out infinite}
-  @keyframes twinkle{0%,100%{opacity:.5}40%{opacity:1}60%{opacity:.2}}
-}
+.glints{animation:twinkle 3.8s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.5}40%{opacity:1}60%{opacity:.2}}
 .setup{width:min(374px,82vw);text-align:center}
 #count{border:0;padding:0;margin:0 0 14px;min-width:0}
 #count legend{
@@ -221,7 +218,6 @@ button:disabled{cursor:default}
 
 .die[aria-pressed=true] .cube{animation:rack-arrive 170ms ease-out}
 @keyframes rack-arrive{from{opacity:.28;translate:0 -8px}to{opacity:1;translate:0 0}}
-@media(prefers-reduced-motion:reduce){.die .cube{animation:none!important}}
  .cube{position:absolute;top:25%;left:50%;width:var(--s);height:var(--s);--s:clamp(22px,3vw,27px);transform-style:preserve-3d;transform:translate(-50%,-36%) rotateX(-19deg) rotateY(24deg)}
 .tile{position:absolute;inset:0;border-radius:15%;border:1px solid var(--skin-edge,#a88c67);background:linear-gradient(142deg,var(--skin-highlight,#fff9e5),var(--skin-face,#d8b685));display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10%;padding:17%;backface-visibility:hidden}
 .tile i{border-radius:50%;background:var(--skin-pip,#4d3021);opacity:0}.tile i.on{opacity:1}
@@ -468,8 +464,6 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
   .intermission{padding:6px 6px 10px}
 }
 
-@media(prefers-reduced-motion:reduce){.cheer{animation:none}}
-
 /* The phone layer plays the simulated transforms on the compositor, not rAF. */
 #flight-layer{position:absolute;inset:0;z-index:2;pointer-events:none;perspective:none;overflow:visible}
 .flying-cube{--s:40px;position:absolute;left:-20px;top:-20px;width:40px;height:40px;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform;pointer-events:none}
@@ -515,6 +509,12 @@ body:has(.stage[data-still]) .table-backdrop{background-color:#0a1018;opacity:0}
 body:has(.stage[data-still]) .turnplate{z-index:2}
 /* The lens projection is shared by the room and the much smaller light pass. */
 .room-motion{position:absolute;pointer-events:none;z-index:1}
+.room-film{position:absolute;z-index:0;opacity:0;pointer-events:none;max-width:none;object-fit:fill}
+.stage[data-still] .room-film{
+  mask-image:linear-gradient(transparent,#000 16%,#000 96%,transparent),
+    linear-gradient(90deg,transparent,#000 4.5%,#000 95.5%,transparent);
+  mask-composite:intersect;
+}
 .stage[data-webgl][data-toss] .room-motion{visibility:hidden}
 body:not(.at-entrance){
   --frame:#dbac6178;

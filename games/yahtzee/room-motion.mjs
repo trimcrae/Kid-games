@@ -38,7 +38,7 @@ function loadArt(names){
   return art;
 }
 
-export function roomMotion(stage,id){
+export function roomMotion(stage,id,redraw){
   const room=rooms[id];
   if(!room)return;
   const layer=document.createElement("canvas");
@@ -49,7 +49,26 @@ export function roomMotion(stage,id){
   if(!ctx)return;
   stage.append(layer);
   const x=230,y=80,width=740,height=360;
-  const view={ceiling:0,scale:1,calm:false};
+  const view={ceiling:0,scale:1};
+  // Keep the full-resolution still on large screens. Phones can decode
+  // the fixed-camera background directly beneath the transparent 3D scene.
+  let film;
+  if(id==="christmas"&&matchMedia("(pointer:coarse), (max-width:800px)").matches){
+    const video=document.createElement("video");
+    if(video.canPlayType('video/mp4; codecs="avc1.640020"')||video.canPlayType("video/mp4")){
+      film=video;
+      film.className="room-film";
+      film.dataset.room=id;
+      film.setAttribute("aria-hidden","true");
+      film.muted=film.defaultMuted=film.playsInline=film.loop=true;
+      film.disablePictureInPicture=true;
+      film.disableRemotePlayback=true;
+      film.onplaying=()=>{if(active&&!film.paused)showFilm(true);};
+      film.onerror=film.onwaiting=()=>showFilm(false);
+      film.onpause=()=>{if(active&&film.paused)showFilm(false);};
+      stage.append(film);
+    }
+  }
   function resize(focal){
     if(!focal)return;
     const scale=focal*1.8/1200;
@@ -62,10 +81,12 @@ export function roomMotion(stage,id){
       view.ceiling=500+(header-box.top-box.height/2)/scale;
     }
     const px=n=>n*scale+"px";
-    Object.assign(layer.style,{
+    const bounds={
       left:"calc(50% - "+px(600-x)+")",top:"calc(50% - "+px(500-y)+")",
       width:px(width),height:px(height)
-    });
+    };
+    Object.assign(layer.style,bounds);
+    if(film)Object.assign(film.style,bounds);
     const density=Math.min(1.5,scale*(devicePixelRatio||1));
     if(layer.width!==Math.round(width*density)||layer.height!==Math.round(height*density)){
       layer.width=Math.round(width*density);layer.height=Math.round(height*density);
@@ -74,33 +95,51 @@ export function roomMotion(stage,id){
     }
   }
 
-  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const game=document.getElementById("game"),rolling=document.getElementById("rolling");
-  let art,frame,timer,last,seconds=0,revision=0;
+  let art,frame,last,seconds=0,revision=0,active=false,recorded=false;
   function paint(now){
-    if(last!==undefined)seconds+=Math.min(.15,(now-last)/1000)*(view.calm ? .55 : 1);
+    // Use elapsed time and the browser's refresh clock. Chaining a timeout
+    // to rAF could cost a second frame on 30 Hz phone displays.
+    frame=requestAnimationFrame(paint);
+    if(last!==undefined){
+      if(now-last<(stage.dataset.toss?64:31))return;
+      seconds+=(now-last)/1000;
+    }
     last=now;
     ctx.clearRect(x,y,width,height);
     ctx.save();
     room.paint(ctx,seconds,art,view);
     revision++;
     ctx.restore();
-    // Reserve more of the frame budget for physics and shadows during throws.
-    const delay=stage.dataset.toss||view.calm?65:30;
-    timer=setTimeout(()=>{frame=requestAnimationFrame(paint);},delay);
+  }
+  function showFilm(ready){
+    if(recorded===ready)return;
+    recorded=ready;
+    film.style.opacity=ready?"1":"0";
+    layer.style.opacity=ready?"0":"1";
+    cancelAnimationFrame(frame);
+    if(!ready&&active){
+      seconds=film.currentTime;
+      last=undefined;
+      paint(performance.now());
+    }
+    redraw?.();
   }
   function stop(){
-    clearTimeout(timer);cancelAnimationFrame(frame);last=undefined;
+    active=false;
+    cancelAnimationFrame(frame);last=undefined;
+    film?.pause();
   }
   function refresh(){
-    stop();
-    // The parlor has a gentler version with local motion confined to the
-    // hearth, lights and window. Other rooms still pause for Reduce Motion.
-    view.calm=reduced.matches;
-    if(view.calm&&id!=="christmas"){ctx.clearRect(x,y,width,height);revision++;return;}
-    if(document.hidden||rolling.hidden||game.hidden||document.querySelector("dialog[open]"))return;
+    if(document.hidden||rolling.hidden||game.hidden||document.querySelector("dialog[open]"))return stop();
+    if(active)return;
+    active=true;
     art??=loadArt(room.art);
-    frame=requestAnimationFrame(paint);
+    if(!recorded)frame=requestAnimationFrame(paint);
+    if(film){
+      if(!film.src)film.src=new URL("art/rooms/parlor-loop.mp4?v=20261213-film1",import.meta.url);
+      film.play().catch(()=>{if(active&&film.paused)showFilm(false);});
+    }
   }
   const observer=new MutationObserver(refresh);
   for(const dialog of document.querySelectorAll("dialog"))
@@ -108,17 +147,20 @@ export function roomMotion(stage,id){
   for(const panel of [game,rolling])
     observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",refresh);
-  reduced.addEventListener("change",refresh);
   window.addEventListener("pagehide",stop);
   window.addEventListener("pageshow",refresh);
   refresh();
   // Texture coordinates use a bottom-left origin, unlike the 2D drawing.
   return {resize,layer,uv:[x/1200,1-(y+height)/1000,width/1200,height/1000],
     get revision(){return revision;},
+    get recorded(){return recorded;},
     dispose(){
       stop();observer.disconnect();layer.remove();
+      if(film){
+        film.onplaying=film.onerror=film.onwaiting=film.onpause=null;
+        film.removeAttribute("src");film.load();film.remove();
+      }
       document.removeEventListener("visibilitychange",refresh);
-      reduced.removeEventListener("change",refresh);
       window.removeEventListener("pagehide",stop);
       window.removeEventListener("pageshow",refresh);
     }
@@ -206,7 +248,11 @@ function sleighRide(ctx,t,{sleigh,reindeer}){
   ctx.restore();
 }
 
-function parlor(ctx,t,art,{scale,calm}){
+// The phone recording and the live canvas share a 32-second cycle. Use
+// whole numbers of revolutions so snow and fire match across the join.
+export function parlor(ctx,t,art,{scale}){
+  t%=32;
+  const phase=t/32,angle=phase*tau;
   // Keep the nearest flakes and embers legible at phone projection sizes.
   const detail=Math.min(1.5,Math.max(1,1/scale));
   // The village is behind the glass. Snow drifts past the distant walker
@@ -214,31 +260,30 @@ function parlor(ctx,t,art,{scale,calm}){
   mask(ctx,parlorGlass,parlorFrames);
   sleighRide(ctx,t,art);
   walk(ctx,art.walker,t,{start:1.1,period:31,left:701,right:846,ground:379,height:30});
-  const flakes=calm?76:145;
-  const breeze=.035*sin(t*.73)+.018*sin(t*1.27);
-  for(let i=0;i<flakes;i++){
+  const breeze=.035*sin(angle*4)+.018*sin(angle*7);
+  for(let i=0;i<145;i++){
     const depth=i%3;
     // Independent starting phases prevent diagonal bands of snow at entry.
-    const p=frac(.754878*i+t*(.103+.054*depth+.021*sin(i)));
-    const drift=breeze*(.55+.35*depth)+.031*sin(t*.9+i*3.1+5*p);
+    const p=frac(.754878*i+phase*(5+3*depth+Math.round(sin(i))));
+    const drift=breeze*(.55+.35*depth)+.031*sin(angle*5+i*3.1+5*p);
     const x=711+frac(.56984*i+.147*p+drift)*224;
     const y=191+198*p;
     if(Math.abs(y-269)<2.8||Math.abs(y-331)<2.6)continue;
     const r=(.62+.46*depth)*detail;
-    ctx.globalAlpha=.55+.14*depth+.1*sin(i+t);
+    ctx.globalAlpha=.55+.14*depth+.1*sin(i+angle*5);
     spot(ctx,x,y,r,r*1.18,"#f2faff");
     if(depth===2)spot(ctx,x,y,2.35*detail,2.5*detail,"#e1f1ff45");
   }
   ctx.restore();
 
   if(art.firelight){
-    const f=Math.floor(t*20)%64;
+    const f=Math.floor(t*30+.00001)%64;
     ctx.drawImage(art.firelight,f%8*208,Math.floor(f/8)*136,208,136,548,354,104,68);
   }
-  const flicker=.23*sin(t*10.1)+.16*cos(t*7.7)+.1*sin(t*21);
-  glow(ctx,600,398,88,.18+(calm ? .12 : .32)*flicker,"#ff8b2f");
-  for(let j=0;j<(calm?6:16);j++){
-    const p=frac(j*.435+t*(.5+.07*(j%6)));
+  const flicker=.23*sin(angle*52)+.16*cos(angle*39)+.1*sin(angle*107);
+  glow(ctx,600,398,88,.18+.32*flicker,"#ff8b2f");
+  for(let j=0;j<16;j++){
+    const p=frac(j*.435+phase*(20+3*(j%6)));
     const x=600+sin(j*6.71)*34+sin(j+p*7)*3;
     ctx.globalAlpha=.88*sin(Math.PI*p);
     spot(ctx,x,414-p*(38+12*cos(j)),.66*detail,1.44*detail,"#fff3b7");
@@ -249,12 +294,11 @@ function parlor(ctx,t,art,{scale,calm}){
     [376,327],[400,336],[347,351],[449,364],[401,374],[367,393],[476,403],[441,424],
     [566,220],[555,246],[567,274],[625,277],[643,250],[626,218],[512,330],[561,331],[645,331],[695,328]];
   bulbs.forEach(([x,y],i)=>{
-    const peak=Math.max(0,sin(t*(1.2+i%3*.57)+i*4.62))**6;
-    glow(ctx,x,y,i?11*detail:23,(calm ? .49 : .72)*peak,"#fff1ae");
+    const peak=Math.max(0,sin(angle*(6+i%3*3)+i*4.62))**6;
+    glow(ctx,x,y,i?11*detail:23,.72*peak,"#fff1ae");
   });
   for(const x of [516,526,536,664,674,684])
-    glow(ctx,x,x===526||x===674?286:298,14,.35+.22*sin(t*8+x), "#ffca62");
-  if(calm)return;
+    glow(ctx,x,x===526||x===674?286:298,14,.35+.22*sin(angle*41+x), "#ffca62");
   mask(ctx,"M495 390H814L770 440H476Z");
   walk(ctx,art.cat,t,{start:10,period:39,left:439,right:854,ground:435,height:37,gait:cat});
   ctx.restore();

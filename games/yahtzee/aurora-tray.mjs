@@ -1,6 +1,6 @@
-import {roomMotion} from "./room-motion.mjs?v=20261213-carols1";
+import {roomMotion} from "./room-motion.mjs?v=20261213-film1";
 
-import {readBlenderRoom,discardBlenderRoom,projectMotion} from "./blender-room.mjs?v=20261213-living1";
+import {readBlenderRoom,discardBlenderRoom,projectMotion} from "./blender-room.mjs?v=20261213-film1";
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
@@ -601,7 +601,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     fallback?.dispose();fallback=null;
     model=group;scene.add(model);
     ambience?.dispose();
-    ambience=model.userData.salonMap?roomMotion(stage,id):null;
+    ambience=model.userData.salonMap?roomMotion(stage,id,draw):null;
     for(const d of cubes){
       d.shadow.position.y=.001;
       d.die.material.userData.roomProbe.value=model.userData.probe??null;
@@ -693,7 +693,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
   // Avoid compiling the hidden fallback scene before the room has loaded.
   function draw(){
     if(dead||(!model&&!revealed))return;
-    if(model)projectMotion(model,rolling?ambience:null);
+    if(model)projectMotion(model,ambience,rolling);
     renderer.render(scene,cam);
   }
   const ro=new ResizeObserver(resize);ro.observe(stage);
