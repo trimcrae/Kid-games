@@ -38,6 +38,9 @@ const server=createServer((req,res)=>{
     await p.locator('#stage[data-blender-room="christmas"]').waitFor({timeout:60000});
     const bounds=await canvas.boundingBox();
     await assertLook('christmas','holly',bounds);
+    assert.equal(await p.locator('.parlor-light').count(),1);
+    assert.equal(await p.locator('.parlor-light').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+    assert.equal(await p.locator('#dice').isVisible(),false,'No empty hold rack before the first roll');
     const screenshot=process.env.YAHTZEE_VISUAL_PROOF;
     if(screenshot)await p.screenshot({path:screenshot,timeout:45000});
     const observe=()=>p.evaluate(()=>{
@@ -59,6 +62,7 @@ const server=createServer((req,res)=>{
     release();
     await p.locator('#stage[data-blender-room="tron"]').waitFor({timeout:60000});
     await assertLook('tron','obsidian',bounds);
+    assert.equal(await p.locator('.parlor-light').count(),0,'The old room must release its animation layer');
     const frames=await p.evaluate(()=>window.sceneChanges);
     assert.ok(frames.length&&frames.every(f=>f.join(',')==='tron,obsidian,tron'),JSON.stringify(frames));
     // Reload a saved game while its modeled room is deliberately delayed.

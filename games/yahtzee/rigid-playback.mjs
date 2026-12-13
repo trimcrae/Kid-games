@@ -1,5 +1,6 @@
+import {focalLength} from "./room-assets.mjs?v=20261213-winter1";
 import {stations as parked,trayDimensions,holdZ} from "./roll-physics.mjs?v=20261212-felt1";
-import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261213-salon1";
+import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261213-winter1";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
 const workerURL=new URL("./physics-worker.js?v=20261212-felt1",import.meta.url);
@@ -35,17 +36,62 @@ function getWorker(){
   };
   return worker;
 }
-export function prewarm(){try{getWorker();}catch{}}
+function workerThrow(held,previous){
+  return new Promise((resolve,reject)=>{
+    const job=++serial, w=getWorker();
+    const timer=setTimeout(()=>{
+      if(pending?.job!==job)return;
+      pending=null;resetWorker();reject(Error("Dice worker took too long."));
+    },4200);
+    pending={job,timer,resolve,reject};w.postMessage({held:[...held],previous:[...previous]});
+  });
+}
+let openingThrow=null,started=false;
+export function prewarm(newGame=false){
+  try{getWorker();}catch{return;}
+  // Only the first roll of a new game has known inputs. Give the lobby a
+  // frame to paint and leave low-core devices free to initialize WebGL.
+  if(!newGame||!(navigator.hardwareConcurrency>=4))return;
+  const prepare=()=>{
+    if(started||openingThrow||document.hidden||document.getElementById("lobby")?.hidden)return;
+    openingThrow=workerThrow(Array(5).fill(false),Array(5).fill(0));
+    // A failed speculative job must never trigger main-thread work in the lobby.
+    openingThrow.catch(()=>{openingThrow=null;});
+  };
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if(window.requestIdleCallback)window.requestIdleCallback(prepare);
+    else prepare();
+  },500));
+}
+// Number the five dice by their opening faces before playback. Each entire
+// trajectory follows its die, including duplicate faces. No landing position,
+// timing, or outcome changes. Later throws retain these identities.
+export function openingOrder(values){
+  return values.map((_,i)=>i).sort((a,b)=>values[a]-values[b]);
+}
+export function openingPlayback(roll){
+  const order=openingOrder(roll.values);
+  if(order.every((i,slot)=>i===slot))return roll;
+  const poses=new Float32Array(roll.poses.length);
+  for(let frame=0;frame<poses.length;frame+=35){
+    for(let slot=0;slot<5;slot++){
+      const from=frame+order[slot]*7;
+      for(let n=0;n<7;n++)poses[frame+slot*7+n]=roll.poses[from+n];
+    }
+  }
+  return {poses,values:order.map(i=>roll.values[i]),duration:roll.duration,impactTimes:roll.impactTimes};
+}
 export async function runDice(held,previous){
+  started=true;
+  const prepared=openingThrow;
+  openingThrow=null;
   try{
-    return await new Promise((resolve,reject)=>{
-      const job=++serial, w=getWorker();
-      const timer=setTimeout(()=>{
-        if(pending?.job!==job)return;
-        pending=null;resetWorker();reject(Error("Dice worker took too long."));
-      },4200);
-      pending={job,timer,resolve,reject};w.postMessage({held:[...held],previous:[...previous]});
-    });
+    if(prepared){
+      // Consume one simulation once. Only a real tap changes game state.
+      const roll=await prepared;
+      if(!held.some(Boolean))return roll;
+    }
+    return await workerThrow(held,previous);
   }catch{
     const roll=await mainThreadSolver();return roll(held,previous);
   }
@@ -67,15 +113,20 @@ function makeCube(){
 }
 function fallbackProjection(stage,x,y,z,qx,qy,qz,qw){
   const w=stage.clientWidth,h=stage.clientHeight;
-  const unit=w/14.5,c=.74,s=.67;
+  const projection=!!stage.dataset.still;
+  const tilt=projection?Math.atan2(9.94,14.17):.70;
+  const c=Math.cos(tilt),s=Math.sin(tilt);
+  const depth=(14.53-z)*c+(10.92-y)*s;
+  const unit=projection?focalLength(w,h)/depth:w/14.5;
   let [a,b,d,e]=[qx,qy,qz,qw];
   // Multiply by a fixed view pitch before reflecting the CSS y axis.
-  const cv=Math.cos(-.35), sv=Math.sin(-.35);
+  const cv=Math.cos(-tilt/2), sv=Math.sin(-tilt/2);
   [a,b,d,e]=[cv*a+sv*e,cv*b-sv*d,cv*d+sv*b,cv*e-sv*a];
   const m=[1-2*(b*b+d*d),-2*(a*b+d*e),2*(a*d-b*e),0,
     -2*(a*b-d*e),1-2*(a*a+d*d),-2*(b*d+a*e),0,
     2*(a*d+b*e),-2*(b*d-a*e),1-2*(a*a+b*b),0,0,0,0,1];
-  return [w*.5+x*unit,h*.54+(s*z-c*y)*unit,unit*trayDimensions.dieEdge,m];
+  const py=projection?h*.5+((10.92-y)*c-(14.53-z)*s)*unit:h*.54+(.67*z-.74*y)*unit;
+  return [w*.5+x*unit,py,unit*trayDimensions.dieEdge,m];
 }
 export const playbackMs=roll=>Math.max(1850,Math.min(4550,roll.duration*915));
 const faceNormals=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
@@ -109,7 +160,7 @@ export function releasePose(values,held,final,seat){
   }
   return best??prior;
 }
-const poseKey=(stage,tray,pose,finish)=>[stage.clientWidth,stage.clientHeight,Number(Boolean(tray)),stage.dataset.skin??"amber",finish,...pose.map(v=>v.toFixed(4))].join(':');
+const poseKey=(stage,tray,pose,finish)=>[stage.clientWidth,stage.clientHeight,Number(Boolean(tray)),stage.dataset.still??"",stage.dataset.skin??"amber",finish,...pose.map(v=>v.toFixed(4))].join(':');
 const placement=([x,y,side],edge)=>"translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) scale("+(side/edge).toFixed(4)+")";
 function atlasCube(atlas){
   const die=document.createElement("span");die.className="flying-cube solid";

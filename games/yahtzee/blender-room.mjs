@@ -1,7 +1,8 @@
 import * as T from "../../house-test/vendor/three.module.min.js";
 
+import {roomAssets} from "./room-assets.mjs?v=20261213-winter1";
+
 const kinds={wood:1,stone:2,cloth:3,metal:4,glass:5};
-const roomIds=new Set(["walnut","pokemon","minecraft","cyberpunk","tron","christmas","hogwarts"]);
 const vertex=`
 varying vec3 vRoomP;
 varying vec3 vRoomN;
@@ -11,8 +12,11 @@ uniform vec3 roomLights[5];
 uniform vec3 roomPower[5];
 uniform vec3 keyTint;
 void main(){
-  vec3 n=normalize(normal), p=position;
-  vRoomP=p;vRoomN=n;
+  vec3 p=position;
+  vRoomP=p;
+  #ifndef SALON
+  vec3 n=normalize(normal);
+  vRoomN=n;
   vec3 color=vec3(.34,.38,.49)+vec3(.22,.20,.15)*(.5+.5*n.y);
   color+=keyTint*.94*max(0.,dot(n,normalize(vec3(-.32,.92,.46))));
   color+=vec3(.28,.36,.59)*max(0.,dot(n,normalize(vec3(.35,.52,-.64))));
@@ -23,6 +27,7 @@ void main(){
     color+=roomPower[i]*(.21+.79*lit)/max(6.,ds);
   }
   vRoomLight=color;
+  #endif
   vec4 mv=modelViewMatrix*vec4(p,1.);
   vRoomView=mv.xyz;
   gl_Position=projectionMatrix*mv;
@@ -87,7 +92,7 @@ vec3 playingBed(vec2 p,float edge){
 
 void main(){
   vec3 pt=vRoomP;
-  vec3 n=normalize(vRoomN);
+
   float depth=-vRoomView.z;
   vec2 lens=vRoomView.xy/depth;
   #ifdef SALON
@@ -107,6 +112,7 @@ void main(){
     // Blender already applied its AgX display transform. Only encode sRGB.
     gl_FragColor=vec4(surface,1.);
   #else
+  vec3 n=normalize(vRoomN);
   float detail=1.;
   float fade=1.-smoothstep(.017,.075,max(length(dFdx(pt)),length(dFdy(pt))));
   if(roomKind==1.){
@@ -177,27 +183,40 @@ function roomMaterial(row,lighting){
       metalness:{value:row.metalness},roomEmission:{value:row.emission}}
   });
 }
-async function loadTexture(name){
-  const path=new URL(`art/rooms/${name}.webp?v=20261213-salon1`,import.meta.url);
-  const texture=new T.TextureLoader().loadAsync(path.href);
-  let timeout;
-  try{
-    const map=await Promise.race([texture,new Promise(resolve=>{
-      timeout=setTimeout(()=>resolve(null),5000);
-    })]);
-    if(map)map.colorSpace=T.SRGBColorSpace;
-    return map;
-  }catch{return null;}
-  finally{clearTimeout(timeout);}
+function texture(image){
+  const map=new T.Texture(image);
+  map.colorSpace=T.SRGBColorSpace;
+  map.needsUpdate=true;
+  return map;
+}
+
+// Baked rooms need only positions and depth. Batch all finish materials
+// together, retaining the actual Blender geometry including the inner lip.
+function batchRoom(rows,buf,base){
+  const count=rows.reduce((n,r)=>n+r.vertices,0);
+  const positions=new Float32Array((count+4)*3);
+  const indices=new (count+4>65535?Uint32Array:Uint16Array)(rows.reduce((n,r)=>n+r.indices,6));
+  let vertex=0,at=0;
+  for(const row of rows){
+    positions.set(new Float32Array(buf,base+row.p,row.vertices*3),vertex*3);
+    const triangles=new Uint16Array(buf,base+row.i,row.indices);
+    for(const index of triangles)indices[at++]=vertex+index;
+    vertex+=row.vertices;
+  }
+  // Close open skylines at the far end of the frustum, after all the
+  // depth-tested room surfaces. These rays fall outside some mesh exports.
+  const distance=Math.hypot(9.94,14.17),s=9.94/distance,c=14.17/distance;
+  for(const [i,x,y] of [[0,-120,-150],[1,120,-150],[2,120,150],[3,-120,150]]){
+    positions.set([x,10.92-85*s+y*c,14.53-85*c-y*s],(count+i)*3);
+  }
+  indices.set([count,count+1,count+2,count,count+2,count+3],at);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.BufferAttribute(positions,3));
+  geometry.setIndex(new T.BufferAttribute(indices,1));
+  return geometry;
 }
 export async function readBlenderRoom(id){
-  if(!roomIds.has(id)||typeof DecompressionStream!=="function")throw Error("Blender room format unavailable.");
-  // The optional bake decodes in parallel with the mesh. Missing or slow
-  // artwork keeps the procedural room lighting and does not stall a roll.
-  const bake=id==="walnut"?Promise.all([loadTexture("salon"),loadTexture("reflections")]):null;
-  const response=await fetch(new URL(`art/rooms/${id}.room.gz?v=20261213-salon1`,import.meta.url),{credentials:"same-origin"});
-  if(!response.ok||!response.body)throw Error("Blender room could not load.");
-  const buf=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const {buf,map,probe}=await roomAssets(id);
   const size=new DataView(buf).getUint32(0,true),base=4+size;
   const header=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,size)));
   if(header.version!==1||!Array.isArray(header.meshes)||!header.meshes.length)throw Error("Invalid Blender room.");
@@ -214,18 +233,17 @@ export async function readBlenderRoom(id){
     keyTint:{value:new T.Color(id==="tron"?0xa1ddff:id==="cyberpunk"?0xffc1a1:0xffdbaf)},
     hazeColor:{value:new T.Color(id==="tron"?0x141c36:id==="hogwarts"?0x222a43:0x232130)}};
   lighting.walnut={value:id==="walnut"};
-  if(bake){
-    const [map,probe]=await bake;
-    if(probe){
-      probe.wrapS=T.RepeatWrapping;
-      group.userData.probe=probe;
-    }
-    if(map){
-      lighting.salonMap={value:map};
-      group.userData.salonMap=map;
-    }
+  if(probe){
+    group.userData.probe=texture(probe);
+    group.userData.probe.wrapS=T.RepeatWrapping;
   }
-  for(const row of header.meshes){
+  if(map){
+    group.userData.salonMap=texture(map);
+    lighting.salonMap={value:group.userData.salonMap};
+    const combined=new T.Mesh(batchRoom(header.meshes,buf,base),roomMaterial(header.meshes[0],lighting));
+    combined.name="Cycles projection: "+id;
+    group.add(combined);
+  }else for(const row of header.meshes){
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.BufferAttribute(new Float32Array(buf,base+row.p,row.vertices*3),3));
     geo.setAttribute("normal",new T.BufferAttribute(new Int8Array(buf,base+row.n,row.vertices*3),3,true));

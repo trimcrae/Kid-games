@@ -1,8 +1,9 @@
+import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-salon1";
+import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-winter1";
 
-import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
+import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
 
 const by=id=>document.getElementById(id);
 const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
@@ -10,14 +11,33 @@ function read(k){try{return localStorage.getItem(k);}catch{return null;}}
 function save(k,v){try{localStorage.setItem(k,v);}catch{/* play still works */}}
 function drop(k){try{localStorage.removeItem(k);}catch{/* optional storage */}}
 let state=loadGame(read(slot)), best=Math.max(0,Number(read(bestSlot))||0);
+// Opening rolls saved by earlier versions can arrive in arbitrary order.
+if(state?.rolls===1){
+  const order=openingOrder(state.dice);
+  state.dice=order.map(i=>state.dice[i]);
+  state.held=order.map(i=>state.held[i]);
+}
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
 const sound=lodgeSound(), soundButton=by("sound"), stage=by("stage"), canvas=by("scene");
-let stageReady=false, startupTimer=null;
+let stageReady=false, startupTimer=null, flat=false, flatRoom=null, still=null;
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
 const roomChoice=by("room-choice"),skinLabel=by("skin-current");
 const roomKey=slot+"-room";
-let roomId=ROOM_OPTIONS.some(o=>o.id===read(roomKey))?read(roomKey):"walnut";
+const linkRoom=new URL(location.href).searchParams.get("room");
+const validRoom=id=>ROOM_OPTIONS.some(o=>o.id===id);
+let roomId=validRoom(linkRoom)?linkRoom:validRoom(read(roomKey))?read(roomKey):"walnut";
+let warmTimer;
+function warmLobby(){
+  clearTimeout(warmTimer);
+  if(state||tray||navigator.connection?.saveData)return;
+  warmTimer=setTimeout(()=>{
+    if(state||tray||document.hidden)return;
+    prepareRoom(roomId);
+    // Fetch and parse the renderer without starting a WebGL context.
+    import("./aurora-tray.mjs?v=20261213-winter1").catch(()=>{});
+  },180);
+}
 let skinId=skinForRoom(roomId).id;
 function fillLooks(select,options){
   for(const {id,label} of options) select.add(new Option(label,id));
@@ -25,11 +45,14 @@ function fillLooks(select,options){
 function showLook(id,skin){
   document.body.dataset.yahtzeeRoom=id;
   applyThemeVariables(stage,id,skin);
+  if(flat)loadStill(id);
   const title=ROOM_OPTIONS.find(o=>o.id===id).label;
+  document.title="Yahtzee • "+(id==="walnut"?"The ":"")+title;
   for(const label of document.querySelectorAll("[data-room-title]"))label.textContent=title;
 }
 function syncLook(repaint=true){
   const skin=skinForRoom(roomId);
+  warmLobby();
   roomChoice.value=roomId;
   by("chosen-room").textContent=roomChoice.selectedOptions[0].text;
   by("preview").style.backgroundPositionY=(100*roomChoice.selectedIndex/(roomChoice.length-1))+"%";
@@ -52,7 +75,13 @@ function stepRoom(direction){
 }
 by("previous-room").addEventListener("click",()=>stepRoom(-1));
 by("next-room").addEventListener("click",()=>stepRoom(1));
-roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);syncLook(!settings.open);});
+roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);
+  if(linkRoom){
+    const url=new URL(location.href);
+    url.searchParams.set("room",roomId);
+    history.replaceState(null,"",url);
+  }
+  syncLook(!settings.open);});
 function clearCheer(){clearTimeout(cheerTimer);by("cheer").hidden=true;}
 function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
@@ -112,7 +141,19 @@ function releaseStage(){
   render();
   if(state&&document.activeElement===document.body&&!rollButton.disabled)rollButton.focus({preventScroll:true});
 }
+async function loadStill(id){
+  if(flatRoom===id)return;
+  flatRoom=id;
+  still?.remove();
+  still=null;
+  delete stage.dataset.still;
+  const art=await roomStill(id);
+  if(!flat||flatRoom!==id||!art)return;
+  still=art;
+  if(!shuffling)drawTray();
+}
 function flatMode(){
+  flat=true;
   tray=null;canvas.hidden=true;delete stage.dataset.webgl;
   showLook(roomId,skinId);
   if(stageReady)drawTray();else releaseStage();
@@ -120,11 +161,12 @@ function flatMode(){
 function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
+  prepareRoom(roomId);
   if(typeof ResizeObserver!=="function"){flatMode();return;}
   // Prefer a brief neutral loading state to showing the legacy tray and
   // replacing it on every cold reload. Slow or offline loads still fail open.
   startupTimer=setTimeout(flatMode,9000);
-  import("./aurora-tray.mjs?v=20261213-salon1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-winter1").then(({makeTray})=>{
     if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
@@ -142,6 +184,14 @@ function loadTray(){
 }
 function drawTray(){
   if(!state||!stageReady||state.handoff||done()||by("rolling").hidden||shuffling)return;
+  if(flat&&still){
+    if(!still.isConnected){
+      still.className="room-still";still.alt="";
+      stage.prepend(still);
+      stage.dataset.still=flatRoom;
+    }
+    still.style.width=1.8*focalLength(stage.clientWidth,stage.clientHeight)+"px";
+  }
   const overlay=composited();
   tray?.settle(state.dice,state.held,settledPose,overlay);
   if(overlay)renderPhoneRest({layer,stage,tray,values:state.dice,held:state.held,final:settledPose});
@@ -149,7 +199,7 @@ function drawTray(){
 }
 if(typeof ResizeObserver==="function"){
   const reposition=new ResizeObserver(drawTray);reposition.observe(stage);
-}
+}else window.addEventListener("resize",drawTray);
 layer.addEventListener("click",e=>{
   const direct=e.target.closest?.(".flying-cube");
   if(!direct||shuffling)return;
@@ -221,6 +271,7 @@ function render(message=""){
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
   const ready=state.rolls>0&&!wait&&!end&&!shuffling;
   stage.dataset.canHold=String(ready&&state.rolls<3);
+  game.classList.toggle("opening",state.rolls===0||Boolean(shuffling&&motion?.previous.every(n=>!n)));
   const next=ready?choices(state.dice,player.scores):null;
   const outcome=[...state.players].map(p=>({name:p.name,...total(p)}));
   const high=Math.max(...outcome.map(p=>p.total));
@@ -250,7 +301,7 @@ function render(message=""){
     by("score-dice").setAttribute("aria-label","Rolled "+state.dice.join(", "));
   }
   by("score-hint").textContent=end?"Final standings below":ready?"Choose a score to end your turn":"Roll to preview points";
-  by("dice-info").textContent=shuffling?(motion?.waiting?"Setting up the roll":"Dice in motion"):state.held.filter(Boolean).length+" held · "+left+" "+(left===1?"roll":"rolls")+" left";
+  by("dice-info").textContent=shuffling?(motion?.waiting?"Setting up the roll":"Dice in motion"):(state.rolls?state.held.filter(Boolean).length+" held · ":"")+left+" "+(left===1?"roll":"rolls")+" left";
   by("live-total").textContent=end?high:total(player).total;
   by("restart").disabled=shuffling;
   if(wait||end)layer.replaceChildren();else if(!shuffling)drawTray();
@@ -283,12 +334,13 @@ function render(message=""){
     return li;
   }));
   by("best").textContent=best?"Best solo game on this device: "+best:"";
-  const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"Roll the five dice to start.":next.joker?(next.bonus?"Extra Yahtzee! Your next legal score also earns 100 points.":"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
+  const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"":next.joker?(next.bonus?"Extra Yahtzee! Your next legal score also earns 100 points.":"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
   by("tip").textContent=(message?message+" ":"")+tip;
 }
 setup.addEventListener("submit",e=>{
   e.preventDefault();
   const fields=[...by("names").querySelectorAll("input")];
+  save(roomKey,roomId);
   settledPose=null;state=startGame(fields.map(input=>input.value.trim()||input.placeholder));
   sound.prepare(); persist();render();loadTray();if(stageReady)rollButton.focus();
 });
@@ -302,6 +354,7 @@ rollButton.addEventListener("click",async ()=>{
   try{
     result=await runDice(held,previous);
     if(receipt!==rollGeneration||!state)return;
+    if(state.rolls===0)result=openingPlayback(result);
     // The existing rule engine records the faces returned by the physics.
     let i=0;const moved=result.values.filter((_,index)=>!held[index]);
     if(!roll(state,()=>(moved[i++]-.5)/6))throw Error("Could not record the roll.");
@@ -345,4 +398,4 @@ function beginAgain(){
 by("restart").addEventListener("click",beginAgain);by("again").addEventListener("click",beginAgain);
 names();syncLook();render();
 if(state)loadTray();
-prewarm();
+prewarm(!state);

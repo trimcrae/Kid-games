@@ -1,7 +1,11 @@
 
 import assert from 'node:assert/strict';
+import {openingOrder,openingPlayback} from '../games/yahtzee/rigid-playback.mjs';
+
 import {createRequire} from 'node:module';
 import {simulateRoll,rollWithRetries,topFace,trayDimensions,holdZ} from '../games/yahtzee/roll-physics.mjs';
+// Two threes and two fives must each keep their original physical identity.
+assert.deepEqual(openingOrder([5,3,1,3,5]),[2,1,3,0,4]);
 const C=createRequire(import.meta.url)('../games/yahtzee/vendor/cannon-0.6.2.min.js');
 let seed=198113;
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -13,6 +17,18 @@ for(let n=0;n<120;n++){
   const held=Array.from({length:5},(_,i)=>i<n%5),prior=[1,5,3,5,2];
   let result=simulateRoll(C,held,prior,random);
   if(!result){initialReruns++;result=rollWithRetries(C,held,prior,random);}
+  if(!held.some(Boolean)){
+    const first=openingPlayback(result),order=openingOrder(result.values);
+    assert.deepEqual(first.values,[...result.values].sort((a,b)=>a-b));
+    assert.equal(first.duration,result.duration);
+    assert.deepEqual(first.impactTimes,result.impactTimes);
+    for(let frame=0;frame<result.poses.length;frame+=35){
+      order.forEach((physical,i)=>{
+        const src=frame+physical*7,dst=frame+i*7;
+        assert.deepEqual(first.poses.subarray(dst,dst+7),result.poses.subarray(src,src+7));
+      });
+    }
+  }
   assert.ok(result.impactTimes.length>0);
   if(!held.some(Boolean)){fullThrows++;if(result.railRebounds.length)fullWithRebounds++;}
   for(const [at,die,toward,away] of result.railRebounds){

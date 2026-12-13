@@ -46,7 +46,7 @@ const server=createServer((req,res)=>{
       await page.locator(`#stage[data-blender-room="${room}"]`).waitFor({timeout:60000});
       assert.equal(await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       assert.ok(await page.locator('#scene').evaluate(el=>el.getBoundingClientRect().width>=innerWidth-2));
-      if(room==='walnut'){
+      if(room==='walnut'||room==='christmas'){
         const sizes=await page.locator('#scene').evaluate(c=>c.testRoomTextures());
         assert.deepEqual(sizes,[[2592,2160],[768,384]],'Matching Cycles projection and panoramic reflection probe');
       }

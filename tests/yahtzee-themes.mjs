@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {artwork} from '../games/yahtzee/room-assets.mjs';
 import {ROOM_OPTIONS,skinForRoom} from '../games/yahtzee/themes.mjs';
 
 const pairs={walnut:'amber',pokemon:'pikachu',minecraft:'diamond',cyberpunk:'plum',
@@ -52,3 +53,19 @@ for(const room of Object.keys(pairs)){
 }
 assert.equal(distinct.size,7);
 console.log('Seven distinct Blender meshes load with correctly aligned playable floor and rim.');
+
+// The shader projects a 36 × 30 mm field and samples an equirectangular
+// panorama. A wrong aspect ratio shifts the rail or the reflection seam.
+assert.deepEqual(Object.keys(artwork).sort(),Object.keys(pairs).sort());
+for(const [id,files] of Object.entries(artwork)){
+  assert.equal(files.length,2,id);
+  const sizes=await Promise.all(files.map(async (name,index)=>{
+    const file=await readFile(new URL(`../games/yahtzee/art/rooms/${name}.webp`,import.meta.url));
+    assert.equal(file.toString('ascii',8,16),'WEBPVP8 ',name);
+    const w=file.readUInt16LE(26)&0x3fff,h=file.readUInt16LE(28)&0x3fff;
+    assert.equal(w/h,index?2:6/5,name);
+    assert.ok(w>=(index?512:1920),name);
+    return file.length;
+  }));
+  console.log(id+' projection and reflection map: '+Math.ceil((sizes[0]+sizes[1])/1024)+' KiB');
+}

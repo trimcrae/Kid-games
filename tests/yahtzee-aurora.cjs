@@ -71,7 +71,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('link[href*="salon1"]').count())break;
+          if(await page.locator('link[href*="winter1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -202,6 +202,8 @@ async function proof(page,path){
         console.log(mode+' completed '+await page.locator('#stage').getAttribute('data-animation-frames')+' WebGL frames; resulting buffer '+backing.physical+'/'+backing.css);
         await proof(page,'/tmp/yahtzee-aurora-phone-'+mode+'-landed.png');
       }
+      const openingFaces=await page.locator('#dice button').evaluateAll(dice=>dice.map(d=>Number(d.dataset.face)));
+      assert.deepEqual(openingFaces,[...openingFaces].sort((a,b)=>a-b),'First throw sorted lowest to highest');
       const die=page.getByRole('button',{name:/^Die 1:/});
       const initial=await die.getAttribute('data-face');
       const dockBoxes=()=>page.locator('#roll,#score-open').evaluateAll(es=>es.map(e=>{

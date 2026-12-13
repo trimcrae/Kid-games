@@ -380,7 +380,7 @@ def build_walnut_room():
         beam('Fret',arm(1.845,8.47),arm(1.845,8.88),.064,brass)
         beam('Fret',arm(1.385,8.12),arm(1.385,8.45),.04,endwood)
 
-def studio_furniture(floor, felt, walnut, endwood, honey, brass, rust, cognac):
+def studio_furniture(floor, felt, walnut, endwood, honey, brass, rust=None, cognac=None, inlay=None):
     """Close-up joinery and upholstery for the Cycles beauty pass."""
     rng = Random(38492)
 
@@ -459,11 +459,12 @@ def studio_furniture(floor, felt, walnut, endwood, honey, brass, rust, cognac):
         for s in (-1,1):
             cyl('Small brass dot',x+s*w*1.53 if w>h else x,.4445,
                 z+s*h*1.53 if h>w else z,.017,.008,brass,18)
+    mark = inlay or sight
     for side in (-1,1):
         for j in range(-4,5):
-            sight(j*1.27,side*3.571,.113,.081)
+            mark(j*1.27,side*3.571,.113,.081)
         for j in range(-2,3):
-            sight(side*6.427,j*.99,.083,.119)
+            mark(side*6.427,j*.99,.083,.119)
 
     # Curved brass corner guards with domed tacks.
     for a in range(4):
@@ -523,7 +524,7 @@ def studio_furniture(floor, felt, walnut, endwood, honey, brass, rust, cognac):
     soft_box('Cross stretcher',(0,-2.58,0),(10.6,.202,.233),walnut,.05)
 
     # A recessed diamond stitch and russet welts wrap the overstuffed seat.
-    for side in (-1,1):
+    for side in ((-1,1) if rust is not None else ()):
         x,z = side*8.85,-5.8
         soft_box('Seat frame',(x,-2.26,z),(2.29,.33,2.2),walnut,.095)
         soft_box('Seat pad',(x,-1.96,z),(2.26,.422,2.09),rust,.192)
@@ -623,4 +624,5 @@ def studio_furniture(floor, felt, walnut, endwood, honey, brass, rust, cognac):
         mesh('Woven motifs',vs,fs,color)
 
 
-build_walnut_room()
+if not globals().get('FURNITURE_ONLY'):
+    build_walnut_room()

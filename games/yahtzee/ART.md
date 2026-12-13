@@ -1,4 +1,89 @@
-# The Walnut Room artwork
+# Yahtzee artwork and rendering
+
+## Table, dice and motion
+
+Each room pairs its table with a dice finish. Open `?room=christmas`,
+`?room=minecraft` or another ID from `themes.mjs` to select a room.
+This only changes the look of a game in progress. The same palette colors
+the faces on the table, in the hold rack and on the scorecard.
+
+Both desktop and mobile WebGL use the indexed die built by
+`tools/build-aurora-die.py` in Blender. The body has rolled edges and
+21 concave enamel wells. The script exports two mesh groups with matching
+normals at the seams. Run it from the repository root to rebuild the die.
+
+```sh
+BLEND=/tmp/Dice.blend blender -b -P tools/build-aurora-die.py
+```
+
+The shader in `aurora-tray.mjs` samples the room panorama and varies
+the inlay using a refracted view direction. Diamond Ore uses two depths
+of turquoise facets and a small additive glow for each visible die.
+Pikachu Yellow keeps the amber accent at the bevel and uses dark ink.
+The Christmas set has folded red pigment and flecks of gold.
+
+`roll-physics.mjs` uses the vendored Cannon engine in a worker. Playback
+uses the recorded rigid-body positions and orientations. The top face at
+rest is the score. Each turn's opening throw assigns rack slots by face
+value from low to high. The whole motion track stays with each die,
+including when two dice show the same number. Rerolls preserve the slots.
+The renderer reduces resolution when a device falls
+behind during a throw and restores higher density at rest. Without WebGL,
+`phone-dice.mjs` uses the same face layout, dimensions and recorded motion.
+Rules, score categories and save format are shared by all renderers.
+
+## Room lighting and delivery
+
+The lobby combines hand-lettered vector type, a tile of procedural wool,
+and five lacquered dice rendered on transparency in Blender Cycles.
+The checked-in render script is `art/blender/title_dice.py`. Its header
+includes the full-resolution render and WebP conversion commands. Nunito
+is bundled as a Latin variable-font subset under the SIL Open Font License
+in `art/Nunito-OFL.txt`.
+
+Each room has a detailed Blender model for Cycles. The Walnut Room is a library. It includes
+the carved table, embroidered playing surface, lights, cabinets, upholstery,
+rug, parquet, and scenery beyond the window. The room and table share one
+camera, lighting setup, and coordinate system. See `art/blender/README.md`
+for the modeling, rendering, and export commands.
+
+The WebGL renderer projects each room’s finished lighting and materials
+onto its meshes in one draw call. The game camera can reframe its view on different screens
+and during rolls while keeping the projection in register. The table
+remains depth-tested against the live dice. A panorama taken at die height
+supplies highlights for the lacquer as each die turns. The shadows, contact
+darkening, and fine wool fibers are shaded live. Missing Cycles assets fall
+back to procedural lighting on the same room geometry.
+
+The Christmas Parlor includes the tree, carved stone chimney, candles, fire,
+lodge, snowy window, leather chairs, cocoa and biscuits. The six stockings
+use the same first names as the Arcade player selector, with raised
+lettering modeled into the scene. The glazing, wood
+and fabric are shaded with the same lights as the rug and the table. A
+small, transparent animation layer draws the flicker and drifting snow
+between rolls. It sleeps during a throw, in dialogs, in hidden tabs and
+when reduced motion is requested.
+
+The lobby warms one selected room and the renderer module. An idle worker
+can prepare one opening throw on devices with four or more logical cores.
+The normal roll action consumes that result once. Room geometry is inflated
+by the browser. Missing projections retain the procedural renderer. Without
+WebGL the vector dice can use the same camera projection on the still room.
+
+The options carousel uses `art/tables.webp`, seven frames captured directly
+from WebGL in room menu order. Regenerate it after reordering the rooms or
+changing their appearance. With the test dependencies installed and a local
+static server running from the repository root, run the following there.
+
+```sh
+CHROMIUM_PATH=/usr/bin/chromium node tools/yahtzee-previews.cjs http://localhost:3000/
+```
+
+## Earlier releases
+
+These notes describe the earlier rendering paths and their design history.
+
+### Original walnut build
 
 The current backdrop is a deliberately quiet matte gradient with a subtle warm falloff behind the tray. No background image is requested or preloaded. The prior mountain observatory image is retained only as a historical asset. The tray, dice and lighting are unchanged from the walnut build.
 
@@ -89,35 +174,3 @@ Source, export script, and the play-area coordinate contract are in
 `art/blender/`. Each `art/rooms/*.room.gz` is a lazy-loaded Blender mesh
 export; stream-decompressed at runtime, no other room payload is fetched
 until selected. See the authoring README for generating the editable .blend.
-
-### Game box and lamplit library
-
-The lobby combines hand-lettered vector type, a tile of procedural wool,
-and five lacquered dice rendered on transparency in Blender Cycles.
-The checked-in render script is `art/blender/title_dice.py`. Its header
-includes the full-resolution render and WebP conversion commands. Nunito
-is bundled as a Latin variable-font subset under the SIL Open Font License
-in `art/Nunito-OFL.txt`.
-
-The Walnut Room has a higher-detail Blender model for Cycles. It includes
-the carved table, embroidered playing surface, lights, cabinets, upholstery,
-rug, parquet, and scenery beyond the window. The room and table share one
-camera, lighting setup, and coordinate system. See `art/blender/README.md`
-for the modeling, rendering, and export commands.
-
-The WebGL renderer projects the finished radiance from `salon.webp` onto
-the room meshes. The game camera can reframe its view on different screens
-and during rolls while keeping the projection in register. The table
-remains depth-tested against the live dice. A panorama taken at die height
-supplies highlights for the lacquer as each die turns. The shadows, contact
-darkening, and fine wool fibers are shaded live. Missing Cycles assets fall
-back to procedural lighting on the same room geometry.
-
-The options carousel uses `art/tables.webp`, seven frames captured directly
-from WebGL in room menu order. Regenerate it after reordering the rooms or
-changing their appearance. With the test dependencies installed and a local
-static server running from the repository root, run the following there.
-
-```sh
-CHROMIUM_PATH=/usr/bin/chromium node tools/yahtzee-previews.cjs http://localhost:3000/
-```

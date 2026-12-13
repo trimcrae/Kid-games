@@ -1,7 +1,7 @@
-import {skinFor} from "./themes.mjs?v=20261213-stages1";
+import {skinFor} from "./themes.mjs?v=20261213-winter1";
 
 /* Every phone frame, including the idle and landed dice, uses this exact bevelled mesh. */
-const TILE=84, EDGE=46, H=EDGE/2, B=4.6, A=H-B, COLS=10;
+const TILE=84, EDGE=46, H=EDGE/2, B=7.68, A=H-B, COLS=10;
 const F=[
   [2,[0,0,1],[1,0,0],[0,1,0]],[3,[1,0,0],[0,0,-1],[0,1,0]],
   [5,[0,0,-1],[-1,0,0],[0,1,0]],[4,[-1,0,0],[0,0,1],[0,1,0]],
@@ -81,24 +81,22 @@ function pip(ctx,m,face,x,y,cx,cy,skin){
   const pixel=map(m,point(face.n,face.u,face.v,x,y));
   const gx=cx+pixel[0],gy=cy+pixel[1],well=ctx.createLinearGradient(gx-1.3,gy-2.4,gx+1.4,gy+2.6);
   [0,.52,1].forEach((n,i)=>well.addColorStop(n,skin.wells[i]));
-  pipPath(0,0,3.04);ctx.fillStyle="rgba(77,55,39,.56)";ctx.fill();
-  pipPath(0,.30,2.83);ctx.fillStyle="rgba(255,231,173,.72)";ctx.fill();
-  pipPath(0,-.14,2.62);ctx.fillStyle=well;ctx.fill();
+  pipPath(0,0,4.44);ctx.fillStyle="rgba(77,55,39,.56)";ctx.fill();
+  pipPath(0,.30,4.21);ctx.fillStyle="rgba(255,231,173,.72)";ctx.fill();
+  pipPath(0,-.14,3.97);ctx.fillStyle=well;ctx.fill();
 }
 function skinDetail(ctx,m,face,cx,cy,skin,l){
   const square=(x,y,w,h)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>map(m,point(face.n,face.u,face.v,x+a*w/2,y+b*h/2)));
   const mark=(x,y,w,h,color)=>{path(ctx,square(x,y,w,h),cx,cy);ctx.fillStyle=shade(color,l);ctx.fill();};
-  if(skin.style===1&&face.num!==1&&face.num!==6){
-    mark(-13,0,5.2,1.8,[191,49,39]);mark(13,0,5.2,1.8,[191,49,39]);
-  }else if(skin.style===2){
-    const gems=[[-14,-13,3,3],[13,-14,4,3],[-15,4,2,4],[14,5,3,2],[-13,14,4,3],[13,13,4,3]];
-    gems.forEach(([x,y,w,h],i)=>{if((i+face.num)%5)mark(x,y,w,h,i%2?[51,181,171]:[93,218,193]);});
+  if(skin.style===2){
+    // The same stepped turquoise highlights as the refractive WebGL model.
+    for(let j=-3;j<=3;j++)mark(4*j,-4*j,4,4,[119,250,243]);
   }else if(skin.style===3){
     mark(-7,-15,14,.65,[208,127,173]);mark(7,15,13,.55,[187,98,157]);
   }else if(skin.style===6){
     const gilt=[194,138,66], brass=[137,88,31];
     for(const k of [-1,1]){
-      mark(0,k*16,30,.7,gilt);mark(k*16,0,.7,30,gilt);
+      mark(0,k*15,30,.7,gilt);mark(k*15,0,.7,30,gilt);
       mark(k*13,k*13,2.8,2.8,brass);mark(k*13,k*13,1.2,1.2,gilt);
     }
   }else if(skin.style===5){
@@ -130,7 +128,7 @@ function paint(ctx,m,cx,cy,finish,skin){
     const l=brightness(n);
     let finishColor;
     if(face.normals){
-      const bevel=skin.style===4?base.map((c,i)=>c*.67+[50,151,170][i]*.33):base;
+      const bevel=skin.style===2?[130,255,252]:skin.style===4?base.map((c,i)=>c*.67+[50,151,170][i]*.33):base;
       finishColor=curveLight(ctx,bevel,face,m,ps,cx,cy);
     }
     else{
@@ -152,7 +150,7 @@ function paint(ctx,m,cx,cy,finish,skin){
   }
   for(const {face,n} of visible){
     if(!face.num||n[2]<.075)continue;
-    for(const [a,b] of DOTS[face.num])pip(ctx,m,face,a*8.3,b*8.3,cx,cy,skin);
+    for(const [a,b] of DOTS[face.num])pip(ctx,m,face,a*9.52,b*9.52,cx,cy,skin);
   }
 }
 // Use the same projection, bevel, lighting and pips for a resolution-independent hold/landing.

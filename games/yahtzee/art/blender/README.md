@@ -1,5 +1,61 @@
 # Blender rooms for Yahtzee
 
+## Christmas Parlor
+
+Run these commands from this directory with Blender 4.5 LTS, Cycles and
+OpenImageDenoise. Geometry and shader networks are generated locally.
+The saved scene has no external dependencies. The raised names on the six
+stockings use DejaVu Serif Condensed Bold Italic from the system font
+directory. On other platforms, set `STOCKING_FONT` to the TTF path.
+The script falls back to Blender's built-in typeface and converts the
+lettering to meshes before saving.
+
+```sh
+BLEND=/tmp/Christmas-Parlor.blend blender -b -P parlor.py -- ../rooms/parlor.webp
+blender -b /tmp/Christmas-Parlor.blend -P reflections.py -- ../rooms/hearth-reflections.webp
+```
+
+The editable scene has eight named collections. `yuletide.py` shares the
+joinery and floor geometry with the Walnut Room, then adds holly inlays
+and a new wool shader. `lodge.py` builds the shell. `fir.py`, `hearth.py`,
+`frost.py`, `armchair.py`, and `candlelight.py` furnish the room.
+`parlor.py` supplies lighting and `camera.py` sets up the game camera and
+compositor. Defaults are 2592 × 2160 at 12 samples. The second command
+renders a 768 × 384 panorama from the center of a resting die.
+
+The optional second camera can render the family stockings separately.
+It does not add to the game download.
+
+```sh
+blender -b /tmp/Christmas-Parlor.blend -P stockings.py -- /tmp/Stockings.webp
+```
+
+The browser animates the firelight, tree bulbs and falling snow on an
+inset covering the hearth and window. If you move these objects update
+their positions in `../../parlor-motion.mjs` too.
+
+## Five themed stages
+
+`cinema.py` loads each existing scene, adds the corresponding material and
+lighting script, and uses the same projection as Christmas. These are the
+settings for the checked-in images and 512 × 256 reflection maps.
+
+```sh
+render_stage() {
+    WIDTH=1920 SAMPLES=7 BLEND="/tmp/$2.blend" blender -b -P cinema.py -- "$1" "../rooms/$2.webp"
+    blender -b "/tmp/$2.blend" -P reflections.py -- "../rooms/$2-reflections.webp"
+}
+render_stage minecraft workshop
+render_stage pokemon center
+render_stage cyberpunk alley
+render_stage tron circuit
+render_stage hogwarts great_hall
+```
+
+Use a temporary output path with `SCALE=25 SAMPLES=3` for preview renders.
+Only the selected room is loaded. The mapping of room IDs to art lives in
+`../../room-assets.mjs`.
+
 ## The Walnut Room
 
 Use Blender 4.5 LTS with Cycles and OpenImageDenoise. From this directory,
