@@ -7,9 +7,9 @@
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <link rel="icon" href="art/dice.webp">
 <title>Yahtzee • Christmas Parlor</title>
-<link rel="stylesheet" href="aurora.css?v=20261213-bonus1">
+<link rel="stylesheet" href="aurora.css?v=20261213-bonus2">
 <link rel="stylesheet" href="themes.css?v=20261213-clear2">
-<script type="module" src="aurora.mjs?v=20261213-bonus1"></script>
+<script type="module" src="aurora.mjs?v=20261213-bonus2"></script>
 </head>
 <body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
@@ -126,10 +126,9 @@
   <header class="sheet-head"><div><p class="eyebrow" id="score-player"></p><h2 id="card-title">Scorecard</h2></div>
     <div id="score-dice" role="img"></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
   <p id="score-hint"></p>
-  <button type="button" id="bonus-score" hidden></button>
   <div class="score-cols">
     <section><h3>Numbers</h3><div id="upper"></div><progress id="bonus" aria-label="Points toward numbers bonus" max="63"></progress><p class="mini" id="upper-status"></p></section>
-    <section><h3>Combinations</h3><div id="lower"></div><p class="mini" id="extra-status"></p></section>
+    <section><h3>Combinations</h3><div id="lower"></div><button type="button" class="slot" id="bonus-score" disabled><span>Bonus Yahtzee<small id="bonus-detail">Each extra Yahtzee</small></span><strong id="bonus-value">—</strong></button><p class="mini" id="extra-status"></p></section>
   </div>
   <section class="table-scores"><h3>At the table</h3><ol id="totals"></ol><p id="best"></p></section>
   </div>
