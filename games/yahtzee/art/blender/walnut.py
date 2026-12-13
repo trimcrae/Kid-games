@@ -5,25 +5,20 @@ from math import pi
 def build_walnut_room():
     rand = Random(48791)
     m=lambda label, color, r=.65, met=0., kind='plain', e=0.: mat(label,color,r,met,e,kind)
-    walnut=m('American walnut',0x65422E,.44,0,'wood')
-    endwood=m('Black walnut edge',0x30231B,.46,0,'wood')
-    honey=m('Burl walnut face',0x855237,.46,0,'wood')
-    cherry=m('Tobacco redwood',0x603B32,.49,0,'wood')
-    plaster=m('Drab olive limewash',0x4E5542,.90,0,'stone')
-    plaster_sun=m('Soft olive pilasters',0x6C7353,.90,0,'stone')
-    felt=m('Moss billiard wool',0x406F59,.92,0,'cloth')
+    walnut=m('American walnut',0x572915,.44,0,'wood')
+    endwood=m('Black walnut edge',0x27161A,.46,0,'wood')
+    honey=m('Burl walnut face',0x8C4624,.46,0,'wood')
+    plaster=m('Drab olive limewash',0x193542,.90,0,'stone')
+    felt=m('Moss billiard wool',0x146251,.92,0,'cloth')
     rust=m('Oxblood leather',0x71382E,.46,0,'cloth')
     rust_warm=m('Cognac leather wings',0x884939,.50,0,'cloth')
-    brass=m('Old honey brass',0xAC8050,.40,.62,'metal')
-    shade=m('Custard lamp shades',0xFFD08E,.56,0,'plain',.36)
-    pane=m('Steel blue evening glass',0x406379,.42,.22,'glass',.11)
-    pane_clear=m('Rainlit evening glass',0x678097,.57,.07,'glass',.17)
-    sill=m('Aged limestone',0x8C8165,.78,0,'stone')
-    runner=m('Tobacco rug wool',0x715740,.88,0,'cloth')
-    runner_flare=m('Ochre rug border',0x9C7F4B,.93,0,'cloth')
+    brass=m('Old honey brass',0xD89E4B,.40,.62,'metal')
+    shade=m('Custard lamp shades',0xFFAE49,.56,0,'glass',1.6)
+    runner=m('Tobacco rug wool',0x631F25,.88,0,'cloth')
+    runner_flare=m('Ochre rug border',0xB78B49,.93,0,'cloth')
     parchment=m('Drawn book paper',0xA5926D,.86,0,'plain')
-    books=[m(n,c,.78,0,'cloth') for n,c in [('Forest buckram',0x3B5941),('Brick buckram',0x844536),('Inky buckram',0x354B53),('Sand buckram',0xB88A58),('Indigo buckram',0x44406A),('Ochre buckram',0x906E38)]]
-    boards=[m('Oak planks '+str(i+1),c,.67,0,'wood') for i,c in enumerate((0x5A4636,0x664935,0x543E2F,0x75543A))]
+    books=[m(n,c,.78,0,'cloth') for n,c in [('Forest buckram',0x3B5941),('Brick buckram',0x72211C),('Inky buckram',0x354B53),('Sand buckram',0x976020),('Indigo buckram',0x272743),('Ochre buckram',0x67331A)]]
+    boards=[m('Oak planks '+str(i+1),c,.67,0,'wood') for i,c in enumerate((0x412727,0x512C20,0x44241E,0x56301D))]
     def b(label, dims, pos, material, bevel=0):
         return box(label,*pos,*dims,material,bevel=bevel)
 
@@ -54,8 +49,7 @@ def build_walnut_room():
     for x in (-3.82,0,3.82):
         b('Handworked front frieze panel',(3.38,.257,.068),(x,-.747,3.69),honey,.04)
         for dx in (-1.38,1.38):
-            ob=b('Small apron brass intarsia',(.075,.075,.029),(x+dx,-.741,3.731),brass,.008)
-            # Brass pins stay centered on the front panel.
+            b('Small apron brass intarsia',(.075,.075,.029),(x+dx,-.741,3.731),brass)
     for x in (-5.25,5.25):
         for z in (-2.92,2.92):
             b('Apron corner block',(.88,.66,.90),(x,-.92,z),honey,.09)
@@ -98,7 +92,7 @@ def build_walnut_room():
         for j in range(4):
             y=-1.54+j*1.36
             b('Book shelf',(5.94,.134,1.0),(x0,y,back+.79),walnut,.025)
-            b('Shelf brass bead',(5.92,.037,.065),(x0,y+.02,back+1.311),brass,.007)
+            b('Shelf brass bead',(5.92,.037,.065),(x0,y+.02,back+1.311),brass)
             if j==3: continue
             x=x0-2.72
             for idx in range(21):
@@ -111,38 +105,101 @@ def build_walnut_room():
                     b('Peek of paper',(w*.79,.015,.35),(x+w*.52,y+.075+h,z-.032),parchment)
                 x+=w+rand.uniform(.019,.034)
                 if x>x0+2.63:break
-        # Corner lamps sit on real cabinets, not painted onto a background.
         for st in (-1,1):
             x=x0+st*2.9
             b('Shelf upright',(.142,4.7,.98),(x,.72,back+.82),honey,.016)
 
-    # A mullioned evening window anchors the central bay.
-    wx,wz=0,back+.13
-    b('Window recess',(10.85,5.47,.26),(wx,2.14,wz),endwood,.06)
-    for i in range(5):
-        for j in range(2):
-            x=(i-2)*1.92
-            y=.90+j*2.22
-            b('Deep blue pane',(1.82,2.07,.095),(x,y,wz+.18),pane if (i+j)%4 else pane_clear,.016)
-            # Small oblique glazing bars supply relief at room scale.
-            for h in (-.62,.53):
-                b('Thin aged glazing highlight',(1.79,.018,.021),(x,y+h,wz+.238),pane_clear)
-        b('Vertical sash stile',(.16,4.70,.24),((i-2.5)*1.92,2.0,wz+.28),walnut,.025)
-    b('Right sash stile',(.17,4.73,.245),(4.80,2.0,wz+.28),walnut,.025)
-    for y in (-.29,2.01,4.26):
-        b('Horizontal sash rail',(9.75,.16,.24),(0,y,wz+.28),walnut,.028)
-    b('Limestone window sill',(10.65,.23,.62),(0,-.45,wz+.36),sill,.075)
-    b('Stained yew window header',(10.55,.25,.55),(0,4.65,wz+.18),honey,.06)
-    for side in (-1,1):
-        x=5.48*side
-        b('Antique brass wall plaque',(.26,.52,.112),(x,1.30,wz+.38),brass,.055)
-        b('Lamp suspension arm',(.50,.069,.290),(x-side*.13,1.21,wz+.53),brass,.023)
-        b('Ivory sconce lampshade',(.45,.43,.29),(x-side*.24,1.53,wz+.68),shade,.086)
+    # A fanlight looks out over a moonlit lake. The silhouettes and glints
+    # have separate depths behind the leadwork, all inside the wall recess.
+    sky = m('Midnight blue sky',0x254776,kind='glass')
+    mist = m('Haze over the pass',0x426FA2,kind='glass')
+    mountain = m('Distant ridge',0x294368,kind='glass')
+    pine = m('Near ridge',0x132744,kind='glass')
+    snow = m('Ice',0x738FBC,kind='glass')
+    moon = m('Moonlight',0xDEF4FF,kind='glass',e=1.3)
+    lamp_core = m('Luminous silk',0xFFE9A9,kind='glass',e=2.6)
+    def face(name,outline,z,material):
+        return mesh(name,[(x,y,z) for x,y in outline],[tuple(range(len(outline)))],material)
 
-    for x in (-5.15,5.15):
-        point('Warm brass sconce pool',x,1.70,wz+1.25,0xFFD7A1,15,8.4)
-    point('Diffuse cold spill from evening window',0,2.22,wz+1.31,0xC3DBFF,30,15.5)
-    point('Soft gold over walnut joinery',0,3.47,5.5,0xFFD9AB,27,16)
+    rx,ry=4.67,2.73
+    spring=1.13
+    def arch(rise):
+        return [((rx+rise)*cos(i*pi/44),spring+(ry+rise)*sin(i*pi/44)) for i in range(45)]
+
+    face('Arched night sky',[(-rx,-.64),(rx,-.64)]+arch(0),-10.66,sky)
+    face('Lake',[(-rx,-.64),(rx,-.64),(rx,1.17),(-rx,1.17)],-10.63,mist)
+    for i in range(120):
+        x=rand.uniform(-rx+.04,rx-.04)
+        y=rand.uniform(1.18,3.86)
+        if (x/rx)**2+((y-spring)/ry)**2>.99: continue
+        r=rand.uniform(.008,.036)
+        face('Evening star',[(x-r,y),(x,y-r),(x+r,y),(x,y+r)],-10.59,moon)
+    mx,my=1.12,2.52
+    face('Moon',[(mx+.57*cos(i*pi/24),my+.57*sin(i*pi/24)) for i in range(48)],-10.56,moon)
+
+    peaks=[(-rx,1.52),(-4.02,1.17),(-2.1,2.35),(-1.36,1.52),(-.93,1.87),(.40,.82),
+           (2.36,1.64),(2.78,1.49),(3.64,2.09),(rx,1.2)]
+    face('Snow peaks',list(reversed(peaks))+[(-rx,.36),(rx,.36)],-10.48,mountain)
+    for j in [2,4,6,8]:
+        x,y=peaks[j]
+        left,right=peaks[j-1],peaks[j+1]
+        path=[(x,y),((left[0]+x)/2,(left[1]+y)/2),(x-.16,y-.18),(x-.22,y-.33),
+              (x+.045,y-.11),(x+.13,y-.21),(x+.12,y-.11),((right[0]+x)/2,(right[1]+y)/2)]
+        face('Snow field',path,-10.45,snow)
+    for sign in [-1,1]:
+        face('Near ridge',[(sign*x,y) for x,y in [(1.42,.18),(rx,1.17),(rx,-.64),(3.3,-.64)]],-10.39,pine)
+        for j in range(27):
+            x=rand.uniform(1.7,rx-.25)
+            y=(x-1.42)*.30+.14
+            h=rand.uniform(.09,.37)*x
+            if ((x+.15)/rx)**2+((y+h-spring)/ry)**2>.94: h=.62
+            path=[(0,1),(-.1,.56),(-.049,.58),(-.157,.28),(-.09,.32),(-.21,0),
+                  (.21,0),(.09,.32),(.157,.28),(.049,.58),(.1,.56)]
+            face('Fir tree',[(sign*x+u*h,y+v*h) for u,v in path],-10.37+j*.001,pine)
+    for j in range(12):
+        x=mx+rand.uniform(-.27,.27)
+        y=.3-j*.072
+        w=rand.uniform(.08,.5)
+        face('Glint',[(x-w,y),(x,y-.019),(x+w,y),(x,y+.019)],-10.36,snow)
+
+    for rise,z,radius,material in [(.21,-10.13,.30,endwood),(.41,-9.87,.05,honey),(.26,-9.86,.025,brass),
+                                     (-.03,-9.97,.051,brass),(-.29,-10.01,.046,endwood)]:
+        path=[(x,y,z) for x,y in [((rx+rise),-.76)]+arch(rise)+[(-rx-rise,-.76)]]
+        tube('Carved arched cornice',path,radius,material,8)
+    for y in [-.72,1.13]:
+        b('Sash',(9.54,.095,.153),(0,y,-9.95),endwood)
+        b('Brass bead',(9.49,.026,.16),(0,y+.022,-9.92),brass)
+    for i in range(-2,3):
+        x=i*1.75
+        ymax=spring+ry*sqrt(1-(x/rx)**2)
+        b('Mullion',(.11,ymax+.74,.17),(x,(ymax-.74)*.5,-9.92),endwood)
+        b('Brass mullion',(.019,ymax+.72,.042),(x,(ymax-.72)*.5,-9.814),brass)
+    b('Window seat',(10.6,.21,.82),(0,-.78,-9.91),walnut,.055)
+
+    def lamp(x,y,z,scale,standing):
+        # A turned brass foot and spindle support the pleated shade.
+        base=floor if standing else y-1.32*scale
+        neck=y-.46*scale
+        cyl('Lamp standard',x,(base+neck)/2,z,.076*scale,neck-base,brass)
+        for dy,r,h,r2,material in [(0,.49,.12,.48,endwood),(.12,.47,.08,.46,brass),
+                                   (.2,.46,.16,.18,walnut),(.36,.2,.09,.16,brass)]:
+            cyl('Turned foot',x,base+(dy+.5*h)*scale,z,r*scale,h*scale,material,16,r2*scale)
+        for dy,r,h,r2,material in [(-.93,.105,.22,.237,brass),(-.71,.24,.22,.14,walnut),
+                                   (-.55,.16,.11,.23,brass),(-.46,.85,.88,.47,shade),
+                                   (-.47,.86,.065,.845,lamp_core),(-.4,.84,.034,.833,brass),
+                                   (.38,.50,.05,.48,brass),(.43,.45,.04,.39,lamp_core)]:
+            cyl('Silk and brass',x,y+(dy+.5*h)*scale,z,r*scale,h*scale,material,32,r2*scale)
+        for i in range(24):
+            a=2*pi*i/24
+            def edge(r,h):return (x+r*scale*cos(a),y+h*scale,z+r*scale*sin(a))
+            beam('Shade rib',edge(.84,-.40),edge(.49,.39),.013*scale,brass)
+        sphere('Finial',x,y+.51*scale,z,.09*scale,.13*scale,.09*scale,brass,9,5)
+        point('Lamplight',x,y,z,0xFFB55E,35 if standing else 24,9)
+    for side in [-1,1]:
+        lamp(6.4*side,1.5,-5.4,1.22,True)
+        lamp(5.4*side,1.25,-9.3,.78,False)
+        b('Sconce bracket',(.71,.14,1.27),(5.4*side,.16,-9.8),walnut,.04)
+    point('Moonlit window',0,2.5,-8.9,0x6CBFFF,28,15)
     # Padded leather side chairs are set back from the active dice area.
     for s in (-1,1):
         cx,cz=s*8.85,-5.8
@@ -158,5 +215,160 @@ def build_walnut_room():
         for dx in (-.66,-.23,.23,.66):
             for dy in (-.44,.09,.60):
                 b('Antique seat tuft',(.076,.076,.046),(cx+dx,-.91+dy,cz-.775),brass,.021)
+
+    # The rail has a black walnut bolster, two brass beads, diamond
+    # sights and a marquetry spine along its vertical face.
+    def bead(name,w,d,cx,cz,width,y0,y1,m):
+        outer=roundrect(w,d,cx,cz)
+        inner=roundrect(w-width,d-width,cx-width,cz-width)
+        ring(name,outer,inner,y0,y1,m)
+    bead('Inner piping',6.233,3.431,.90,1.19,.035,.42,.432,brass)
+    bead('Leather bolster',6.59,3.737,.92,1.16,.309,.42,.432,endwood)
+    bead('Rounded outer welt',6.609,3.754,.92,1.16,.042,.42,.442,honey)
+    bead('Edge stringing',6.772,3.904,.93,1.17,.027,.335,.381,brass)
+    bead('Burl apron',6.794,3.922,.94,1.18,.066,-.137,.282,honey)
+    bead('Lower shadow rail',6.795,3.924,.94,1.18,.077,-.246,-.135,endwood)
+    bead('Lower stringing',6.80,3.93,.94,1.18,.06,-.155,-.118,brass)
+
+    def lozenge(x,z,w,h):
+        prism('Pearl sight',[(x+w,z),(x,z+h),(x-w,z),(x,z-h)],.432,.445,brass)
+    for s in [-1,1]:
+        for j in range(-4,5):
+            lozenge(j*1.27,s*3.571,.113,.081)
+        for j in range(-2,3):
+            lozenge(s*6.427,j*.99,.083,.119)
+        for x in [2.57,5.71]:
+            b('Apron string',(2.77,.025,.021),(s*(x-1.45),.06,3.93),brass)
+    for x in [-2.73,0,2.73]:
+        for dx in [-.18,0,.18]:
+            w=.168 if dx==0 else .065
+            face('Apron intarsia',[(x+dx+w*.52,.06),(x+dx,.06+w),(x+dx-w*.52,.06),(x+dx,.06-w)],3.948,brass)
+
+    # Wainscoting, cove moldings and gold tooled panels.
+    for side in [-1,1]:
+        for j in range(8):
+            z=-8.91+3.02*j
+            for y,h in [(-1.89,2.21),(2.78,5.4)]:
+                b('Raised wall panel',(.18,h,2.74),(side*13.34,y,z),endwood)
+                b('Recessed field',(.075,h-.14,2.56),(side*13.24,y,z),walnut if y<0 else plaster)
+                for dz in [-1,1]:
+                    b('Stringing',(.025,h-.46,.034),(side*13.187,y,z+dz*1.13),brass)
+            b('Wall post',(.48,9.8,.19),(side*13.39,1.49,z-1.5),honey)
+        b('Side dado bead',(.094,.045,22),(side*13.18,-.525,-1.75),brass)
+        b('Breakfront cornice',(6.32,.26,1.29),(side*9.51,2.91,back+.84),walnut,.058)
+        b('Cornice bead',(6.17,.045,1.32),(side*9.51,2.76,back+.84),brass)
+        b('Cornice crown',(6.42,.09,1.42),(side*9.51,3.06,back+.84),honey,.022)
+        for j in range(16):
+            b('Dentil',(.23,.18,.24),(side*(6.61+j*.386),2.64,back+1.354),honey)
+        for j in range(3):
+            x=side*(.91+j*1.712)
+            b('Under-window field',(1.63,1.94,.13),(x,-2.03,-10.068),walnut)
+            b('Recessed burl panel',(1.43,1.79,.13),(x,-2.03,-9.992),honey)
+            b('Inset field',(1.36,1.72,.09),(x,-2.03,-9.942),endwood)
+        # Triple Art Deco rays end at a held-open curtain.
+        for j in range(3):
+            x=side*(4.64+j*.25)
+            b('Brass wall ray',(.052,3-j*.62,.06),(x,4.44,-10.67),brass)
+        for i in range(7):
+            x=side*(4.99+.16*i)
+            path=[(x,-.62,-9.80),(side*(5.19+.133*i),1,-9.92),
+                  (side*(4.53+.22*i),3.64,-9.8),(side*(4.41+.24*i),6.28,-9.79)]
+            tube('Pleated silk drape',path,.165,rust if i%2 else runner,8)
+
+    # Brass cachepots and long folded leaves with a curling central rib.
+    foliage=[m('Jade',0x1F492A),m('Laurel',0x396836),m('Bay',0x6C852E),m('Lime',0x92AB3F)]
+    def plant(x,base,z,s,leaves):
+        def pot(y,r,h,r2,m):
+            cyl('Footed planter',x,base+s*(y+h*.5),z,r*s,h*s,m,16,r2*s)
+        pot(0,.47,.11,.54,brass)
+        pot(.11,.54,.84,.72,endwood)
+        pot(.33,.62,.31,.688,honey)
+        pot(.89,.752,.119,.753,brass)
+        pot(1,.733,.04,.737,walnut)
+        for i in range(leaves):
+            a=i*2.3999
+            reach=rand.uniform(1.15,2.08)
+            height=rand.uniform(1.5,3.55)
+            bend=rand.uniform(.15,.84)
+            if i%3==0:
+                reach*=.62
+                height+=.61
+                bend*=.59
+            halfwidth=rand.uniform(.19,.37)
+            vs=[]
+            for u in range(7):
+                t=u/6
+                r=.28+reach*t
+                y=1+height*(1-(1-t)**2)-bend*t**3
+                w=halfwidth*(sin(pi*t)**.68 if u not in (0,6) else .005)
+                for k in [-1,0,1]:
+                    vs.append((x+s*(r*cos(a)-k*w*sin(a)),base+s*(y-abs(k)*w*.48),z+s*(r*sin(a)+k*w*cos(a))))
+            color=rand.randrange(3)
+            for k in range(2):
+                mesh('Arched leaf',vs,[(j+k,j+k+1,j+k+4,j+k+3) for j in range(0,18,3)],foliage[color+k],True)
+    plant(-10.66,floor,-2.14,1.32,40)
+    plant(11.58,floor,-6.32,1.19,34)
+    plant(-7.41,3.12,-9.74,.46,17)
+    plant(11.33,3.12,-9.74,.62,19)
+
+    # A reading table, with a porcelain cup of tea and a stack of novels.
+    china=m('Porcelain',0xE6C591,.25)
+    def reading_table(x,z):
+        for y,r,h,r2,material in [(-3.31,1.12,.14,.95,endwood),(-3.2,.87,.1,.86,brass),
+              (-2.86,.82,.61,.23,walnut),(-1.82,.215,1.62,.215,endwood),
+              (-1.37,.29,.18,.315,brass),(-1.07,.28,.46,.83,walnut),
+              (-.87,1.46,.28,1.61,endwood),(-.734,1.664,.066,1.66,brass),
+              (-.63,1.694,.149,1.662,walnut),(-.55,1.51,.018,1.51,honey)]:
+            cyl('Reading table',x,y,z,r,h,material,32,r2)
+        for j,theta in enumerate((.24,.038,-.164)):
+            xx=x+.49
+            zz=z-.31
+            for dy,w,h,d,material in [(0,1.36,.05,1.09,books[j]),(.136,1.35,.218,1,parchment),
+                                      (.266,1.36,.05,1.09,books[j])]:
+                box('Closed book',xx,-.52+j*.291+dy,zz,w,h,d,material,.014,theta)
+            for offset,w,material in [(0,1.36,books[j]),(-.57,.034,brass),(.4,.034,brass),(.46,.034,brass)]:
+                box('Bound spine',xx+offset*cos(theta)-.5*sin(theta),-.39+j*.291,
+                    zz-offset*sin(theta)-.5*cos(theta),w,.268,.114 if offset else .09,material,0,theta)
+        x-=.65
+        z+=.437
+        for y,r,h,r2,material in [(-.5,.47,.05,.612,china),(-.465,.614,.025,.61,brass),(-.45,.55,.012,.56,china),
+                                 (-.374,.21,.22,.42,china),(-.171,.42,.205,.45,china),
+                                 (-.066,.46,.03,.46,brass),(-.048,.39,.014,.39,endwood)]:
+            cyl('Tea service',x,y,z,r,h,material,24,r2)
+        tube('Handle',[(x+(.4+.26*sin(i*pi/12)),-.247+.144*cos(i*pi/12),z) for i in range(13)],.038,china)
+    reading_table(9.128,-.7)
+
+    # Diamond motifs and concentric woven bands in the rug.
+    for size in [0,.17,.98,1.18]:
+        w,d=7.85-size,5.1-size
+        for s in [-1,1]:
+            b('Selvage',(.057,.015,2*d),(w*s,floor+.081,-.55),runner_flare)
+            b('Selvage',(2*w,.015,.063),(0,floor+.081,-.55+s*d),runner_flare)
+    for s in [-1,1]:
+        def pattern(x,z):
+            for w,m,h in [(.32,runner_flare,.091),(.24,runner,.10),(.087,runner_flare,.109)]:
+                face_xz=[(x+w,floor+h,z),(x,floor+h,z-w),(x-w,floor+h,z),(x,floor+h,z+w)]
+                mesh('Woven diamond',face_xz,[(0,1,2,3)],m)
+        for j in range(-10,11):pattern(.725*j,s*4.528-.55)
+        for j in range(-5,6):pattern(s*7.27,.74*j-.55)
+
+    # Tall viewports see the upper wall and a stepped pendant above the
+    # table. Its nested glass drums catch a warm light through the fretwork.
+    for y,r,h,r2,material in [
+        (10.42,.062,3,.062,brass),(11.26,.18,.24,.46,walnut),
+        (9.35,.28,.27,.11,brass),(9.08,1.89,.31,.23,endwood),
+        (8.92,1.91,.11,1.91,brass),(8.68,1.81,.38,1.83,shade),
+        (8.45,1.87,.11,1.87,brass),(8.28,1.37,.29,1.38,lamp_core),
+        (8.12,1.41,.087,1.43,brass),(8,.63,.22,1.28,shade),(7.88,.69,.105,.69,endwood),
+        (7.78,.08,.18,.32,brass)]:
+        cyl('Tiered pendant',0,y,-3,r,h,material,32,r2)
+    for j in range(24):
+        a=j*pi/12
+        def arm(r,y):
+            return (r*cos(a),y,-3+r*sin(a))
+        if j%4==0:
+            beam('Harp',arm(.19,10.54),arm(1.76,9.01),.043,brass)
+        beam('Fret',arm(1.845,8.47),arm(1.845,8.88),.064,brass)
+        beam('Fret',arm(1.385,8.12),arm(1.385,8.45),.04,endwood)
 
 build_walnut_room()

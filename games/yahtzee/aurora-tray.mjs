@@ -1,5 +1,5 @@
 
-import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-blender1";
+import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-studio1";
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
@@ -35,16 +35,21 @@ function unpack([v,i]){
 const [ivoryBody,pipWells]=ivoryMesh.map(unpack);
 function resin(){
   const m=new T.MeshPhysicalMaterial({
-    color:0xc99357,roughness:.25,ior:1.49,clearcoat:.91,clearcoatRoughness:.22,
-    envMapIntensity:.78,sheen:.18,sheenColor:new T.Color(0xffd69b),sheenRoughness:.50,
+    color:0xc99357,roughness:.25,ior:1.49,clearcoat:.91,clearcoatRoughness:.14,
+    envMapIntensity:1.15,sheen:.18,sheenColor:new T.Color(0xffd69b),sheenRoughness:.50,
   });
   // Amber casting has faint subsurface variations and hairline polish, not a flat solid fill.
   const skinStyle={value:0};
   m.userData.skinStyle=skinStyle;
   m.onBeforeCompile=shader=>{
     shader.uniforms.skinStyle=skinStyle;
-    shader.vertexShader='varying vec3 vResin;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvResin=position;');
-    shader.fragmentShader='varying vec3 vResin;\nuniform float skinStyle;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    const varyings='varying vec3 vResin; varying float vHeight;\n';
+    shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vResin=position;
+      vHeight=(modelMatrix*vec4(position,1.)).y;
+    `);
+    shader.fragmentShader=varyings+'uniform float skinStyle;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float grain = sin(vResin.x*46.0+sin(vResin.y*21.0+vResin.z*17.0)*1.4)*sin(vResin.z*43.0+vResin.y*31.0);
       float clouds = sin(vResin.x*7.0+sin(vResin.y*6.0)*1.2+vResin.z*9.0)*sin(vResin.y*5.0-vResin.z*4.0);
@@ -87,21 +92,47 @@ function resin(){
       #include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+grain*.018+clouds*.025,.12,.46);
     `).replace('#include <opaque_fragment>',`
-      // Ink must stay legible even when a face points at the bright window.
-      // The polished bevel keeps its real highlights; the flat panels are
-      // satin and use controlled diffuse light instead of a white reflection.
-      float panel=1.0-smoothstep(.454,.507,center);
-      float soft=.71+.26*max(0.,dot(normal,normalize(vec3(-.24,.82,.52))));
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb*soft,panel*.985);
+      // Retain strong reflections on the bevel only. Give the satin panels
+      // a diffuse floor so pips stay legible even in shadow or mid-spin.
+      vec3 n=inverseTransformDirection(normal,viewMatrix);
+      float panel=1.0-smoothstep(.448,.509,center);
+      float key=max(0.,dot(n,normalize(vec3(-.48,.85,.16))));
+      float top=smoothstep(.5,1.,n.y);
+      vec3 satin=diffuseColor.rgb*(.43 + .73*key + .16*top);
+      if(skinStyle==0.0){
+        // Amber scatters light near thin edges, with a whiter reflection
+        // on the face aimed at the overhead softbox.
+        satin *= mix(vec3(1.16,.88,.66),vec3(1.34,1.47,1.75),top);
+        satin += vec3(.12,.067,.024)*(.52*smoothstep(.24,.46,center)+top);
+      }
+      outgoingLight=mix(outgoingLight,satin+min(outgoingLight,vec3(.85))*.15,panel);
+      // Soft contact occlusion and green felt bounce die away on lift.
+      outgoingLight*=mix(vec3(.49,.57,.51),vec3(1.),smoothstep(.0,.51,vHeight));
       #include <opaque_fragment>
     `);
   };
   return m;
 }
 const enamel=new T.MeshBasicMaterial({color:0x161414,toneMapped:false});
+// Actual concave pip normals carry a small satin glint. Bound its intensity
+// so neither black ink nor pale enamel can disappear into the resin.
+enamel.onBeforeCompile=shader=>{
+  const varying='varying vec3 vBowl;\n';
+  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vBowl=normalMatrix*normal;
+  `);
+  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 n=normalize(vBowl);
+    float light=max(0.,dot(n,normalize(vec3(-.44,.53,.72))));
+    outgoingLight*=.56+.44*light;
+    outgoingLight+=vec3(.09,.067,.045)*pow(light,16.);
+    #include <opaque_fragment>
+  `);
+};
 function solidDice(){
   const group=new T.Group(),die=new T.Mesh(ivoryBody,resin());
-  const pips=new T.Mesh(pipWells,enamel.clone());
+  const pips=new T.Mesh(pipWells,enamel);
   die.castShadow=die.receiveShadow=true;pips.receiveShadow=true;
   group.add(die,pips);group.scale.setScalar(size/1.15);
   return {group,die,pips,finish:'idle'};
@@ -448,7 +479,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
   const cubes=positions.map((x,i)=>{
     const d=solidDice();d.group.userData.dieIndex=i;scene.add(d.group);
     const sm=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.48});
-    const shadow=new T.Mesh(new T.PlaneGeometry(size*1.13,size*1.08),sm);
+    const shadow=new T.Mesh(new T.PlaneGeometry(size*1.88,size*1.77),sm);
     shadow.rotation.x=-Math.PI/2;shadow.position.set(x,.014,.2);scene.add(shadow);
     const marker=new T.Mesh(new T.RingGeometry(size*.513,size*.556,36),new T.MeshBasicMaterial({color:0xffd184,side:T.DoubleSide}));
     marker.rotation.x=-Math.PI/2;marker.position.set(x,.024,holdZ);marker.visible=false;scene.add(marker);
@@ -493,9 +524,9 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     // table and dice in the same perspective projection.
     cam.position.set(0,10.92,14.53);cam.lookAt(0,.98,.36);
     applyLook(id,skinId);
-    resize();
+    // On first reveal the game supplies the saved poses and draws the frame.
+    if(revealed)resize();else reveal();
     if(previous)discardBlenderRoom(previous);
-    reveal();
   }
   function reveal(){
     if(revealed)return;
@@ -505,7 +536,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     if(revealed||dead)return;
     ++modelRequest;
     if(queuedModel){discardBlenderRoom(queuedModel.group);queuedModel=null;}
-    resize();reveal();
+    reveal();
   }
   function applyLook(roomId,skinId){
     const next=applyThemeVariables(stage,roomId,skinId);
@@ -539,7 +570,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     }
     onLook?.(next.room.id,next.skin.id);
   }
-  function resize(){
+  function resize(redraw=true){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
     const ratio=w/h;const span=Math.max(8.58,4.27*ratio);
     const box=stage.getBoundingClientRect();
@@ -567,9 +598,10 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     if(ww!==cssW||hh!==cssH||Math.abs(nextDpr-dpr)>.03){
       cssW=ww;cssH=hh;dpr=nextDpr;renderer.setPixelRatio(dpr);renderer.setSize(ww,hh,false);
     }
-    renderer.render(scene,cam);
+    if(redraw)draw();
   }
-  function draw(){if(!dead)renderer.render(scene,cam);}
+  // Avoid compiling the hidden fallback scene before the room has loaded.
+  function draw(){if(!dead&&(model||revealed))renderer.render(scene,cam);}
   const ro=new ResizeObserver(resize);ro.observe(stage);
   let resizeFrame=0;
   function queueResize(){
@@ -583,7 +615,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     d.shadow.position.set(x+.034+lift*.065,model?.001:-.016,z-.03-lift*.061);
     // Widen and soften the felt shadow with height, but don't let it
     // disappear at the apex. The key light's cast shadow also stays live.
-    d.shadow.material.opacity=.60/(1+lift*1.8);
+    d.shadow.material.opacity=.92/(1+lift*2.5);
     d.shadow.scale.setScalar(1+lift*.7);
   }
   const landedZ=[-.15,.23,-.22,.33,-.08];
@@ -629,7 +661,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     // The same shadow pass follows the spinning geometry through flight,
     // impact and rest. The existing adaptive motion density applies to the
     // color buffer, not to when shadows are allowed to appear.
-    rolling=true;flightScale=1;
+    rolling=true;
     resize();
     stage.dataset.animationFrames="0";
     stage.dataset.presentation="webgl";
@@ -644,7 +676,11 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
         // the controls indefinitely. Only slow devices lower motion density;
         // the stationary high-resolution render is unchanged.
         slowFrames=gap>58?slowFrames+1:Math.max(0,slowFrames-1);
-        if(slowFrames>=3&&flightScale===1){flightScale=.76;resize();}
+        const density=gap>180?.55:slowFrames>=3?.76:1;
+        if(density<flightScale){
+          flightScale=density;
+          resize(false);
+        }
         elapsed=Math.max(elapsed+Math.min(115,gap),stamp-started-1050);
         stage.dataset.animationFrames=String(++frames);
         const fraction=Math.min(1,elapsed/duration), index=fraction*(count-1), lo=Math.floor(index),hi=Math.min(count-1,lo+1),t=index-lo;
@@ -658,7 +694,11 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
           locate(d,p[from]+t*(p[to]-p[from]),p[from+1]+t*(p[to+1]-p[from+1]),p[from+2]+t*(p[to+2]-p[from+2]));
         }
         draw();
-        if(fraction<1)raf=requestAnimationFrame(tick);else finish();
+        if(fraction<1)raf=requestAnimationFrame(tick);
+        else{
+          if(!slowFrames)flightScale=Math.min(1,flightScale+.1);
+          finish();
+        }
       };
       raf=requestAnimationFrame(tick);
     });

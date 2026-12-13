@@ -190,7 +190,8 @@ export async function makeSprite(track,finish="ivory",skinId){
   // Bound temporary decoded sheets during a five-die throw. The final pose is vector.
   const density=2;
   canvas.width=cols*TILE*density;canvas.height=rows*TILE*density;
-  const ctx=canvas.getContext("2d");
+  // This temporary sheet is read back to PNG, never drawn to the screen.
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
   if(!ctx)return null;
   ctx.scale(density,density);
   const skin=skinFor(skinId);
