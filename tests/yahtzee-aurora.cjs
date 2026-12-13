@@ -76,6 +76,9 @@ async function proof(page,path){
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
       }
+      // The saved-game gate intentionally paints a neutral first frame.
+      // A fresh lobby should still have its illustrated Walnut backdrop.
+      await page.locator('#lobby:not([hidden])').waitFor({state:'visible',timeout:15000});
       const backdrop=await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage);
       assert.match(backdrop,/walnut\.webp/,mode+' expected the Walnut room scene');
       assert.match(await page.title(),/The Walnut Room/);
