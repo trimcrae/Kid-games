@@ -7,9 +7,9 @@
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <link rel="icon" href="art/dice.webp">
 <title>Yahtzee • Christmas Parlor</title>
-<link rel="stylesheet" href="aurora.css?v=20261213-living1">
+<link rel="stylesheet" href="aurora.css?v=20261213-bonus1">
 <link rel="stylesheet" href="themes.css?v=20261213-clear2">
-<script type="module" src="aurora.mjs?v=20261213-pasture1"></script>
+<script type="module" src="aurora.mjs?v=20261213-bonus1"></script>
 </head>
 <body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
@@ -126,6 +126,7 @@
   <header class="sheet-head"><div><p class="eyebrow" id="score-player"></p><h2 id="card-title">Scorecard</h2></div>
     <div id="score-dice" role="img"></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
   <p id="score-hint"></p>
+  <button type="button" id="bonus-score" hidden></button>
   <div class="score-cols">
     <section><h3>Numbers</h3><div id="upper"></div><progress id="bonus" aria-label="Points toward numbers bonus" max="63"></progress><p class="mini" id="upper-status"></p></section>
     <section><h3>Combinations</h3><div id="lower"></div><p class="mini" id="extra-status"></p></section>
@@ -149,7 +150,7 @@
       <li><strong>Keep</strong> dice by tapping them. Tap again in the rack to release. You can roll up to three times each turn.</li>
       <li><strong>Score</strong> by choosing a category on the scorecard. Each one can only be used once, even if you score zero.</li>
     </ol>
-    <p>Five matching dice make a <strong>Yahtzee</strong> worth 50 points. Reach 63 in Numbers for a 35-point bonus.</p>
+    <p>Five matching dice make a <strong>Yahtzee</strong> worth 50 points. Once you score 50 there, each extra Yahtzee adds 100 points when you score the turn. Reach 63 in Numbers for a 35-point bonus.</p>
   </form>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
