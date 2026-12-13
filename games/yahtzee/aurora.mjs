@@ -243,7 +243,7 @@ for(const [key,name,detail] of categories){
       save(bestSlot,String(best));
     }
     if(sheet.open)sheet.close();
-    persist(); render(result.name+" scored "+result.points+" in "+name+(result.bonus?" (+100 bonus).":"."));
+    persist(); render(result.name+" scored "+result.points+" in "+name+(result.bonus?" + 100 Yahtzee bonus = "+(result.points+result.bonus)+" points!":"."));
     (done()?by("again"):state.handoff?pass:rollButton).focus({preventScroll:true});
   });
 }
@@ -259,6 +259,12 @@ function names(){
     label.append(input); target.append(label);
   }
 }
+by("bonus-score").addEventListener("click",()=>{
+  if(!state||shuffling||!state.rolls)return;
+  const next=choices(state.dice,state.players[state.active].scores);
+  const keys=Object.keys(next.points);
+  if(next.bonus&&keys.length===1)entries.get(keys[0]).b.click();
+});
 function done(){return state.turns===13*state.players.length;}
 function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
@@ -285,9 +291,9 @@ function render(message=""){
   rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
   scoreOpen.disabled=shuffling;
   roomChoice.disabled=by("next-room").disabled=by("previous-room").disabled=shuffling;
-  const scoreNow=ready&&(state.rolls>=3||state.held.every(Boolean));
+  const scoreNow=ready&&(next.bonus||state.rolls>=3||state.held.every(Boolean));
   scoreOpen.classList.toggle("primed",scoreNow);
-  scoreOpen.textContent=scoreNow?"Score this roll":"Scorecard";
+  scoreOpen.textContent=next?.bonus?"Score +100":scoreNow?"Score this roll":"Scorecard";
   rounds.forEach((bar,i)=>{
     bar.classList.toggle("done",end||i<round-1);
     bar.classList.toggle("current",!end&&i===round-1);
@@ -300,6 +306,17 @@ function render(message=""){
     by("score-dice").setAttribute("aria-label","Rolled "+state.dice.join(", "));
   }
   by("score-hint").textContent=end?"Final standings below":ready?"Choose a score to end your turn":"Roll to preview points";
+  const award=by("bonus-score"), hint=by("score-hint");
+  award.hidden=true;
+  hint.classList.toggle("has-bonus",Boolean(next?.bonus));
+  if(next?.bonus){
+    const keys=Object.keys(next.points),key=keys[0];
+    hint.textContent="Yahtzee bonus! +100 points";
+    if(keys.length===1){
+      award.textContent="Score "+entries.get(key).name+" · "+next.points[key]+" + 100 = "+(next.points[key]+next.bonus);
+      award.hidden=false;
+    }else hint.textContent+=" with any highlighted score.";
+  }
   by("dice-info").textContent=shuffling?(motion?.waiting?"Setting up the roll":"Dice in motion"):(state.rolls?state.held.filter(Boolean).length+" held · ":"")+left+" "+(left===1?"roll":"rolls")+" left";
   by("live-total").textContent=end?high:total(player).total;
   by("restart").disabled=shuffling;
@@ -316,14 +333,14 @@ function render(message=""){
   for(const [key,{b,value,name}] of entries){
     const filled=Object.hasOwn(player.scores,key);
     const legal=next&&Object.hasOwn(next.points,key);
-    b.disabled=filled||!legal; b.classList.toggle("filled",filled); b.classList.toggle("positive",Boolean(legal&&next.points[key]>0));
-    value.textContent=filled?String(player.scores[key]):legal?String(next.points[key]):"—";
+    b.disabled=filled||!legal; b.classList.toggle("filled",filled); b.classList.toggle("positive",Boolean(legal&&(next.points[key]>0||next.bonus)));
+    value.textContent=filled?String(player.scores[key]):legal?String(next.points[key])+(next.bonus?" + 100":""):"—";
     b.setAttribute("aria-label",name+(filled?", scored "+value.textContent:legal?", score "+value.textContent:""));
   }
   const subtotal=total(player);
   by("bonus").value=subtotal.upper;
   by("upper-status").textContent=subtotal.upper+" / 63 · "+(subtotal.upperBonus?"35-point bonus earned!":"Earn 35 bonus points at 63");
-  by("extra-status").textContent="Extra Yahtzee bonus: "+player.extras+" points.";
+  by("extra-status").textContent="Yahtzee bonuses · "+player.extras+" points";
   by("totals").replaceChildren(...outcome.map((p,i)=>{
     const li=document.createElement("li"), who=document.createElement("span"), points=document.createElement("strong");
     const active=!end&&i===state.active;

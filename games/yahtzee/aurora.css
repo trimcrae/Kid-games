@@ -489,3 +489,9 @@ body:not(.at-entrance) .game.opening .console{background:none;box-shadow:none;bo
 .die .tile,#score-dice .tile{border-radius:23%;box-shadow:0 2px 0 var(--skin-edge),0 5px 7px #0007,inset 1px 1px 2px #fff8,inset -2px -2px 3px #29100032}
 .die .tile i.on,#score-dice .tile i.on{box-shadow:inset 0 1px 1px #2110057a,0 1px 0 #fff6}
 body[data-yahtzee-room=minecraft] .die .tile{box-shadow:0 0 9px #61ffeb85,inset 0 0 3px #dafffa,0 2px 0 var(--skin-edge)}
+
+#score-hint.has-bonus,#bonus-score{font-weight:900;font-size:.98rem;text-align:center}
+#score-hint.has-bonus{color:#174636;margin-bottom:6px}
+#bonus-score{width:100%;background:#125642;color:#fff3cc;border:1px solid #08382d;border-radius:10px;margin-bottom:12px}
+#score-hint.has-bonus~.score-cols .slot.positive strong{white-space:nowrap}
+#extra-status{font-weight:850;color:#174636}
