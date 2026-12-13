@@ -1,16 +1,52 @@
-import {roomMotion} from "./room-motion.mjs?v=20261213-pasture1";
+import {recordTable,showLeaderboard} from "./leaderboard.mjs?v=20261213-players1";
+import {roomMotion} from "./room-motion.mjs?v=20261213-players1";
 import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
 import {categories,startGame,roll,choices,total,claimBonus,score,loadGame} from "./rules.mjs?v=20261213-bonus2";
-import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-winter1";
+import {lodgeSound} from "./sound.mjs?v=20261213-players1";
+import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-players1";
 
 import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
 
 const by=id=>document.getElementById(id);
-const slot="mcrae-arcade-yahtzee-v1", bestSlot=slot+"-best";
+const gameKey="mcrae-arcade-yahtzee-v1", bestSlot=gameKey+"-best";
 function read(k){try{return localStorage.getItem(k);}catch{return null;}}
 function save(k,v){try{localStorage.setItem(k,v);}catch{/* play still works */}}
 function drop(k){try{localStorage.removeItem(k);}catch{/* optional storage */}}
+// The arcade's Everybody selection keeps the original, unowned save.
+// A nickname belongs to the game and never changes which profile owns it.
+const profiles=["Jeannie","Cory","Ellie","Kieran","Shannon","Tristan"];
+function arcadePlayer(){
+  const kid=read("arcade.kid");
+  return profiles.find(name=>name.toLowerCase()===kid)??"";
+}
+const profile=arcadePlayer();
+const profileSlot=profile?gameKey+"-"+profile.toLowerCase():gameKey;
+let slot=profileSlot;
+// An existing table predates profile saves. Keep it available on this
+// device, even when an in-progress game is refreshed after the update.
+const shared=profile&&loadGame(read(gameKey));
+if(shared&&(shared.turns||shared.rolls)&&shared.turns<shared.players.length*13){
+  const resume=by("resume-shared");
+  resume.hidden=false;
+  resume.addEventListener("click",()=>{
+    const url=new URL(location.href);
+    url.searchParams.set("shared","1");
+    location.replace(url);
+  });
+  if(new URL(location.href).searchParams.get("shared")==="1")slot=gameKey;
+}
+function checkProfile(){
+  if(arcadePlayer()!==profile){
+    const url=new URL(location.href);
+    url.searchParams.delete("shared");
+    location.replace(url);
+  }
+}
+// Back/forward navigation can restore the previous player's live page.
+window.addEventListener("pageshow",checkProfile);
+window.addEventListener("storage",event=>{
+  if(event.key==="arcade.kid"||event.key===null)checkProfile();
+});
 let state=loadGame(read(slot)), best=Math.max(0,Number(read(bestSlot))||0);
 // Opening rolls saved by earlier versions can arrive in arbitrary order.
 if(state?.rolls===1){
@@ -20,14 +56,14 @@ if(state?.rolls===1){
 }
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
-const sound=lodgeSound(), soundButton=by("sound"), stage=by("stage"), canvas=by("scene");
+const sound=lodgeSound(), stage=by("stage"), canvas=by("scene");
 let stageReady=false, startupTimer=null, flat=false, flatRoom=null, still=null, stillMotion=null;
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
 const roomChoice=by("room-choice"),skinLabel=by("skin-current");
 // Older builds saved Walnut even when the player never chose a room.
 // Carry other selections forward and remember future Walnut choices too.
-const roomKey=slot+"-chosen-room";
-const previousRoom=read(slot+"-room");
+const roomKey=gameKey+"-chosen-room";
+const previousRoom=read(gameKey+"-room");
 const savedRoom=read(roomKey)??(previousRoom==="walnut"?null:previousRoom);
 const linkRoom=new URL(location.href).searchParams.get("room");
 const validRoom=id=>ROOM_OPTIONS.some(o=>o.id===id);
@@ -40,7 +76,7 @@ function warmLobby(){
     if(state||tray||document.hidden)return;
     prepareRoom(roomId);
     // Fetch and parse the renderer without starting a WebGL context.
-    import("./aurora-tray.mjs?v=20261213-pasture1").catch(()=>{});
+    import("./aurora-tray.mjs?v=20261213-players1").catch(()=>{});
   },180);
 }
 let skinId=skinForRoom(roomId).id;
@@ -48,6 +84,7 @@ function fillLooks(select,options){
   for(const {id,label} of options) select.add(new Option(label,id));
 }
 function showLook(id,skin){
+  if(state&&!settings.open)sound.setRoom(id);
   document.body.dataset.yahtzeeRoom=id;
   applyThemeVariables(stage,id,skin);
   if(flat)loadStill(id);
@@ -97,16 +134,22 @@ const sheet=by("score-dialog"), settings=by("settings"), scoreOpen=by("score-ope
 const composited=()=>!tray;
 scoreOpen.addEventListener("click",()=>{if(!shuffling)sheet.showModal();});
 by("end-score").addEventListener("click",()=>sheet.showModal());
+for(const id of ["leaders","leaders-settings","end-leaders"]){
+  by(id).addEventListener("click",()=>showLeaderboard(state));
+}
 by("score-close").addEventListener("click",()=>sheet.close());
 settingsOpen.addEventListener("click",()=>settings.showModal());
 by("select-room").addEventListener("click",()=>{
   settings.showModal();
   roomChoice.focus();
 });
-by("edit").addEventListener("click",()=>by("players").showModal());
+for(const id of ["edit","edit-turn","edit-settings"])by(id).addEventListener("click",editNames);
 by("help").addEventListener("click",()=>by("instructions").showModal());
 by("settings-close").addEventListener("click",()=>settings.close());
-settings.addEventListener("close",()=>tray?.setTheme(roomId,skinId));
+settings.addEventListener("close",()=>{
+  if(tray)tray.setTheme(roomId,skinId);
+  else if(state)sound.setRoom(roomId);
+});
 for(const dialog of document.querySelectorAll("dialog")){
   dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
 }
@@ -118,15 +161,45 @@ function diceTile(cube){
   };
 }
 const previewFaces=diceTile(by("score-dice"));
+const quick=by("quick-sound");
 function setSoundLabel(){
-  const quick=by("quick-sound");
-  quick.setAttribute("aria-pressed", String(sound.enabled));
+  quick.setAttribute("aria-pressed",String(sound.enabled));
   quick.title=sound.enabled?"Mute sound":"Enable sound";
-  soundButton.textContent=sound.enabled?"Sound on":"Sound off";
-  soundButton.setAttribute("aria-pressed",String(sound.enabled));
+  by("sound").setAttribute("aria-pressed",String(sound.sfx));
+  by("music").setAttribute("aria-pressed",String(sound.music));
 }
-setSoundLabel();soundButton.addEventListener("click",()=>{sound.set(!sound.enabled);setSoundLabel();sound.lock(true);});
-by("quick-sound").addEventListener("click",()=>soundButton.click());
+setSoundLabel();
+quick.addEventListener("click",()=>{sound.set(!sound.enabled);setSoundLabel();});
+by("sound").addEventListener("click",()=>{sound.toggle("sfx");setSoundLabel();sound.lock(true);});
+by("music").addEventListener("click",()=>{sound.toggle("music");setSoundLabel();});
+// A resumed table may open before the browser allows any audio.
+document.addEventListener("click",()=>{if(state)sound.prepare();});
+
+const full=by("fullscreen"),fullOption=by("fullscreen-option");
+if(document.fullscreenEnabled||document.webkitFullscreenEnabled){
+  const root=document.documentElement;
+  const isFull=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+  function updateFull(){
+    const label=isFull()?"Exit full screen":"Full screen";
+    full.hidden=fullOption.hidden=false;
+    full.title=fullOption.textContent=label;
+    full.setAttribute("aria-label",label);
+    full.classList.toggle("expanded",isFull());
+  }
+  async function toggleFull(){
+    if(settings.open)settings.close();
+    try{
+      if(isFull())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+      else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+    }catch{
+      full.title="Full screen is unavailable in this browser";
+    }
+  }
+  updateFull();
+  for(const event of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(event,updateFull);
+  full.addEventListener("click",toggleFull);
+  fullOption.addEventListener("click",toggleFull);
+}
 function releaseStage(){
   if(stageReady)return;
   stageReady=true;
@@ -162,7 +235,7 @@ function loadTray(){
   // Prefer a brief neutral loading state to showing the legacy tray and
   // replacing it on every cold reload. Slow or offline loads still fail open.
   startupTimer=setTimeout(flatMode,9000);
-  import("./aurora-tray.mjs?v=20261213-pasture1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-players1").then(({makeTray})=>{
     if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
@@ -238,6 +311,7 @@ for(const [key,name,detail] of categories){
     if(!result)return;
     settledPose=null;
     sound.score(result.bonus>0 || (key==="yahtzee"&&result.points===50));
+    if(done())recordTable(state);
     if(done()&&state.players.length===1){
       best=Math.max(best,total(state.players[0]).total);
       save(bestSlot,String(best));
@@ -247,18 +321,54 @@ for(const [key,name,detail] of categories){
     (done()?by("again"):state.handoff?pass:rollButton).focus({preventScroll:true});
   });
 }
-function names(){
-  const target=by("names"), kept=[...target.querySelectorAll("input")].map(x=>x.value);
-  target.replaceChildren();
-  const n=Number(setup.elements.players.value);
-  by("edit").querySelector("span").textContent=n===1?"Player name":"Player names";
-  for(let i=0;i<n;i++){
-    const label=document.createElement("label"),input=document.createElement("input");
-    label.textContent="Player "+(i+1)+" name"; input.maxLength=24; input.autocomplete="off";
-    input.placeholder=n===1?"You":"Player "+(i+1); input.value=kept[i]??"";
-    label.append(input); target.append(label);
-  }
+const players=by("players"), nameFields=by("names");
+let lobbyNames=[profile];
+function defaultName(i,n){
+  if(i===0&&profile)return profile;
+  return n===1?"You":"Player "+(i+1);
 }
+function roster(){
+  const n=Number(setup.elements.players.value);
+  return Array.from({length:n},(_,i)=>lobbyNames[i]||defaultName(i,n));
+}
+function showRoster(){
+  const names=roster();
+  by("roster").textContent=names.join(" · ");
+  by("edit-label").textContent=names.length===1?"Edit name":"Edit names";
+}
+function editNames(){
+  if(shuffling)return;
+  if(settings.open)settings.close();
+  const names=state?state.players.map(p=>p.name):roster();
+  by("names-title").textContent=names.length===1?"Player name":"Player names";
+  nameFields.replaceChildren(...names.map((name,i)=>{
+    const label=document.createElement("label"),input=document.createElement("input");
+    label.textContent="Player "+(i+1)+" name";
+    input.maxLength=24;input.autocomplete="off";
+    input.placeholder=defaultName(i,names.length);
+    input.value=state?name:lobbyNames[i]??"";
+    input.autofocus=i===(state?.active??0);
+    label.append(input);
+    return label;
+  }));
+  players.showModal();
+  nameFields.querySelector("input[autofocus]").select();
+}
+by("cancel-names").addEventListener("click",()=>players.close());
+by("name-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const inputs=[...nameFields.querySelectorAll("input")];
+  if(state){
+    // Only change the labels. Scores, held dice and the current turn stay put.
+    inputs.forEach((input,i)=>{state.players[i].name=input.value.trim()||input.placeholder;});
+    if(done())recordTable(state);
+    persist();render();
+  }else{
+    inputs.forEach((input,i)=>{lobbyNames[i]=input.value.trim();});
+    showRoster();
+  }
+  players.close();
+});
 entries.get("yahtzee").b.after(by("bonus-score"));
 by("bonus-score").addEventListener("click",()=>{
   if(!state||shuffling||!claimBonus(state))return;
@@ -272,6 +382,7 @@ function render(message=""){
   document.body.classList.toggle("at-entrance",!state);
   by("lobby").hidden=Boolean(state); game.hidden=!state;
   by("restart").hidden=!state;
+  by("edit-settings").disabled=by("edit-turn").disabled=shuffling;
   if(!state){layer.replaceChildren();delete stage.dataset.phoneDice;return;}
   const end=done(), wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
@@ -282,6 +393,8 @@ function render(message=""){
   const outcome=[...state.players].map(p=>({name:p.name,...total(p)}));
   const high=Math.max(...outcome.map(p=>p.total));
   const winners=outcome.filter(p=>p.total===high).map(p=>p.name);
+  by("edit-turn").hidden=end;
+  by("end-leaders").hidden=!end;
   by("round").textContent=end?"13 rounds complete":"Round "+round+" of 13";
   by("turn").textContent=end?(outcome.length===1?"Final score: "+high:winners.length>1?"Tie: "+winners.join(", "):winners[0]+" wins!"):wait?"Pass to "+player.name:player.name==="You"?"Your turn":player.name+"'s turn";
   by("rolling").hidden=wait||end;by("intermission").hidden=!wait&&!end;pass.hidden=!wait||end;by("again").hidden=!end;by("end-score").hidden=!end;
@@ -357,16 +470,16 @@ function render(message=""){
 }
 setup.addEventListener("submit",e=>{
   e.preventDefault();
-  const fields=[...by("names").querySelectorAll("input")];
   save(roomKey,roomId);
-  settledPose=null;state=startGame(fields.map(input=>input.value.trim()||input.placeholder));
-  sound.prepare(); persist();render();loadTray();if(stageReady)rollButton.focus();
+  settledPose=null;state=startGame(roster());
+  sound.setRoom(roomId);sound.prepare();persist();render();loadTray();if(stageReady)rollButton.focus();
 });
-by("count").addEventListener("change",names);
+by("count").addEventListener("change",showRoster);
 rollButton.addEventListener("click",async ()=>{
-  if(!state||!stageReady||shuffling||state.handoff||done()||state.rolls>=3||state.held.every(Boolean))return;
+  if(!state||!stageReady||shuffling||state.handoff||done()||state.bonusClaimed||state.rolls>=3||state.held.every(Boolean))return;
   sound.prepare();clearCheer();
   const previous=[...state.dice], held=[...state.held], receipt=++rollGeneration;
+  sound.shake(held.filter(h=>!h).length);
   motion={previous,waiting:true};shuffling=true;render();
   let result,watchdog,failed=null;
   try{
@@ -404,11 +517,24 @@ function beginAgain(){
   if(!state||shuffling)return;
   if(!done()&&state.turns+state.rolls>0&&!window.confirm("Start over? The game in progress will be cleared."))return;
   setup.elements.players.value=String(state.players.length);
-  names(); [...by("names").querySelectorAll("input")].forEach((e,i)=>{e.value=state.players[i].name;});
+  lobbyNames=[profile];showRoster();
   if(settings.open)settings.close();
-  rollGeneration++;settledPose=null;state=null;drop(slot);render();setup.querySelector(":checked").focus();
+  sound.setRoom(null);
+  rollGeneration++;settledPose=null;state=null;drop(slot);
+  if(slot!==profileSlot){
+    const url=new URL(location.href);
+    url.searchParams.delete("shared");
+    location.replace(url);
+    return;
+  }
+  render();setup.querySelector(":checked").focus();
 }
 by("restart").addEventListener("click",beginAgain);by("again").addEventListener("click",beginAgain);
-names();syncLook();render();
+if(state&&done()){
+  // Import a finished table from before the leaderboard existed.
+  recordTable(state,true);
+  persist();
+}
+showRoster();syncLook();render();
 if(state)loadTray();
 prewarm(!state);

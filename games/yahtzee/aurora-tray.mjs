@@ -1,4 +1,4 @@
-import {roomMotion} from "./room-motion.mjs?v=20261213-pasture1";
+import {roomMotion} from "./room-motion.mjs?v=20261213-players1";
 
 import {readBlenderRoom,discardBlenderRoom,projectMotion} from "./blender-room.mjs?v=20261213-living1";
 import * as T from '../../house-test/vendor/three.module.min.js';
@@ -6,7 +6,7 @@ import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-winte
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
 import {ivoryMesh} from './ivory-mesh.mjs?v=20261213-winter1';
 
-import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
+import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261213-players1';
 const {widthScale:W,depthScale:D,dieEdge:size}=trayDimensions;
 const faces=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
 const up=new T.Vector3(0,1,0);
@@ -778,7 +778,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
         elapsed=Math.max(elapsed+Math.min(115,gap),stamp-started-1050);
         stage.dataset.animationFrames=String(++frames);
         const fraction=Math.min(1,elapsed/duration), index=fraction*(count-1), lo=Math.floor(index),hi=Math.min(count-1,lo+1),t=index-lo;
-        while(impactIndex<plan.impactTimes.length&&plan.impactTimes[impactIndex][0]<=fraction*plan.duration)onImpact(plan.impactTimes[impactIndex++][1]);
+        while(impactIndex<plan.impactTimes.length&&plan.impactTimes[impactIndex][0]<=fraction*plan.duration)onImpact(...plan.impactTimes[impactIndex++].slice(1));
         for(let i=0;i<5;i++){
           if(held[i])continue;
           const from=lo*35+i*7,to=hi*35+i*7,d=cubes[i],p=plan.poses;

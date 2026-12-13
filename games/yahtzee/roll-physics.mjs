@@ -126,7 +126,12 @@ export function simulateRoll(C,held,previous,random=Math.random,reserve=false){
       if(e.body===felt&&feltAt[i]===null)feltAt[i]=now;
       const speed=Math.abs(e.contact.getImpactVelocityAlongNormal());
       if(speed>1.3&&now-(mark.get(i)??-.2)>.09){
-        mark.set(i,now);impacts.push([now,Math.min(1,speed/10)]);
+        // Cannon reports a die-to-die contact to both bodies.
+        const dice=e.body.material===diceMaterial;
+        if(dice&&b.id>e.body.id)return;
+        mark.set(i,now);
+        const kind=dice?"dice":e.body===felt?"felt":"wood";
+        impacts.push([now,Math.min(1,speed/10),kind,b.position.x/6]);
       }
     });
     world.addBody(b);body[i]=b;live.push(b);

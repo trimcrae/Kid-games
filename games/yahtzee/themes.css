@@ -139,7 +139,7 @@ body[data-yahtzee-room="hogwarts"] .table-backdrop { --scene: url("./art/scenes/
    The window dressing must be behind the mast, round and scoring controls. */
 body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .table-backdrop { background: #15161c; }
 body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .mast { position: relative; z-index: 2; }
-body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .turnplate,
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .turnplate { z-index: 2; }
 body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .hold-rack,
 body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .dock,
 body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) #tip { position: relative; z-index: 2; }

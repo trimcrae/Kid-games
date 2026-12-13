@@ -7,9 +7,9 @@
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <link rel="icon" href="art/dice.webp">
 <title>Yahtzee • Christmas Parlor</title>
-<link rel="stylesheet" href="aurora.css?v=20261213-bonus2">
-<link rel="stylesheet" href="themes.css?v=20261213-clear2">
-<script type="module" src="aurora.mjs?v=20261213-bonus2"></script>
+<link rel="stylesheet" href="aurora.css?v=20261213-players1">
+<link rel="stylesheet" href="themes.css?v=20261213-players1">
+<script type="module" src="aurora.mjs?v=20261213-players1"></script>
 </head>
 <body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
@@ -19,7 +19,9 @@
   <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.4-2.5 1.4-2.4-.5-2 3.5L4 10.6v2.8l-1.6 1.8 2 3.5 2.4-.5 2.5 1.4L10 22h4l.7-2.4 2.5-1.4 2.4.5 2-3.5-1.6-1.8v-2.8l1.6-1.8-2-3.5-2.4.5-2.5-1.4L14 2Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
   <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/></symbol>
   <symbol id="room-icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.15"/><path d="m3 18 5-5 3 3 5-6 6 7"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3h10v6c0 4-2 7-5 7s-5-3-5-7zM7 5H3v2q0 4 5 5m9-7h4v2q0 4-5 5m-4 4v4m-4 1h8"/></symbol>
   <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></symbol>
   <symbol id="pencil" viewBox="0 0 24 24"><path d="M4 15 16 3q1-1 2 0l3 3q1 1 0 2L9 20l-6 1Zm10-10 5 5"/></symbol>
   <symbol id="star" viewBox="0 0 40 40"><path d="M20 0C23 16 23 17 40 20 23 23 23 24 20 40 17 24 17 23 0 20 17 17 17 16 20 0Z"/></symbol>
   <symbol id="corner" viewBox="0 0 100 100">
@@ -40,8 +42,14 @@
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
   </button>
   <div class="tools">
-    <button id="quick-sound" type="button" aria-label="Sound" aria-pressed="false">
+    <button id="quick-sound" type="button" aria-label="Sound" aria-pressed="true">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#speaker"/><path class="muted" d="m16 10 5 5m-5 0 5-5"/><path class="audible" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+    </button>
+    <button id="fullscreen" type="button" hidden>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path class="expand" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+        <path class="shrink" d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/>
+      </svg>
     </button>
     <button id="settings-open" type="button" aria-label="Options" aria-haspopup="dialog" title="Options"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg></button>
   </div>
@@ -82,16 +90,29 @@
         <label><input type="radio" name="players" value="6"><span>6</span></label>
       </div>
     </fieldset>
+    <button id="edit" type="button" aria-haspopup="dialog">
+      <svg class="icon" aria-hidden="true"><use href="#person"/></svg>
+      <span id="roster"></span>
+      <svg class="icon" aria-hidden="true"><use href="#pencil"/></svg><span id="edit-label">Edit name</span>
+    </button>
     <button class="gold enter" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4Q6 2 8 3l13 8q2 1 0 2L8 21q-2 1-2-1Z"/></svg>Enter the room</button>
+    <button id="resume-shared" type="button" hidden>Resume shared game</button>
     <div class="links">
-      <button id="edit" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#pencil"/></svg><span>Player names</span></button>
+      <button id="leaders" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#trophy"/></svg>Leaderboard</button>
       <button id="help" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>How to play</button>
     </div>
   </form>
 </section>
 <section class="game" id="game" hidden aria-label="Yahtzee table">
   <header class="turnplate">
-    <div class="round-info"><p class="eyebrow" id="round"></p><h1 id="turn">Yahtzee</h1><div id="round-bars" class="round-bars" aria-hidden="true"></div></div>
+    <div class="round-info">
+      <p class="eyebrow" id="round"></p>
+      <div class="turn-name">
+        <h1 id="turn">Yahtzee</h1>
+        <button id="edit-turn" type="button" aria-haspopup="dialog" aria-label="Edit player names" title="Edit player names"><svg class="icon" aria-hidden="true"><use href="#pencil"/></svg></button>
+      </div>
+      <div id="round-bars" class="round-bars" aria-hidden="true"></div>
+    </div>
     <div class="live-total"><strong id="live-total">0</strong><span>Points</span></div>
   </header>
   <div id="rolling" class="rolling">
@@ -116,11 +137,32 @@
     <p class="eyebrow" id="intermission-title">Pass &amp; play</p>
     <button class="gold" id="pass" type="button">Ready to roll <span aria-hidden="true">→</span></button>
     <button class="ghost" id="end-score" type="button" hidden>Final scorecard</button>
+    <button class="ghost" id="end-leaders" type="button" aria-haspopup="dialog" hidden>Leaderboard</button>
     <button class="gold" id="again" type="button" hidden>Play again</button>
   </section>
   <p id="tip" role="status" aria-live="polite"></p>
 </section>
 </main>
+<dialog id="leaderboard" aria-labelledby="leaders-title">
+  <div class="sheet">
+    <header class="sheet-head">
+      <div><p class="eyebrow">Top 10 on this device</p><h2 id="leaders-title">Leaderboard</h2></div>
+      <button class="close-sheet" id="leaders-close" type="button" aria-label="Close leaderboard">×</button>
+    </header>
+    <div class="ranking-filters" role="group" aria-label="Game type">
+      <button type="button" data-mode="all" aria-pressed="true">All games</button>
+      <button type="button" data-mode="solo" aria-pressed="false">Solo</button>
+      <button type="button" data-mode="group" aria-pressed="false">Pass &amp; play</button>
+    </div>
+    <div aria-live="polite">
+      <ol id="rankings"></ol>
+      <p id="no-results"></p>
+    </div>
+  </div>
+</dialog>
+<template id="ranking-row">
+  <li><span class="place"></span><span><b></b><small></small></span><strong></strong></li>
+</template>
 <dialog id="score-dialog" aria-labelledby="card-title">
   <div class="sheet" id="scorecard">
   <header class="sheet-head"><div><p class="eyebrow" id="score-player"></p><h2 id="card-title">Scorecard</h2></div>
@@ -134,10 +176,13 @@
   </div>
 </dialog>
 <dialog id="players" aria-labelledby="names-title">
-  <form class="sheet" method="dialog">
-    <h2 id="names-title">Player names</h2>
+  <form class="sheet" id="name-form" method="dialog">
+    <header class="sheet-head">
+      <h2 id="names-title">Player names</h2>
+      <button id="cancel-names" type="button" class="close-sheet" aria-label="Cancel name changes">×</button>
+    </header>
     <div id="names"></div>
-    <button class="gold">Done</button>
+    <button class="gold" type="submit">Save</button>
   </form>
 </dialog>
 <dialog id="instructions" aria-labelledby="rules-title">
@@ -149,7 +194,7 @@
       <li><strong>Keep</strong> dice by tapping them. Tap again in the rack to release. You can roll up to three times each turn.</li>
       <li><strong>Score</strong> by choosing a category on the scorecard. Each one can only be used once, even if you score zero.</li>
     </ol>
-    <p>Five matching dice make a <strong>Yahtzee</strong> worth 50 points. Once you score 50 there, each extra Yahtzee adds 100 points when you score the turn. Reach 63 in Numbers for a 35-point bonus.</p>
+    <p>Five matching dice make a <strong>Yahtzee</strong> worth 50 points. After that, choose <strong>Bonus Yahtzee</strong> to bank 100 points for each extra Yahtzee. Choose a highlighted category to finish the turn. Reach 63 in Numbers for a 35-point bonus.</p>
   </form>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
@@ -163,10 +208,24 @@
     <label>Room <select id="room-choice"></select></label>
     <div class="paired-dice"><small>Matching dice</small><output id="skin-current" for="room-choice">Holly Resin</output></div>
   </fieldset>
-  <div class="settings-controls"><button id="sound" type="button" aria-pressed="false">Sound off</button>
+  <div class="mix">
+    <button type="button" id="sound" aria-pressed="true">Dice sounds</button>
+    <button type="button" id="music" aria-pressed="true">Room music</button>
+  </div>
+  <div class="settings-controls">
+  <button id="fullscreen-option" type="button" hidden>Full screen</button>
+  <button id="leaders-settings" type="button" aria-haspopup="dialog">Leaderboard</button>
+  <button id="edit-settings" type="button" aria-haspopup="dialog">Edit player names</button>
   <button id="restart" type="button" hidden>New game</button></div>
   <details><summary>How to play</summary><p>Roll up to three times. Tap dice to hold them. Open the scorecard to bank a category’s points and end your turn. Each category is single-use, including zeroes.</p>
   <p>63 in Numbers earns a 35-point bonus. Extra five-of-a-kind rolls can score 100 after you’ve banked a 50-point Yahtzee. <a href="https://www.hasbro.com/common/instruct/Yahtzee_Deluxe_Edition_2004.pdf">Official rules</a></p></details>
+  <details><summary>Audio credits</summary>
+    <p>Original music for all seven rooms. Dice sounds include edited clips of
+    <a href="https://freesound.org/people/aalorv/sounds/744989/">dice-shuffling by aalorv</a>
+    (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
+    <a href="https://freesound.org/people/andresix/sounds/347807/">dice rolls by andresix</a> and
+    <a href="https://opengameart.org/content/wooden-dice-on-wodden-table-roll">wooden dice by Wuzzy</a>.</p>
+  </details>
   </div>
 </dialog>
 </div>

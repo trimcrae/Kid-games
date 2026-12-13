@@ -1,9 +1,9 @@
 import {focalLength} from "./room-assets.mjs?v=20261213-winter1";
-import {stations as parked,trayDimensions,holdZ} from "./roll-physics.mjs?v=20261212-felt1";
+import {stations as parked,trayDimensions,holdZ} from "./roll-physics.mjs?v=20261213-players1";
 import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261213-winter1";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
-const workerURL=new URL("./physics-worker.js?v=20261212-felt1",import.meta.url);
+const workerURL=new URL("./physics-worker.js?v=20261213-players1",import.meta.url);
 const vendorURL=new URL("./vendor/cannon-0.6.2.min.js",import.meta.url);
 function mainThreadSolver(){
   if(!mainSolver)mainSolver=(async()=>{
@@ -14,7 +14,7 @@ function mainThreadSolver(){
         document.head.append(tag);
       });
     }
-    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261212-felt1");
+    const {rollWithRetries}=await import("./roll-physics.mjs?v=20261213-players1");
     return (held,previous)=>rollWithRetries(window.CANNON,held,previous);
   })().catch(e=>{mainSolver=null;throw e;});
   return mainSolver;
@@ -240,7 +240,7 @@ export async function animateCompositor({layer,stage,tray,plan,held,impact}){
   if(decodes.length)await Promise.race([Promise.all(decodes),new Promise(r=>setTimeout(r,300))]);
   stage.dataset.presentation="compositor";stage.dataset.toss="full";
   stage.dataset.phoneDice="true";
-  const impacts=plan.impactTimes.map(([time,strength])=>setTimeout(()=>impact(strength),Math.min(duration,time/plan.duration*duration)));
+  const impacts=plan.impactTimes.map(([time,...hit])=>setTimeout(()=>impact(...hit),Math.min(duration,time/plan.duration*duration)));
   const rule=document.createElement("style"),token="rigid"+Date.now().toString(36);
   const running=tracks.map(([el,property,frames],i)=>{
     if(!el.parentNode)layer.append(el);
