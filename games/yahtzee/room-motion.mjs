@@ -52,7 +52,7 @@ export function roomMotion(stage,id,redraw){
   const view={ceiling:0,scale:1};
   // Keep the full-resolution still on large screens. Phones can decode
   // the fixed-camera background directly beneath the transparent 3D scene.
-  let film;
+  let film,filmRequest,recording;
   if(id==="christmas"&&matchMedia("(pointer:coarse), (max-width:800px)").matches){
     const video=document.createElement("video");
     if(video.canPlayType('video/mp4; codecs="avc1.640020"')||video.canPlayType("video/mp4")){
@@ -60,12 +60,20 @@ export function roomMotion(stage,id,redraw){
       film.className="room-film";
       film.dataset.room=id;
       film.setAttribute("aria-hidden","true");
-      film.muted=film.defaultMuted=film.playsInline=film.loop=true;
+      film.muted=film.defaultMuted=film.playsInline=true;
       film.disablePictureInPicture=true;
       film.disableRemotePlayback=true;
       film.onplaying=()=>{if(active&&!film.paused)showFilm(true);};
       film.onerror=film.onwaiting=()=>showFilm(false);
       film.onpause=()=>{if(active&&film.paused)showFilm(false);};
+      // WebKit can stall seeking back to zero on a looping MP4. Reopen
+      // the same local bytes and let the canvas bridge the first frame.
+      film.onended=()=>{
+        showFilm(false);
+        URL.revokeObjectURL(film.src);
+        film.src=URL.createObjectURL(recording);
+        if(active)playFilm();
+      };
       stage.append(film);
     }
   }
@@ -130,16 +138,32 @@ export function roomMotion(stage,id,redraw){
     cancelAnimationFrame(frame);last=undefined;
     film?.pause();
   }
+  async function playFilm(){
+    if(filmRequest)return;
+    try{
+      if(!film.src){
+        // WebKit rejects a cached HTTP 200 for a byte-range video request.
+        // Fetch once and let the decoder seek and loop within the local file.
+        filmRequest=new AbortController();
+        const url=new URL("art/rooms/parlor-loop.mp4?v=20261213-film1",import.meta.url);
+        const response=await fetch(url,{signal:filmRequest.signal});
+        if(response.status!==200)return;
+        recording=await response.blob();
+        if(filmRequest.signal.aborted)return;
+        film.src=URL.createObjectURL(recording);
+      }
+      if(active)await film.play();
+    }catch{
+      if(active&&film.paused)showFilm(false);
+    }finally{filmRequest=null;}
+  }
   function refresh(){
     if(document.hidden||rolling.hidden||game.hidden||document.querySelector("dialog[open]"))return stop();
     if(active)return;
     active=true;
     art??=loadArt(room.art);
     if(!recorded)frame=requestAnimationFrame(paint);
-    if(film){
-      if(!film.src)film.src=new URL("art/rooms/parlor-loop.mp4?v=20261213-film1",import.meta.url);
-      film.play().catch(()=>{if(active&&film.paused)showFilm(false);});
-    }
+    if(film)playFilm();
   }
   const observer=new MutationObserver(refresh);
   for(const dialog of document.querySelectorAll("dialog"))
@@ -157,7 +181,9 @@ export function roomMotion(stage,id,redraw){
     dispose(){
       stop();observer.disconnect();layer.remove();
       if(film){
-        film.onplaying=film.onerror=film.onwaiting=film.onpause=null;
+        filmRequest?.abort();
+        film.onended=film.onplaying=film.onerror=film.onwaiting=film.onpause=null;
+        if(film.src)URL.revokeObjectURL(film.src);
         film.removeAttribute("src");film.load();film.remove();
       }
       document.removeEventListener("visibilitychange",refresh);

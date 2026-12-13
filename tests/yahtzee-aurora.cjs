@@ -16,19 +16,6 @@ const server=createServer((req,res)=>{
     const f=resolve(root,'.'+decodeURIComponent(url.pathname)+(url.pathname.endsWith('/')?'index.html':''));
     if(!f.startsWith(root+sep)||!statSync(f).isFile())throw Error('not found');
     res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream');
-    if(extname(f)==='.mp4'){
-      // WebKit probes the first two bytes before requesting the movie.
-      const {size}=statSync(f);
-      res.setHeader('Accept-Ranges','bytes');
-      const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
-      if(range){
-        const start=Number(range[1]),end=range[2]?Math.min(Number(range[2]),size-1):size-1;
-        if(start>end)return res.writeHead(416,{'Content-Range':'bytes */'+size}).end();
-        res.writeHead(206,{'Content-Range':`bytes ${start}-${end}/${size}`,'Content-Length':end-start+1});
-        return createReadStream(f,{start,end}).pipe(res);
-      }
-      res.setHeader('Content-Length',size);
-    }
     createReadStream(f).pipe(res);
   } catch {res.statusCode=404;res.end();}
 });
@@ -52,7 +39,8 @@ async function checkParlorMotion(page,mode){
       if(!visible(layer))continue;
       if(playing){
         if(!film.videoWidth||!film.videoHeight||getComputedStyle(canvas).opacity!=='0')continue;
-        if(film.playbackRate!==1||film.controls||!film.playsInline||!film.muted||!film.loop)
+        if(!film.src.startsWith('blob:'))throw Error('The movie must seek locally, without network range requests');
+        if(film.playbackRate!==1||film.controls||!film.playsInline||!film.muted||(!film.loop&&!film.onended))
           throw Error('Expected a silent, looping, inline Christmas film at normal speed without controls');
       }else{
         // Give an in-flight autoplay request time to replace the live canvas.
@@ -141,7 +129,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src$="aurora.mjs?v=20261213-audio3"]').count())break;
+          if(await page.locator('script[src$="aurora.mjs?v=20261213-film2"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
