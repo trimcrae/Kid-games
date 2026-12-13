@@ -69,3 +69,21 @@ for(const [id,files] of Object.entries(artwork)){
   }));
   console.log(id+' projection and reflection map: '+Math.ceil((sizes[0]+sizes[1])/1024)+' KiB');
 }
+
+// The animation samples fixed-size cells. A changed crop or sheet layout
+// would pull parts of adjacent poses into the frame.
+const sheets={
+  firelight:[208,136,8],sleigh:[320,240,1],reindeer:[192,160],
+  cat:[160,128],walker:[128,176],courier:[128,176],moss:[176,176],
+  blossom:[192,192],swift:[192,192],owl:[160,208]
+};
+for(const [name,[width,height,side=4]] of Object.entries(sheets)){
+  const file=await readFile(new URL('../games/yahtzee/art/rooms/'+name+'.webp',import.meta.url));
+  assert.equal(file.toString('ascii',8,12),'WEBP',name);
+  const type=file.toString('ascii',12,16);
+  assert.ok(type==='VP8X'||type==='VP8L',name+' needs transparency');
+  const actual=type==='VP8X'?[file.readUIntLE(24,3)+1,file.readUIntLE(27,3)+1]
+    :[(file.readUInt16LE(21)&16383)+1,((file.readUInt32LE(21)>>>14)&16383)+1];
+  assert.deepEqual(actual,[width*side,height*side],name);
+}
+console.log('The Cycles fire and all character sheets match their animation frames.');

@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#073a33">
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <link rel="icon" href="art/dice.webp">
-<title>Yahtzee • The Walnut Room</title>
-<link rel="stylesheet" href="aurora.css?v=20261213-winter1">
+<title>Yahtzee • Christmas Parlor</title>
+<link rel="stylesheet" href="aurora.css?v=20261213-living1">
 <link rel="stylesheet" href="themes.css?v=20261213-clear2">
-<script type="module" src="aurora.mjs?v=20261213-winter1"></script>
+<script type="module" src="aurora.mjs?v=20261213-living1"></script>
 </head>
 <body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
@@ -36,7 +36,7 @@
   <a class="back" href="../../" aria-label="Back to McRae Arcade"><svg class="icon" aria-hidden="true"><use href="#back"/></svg> Arcade</a>
   <button id="select-room" type="button" aria-haspopup="dialog" title="Change room">
     <svg class="icon" aria-hidden="true"><use href="#room-icon"/></svg>
-    <span data-room-title>Walnut Room</span>
+    <span data-room-title>Christmas Parlor</span>
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
   </button>
   <div class="tools">
@@ -153,7 +153,7 @@
   </form>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
-  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow" id="chosen-room" aria-live="polite">Walnut Room</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
+  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow" id="chosen-room" aria-live="polite">Christmas Parlor</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
   <fieldset class="look-picker">
     <legend>Choose a room</legend>
     <div id="preview">
@@ -161,10 +161,9 @@
       <button type="button" id="next-room" aria-label="Next room"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
     <label>Room <select id="room-choice"></select></label>
-    <div class="paired-dice"><small>Matching dice</small><output id="skin-current" for="room-choice">Amber Resin</output></div>
+    <div class="paired-dice"><small>Matching dice</small><output id="skin-current" for="room-choice">Holly Resin</output></div>
   </fieldset>
   <div class="settings-controls"><button id="sound" type="button" aria-pressed="false">Sound off</button>
-  <button id="motion" type="button" aria-pressed="true">Animation: Full</button>
   <button id="restart" type="button" hidden>New game</button></div>
   <details><summary>How to play</summary><p>Roll up to three times. Tap dice to hold them. Open the scorecard to bank a category’s points and end your turn. Each category is single-use, including zeroes.</p>
   <p>63 in Numbers earns a 35-point bonus. Extra five-of-a-kind rolls can score 100 after you’ve banked a 50-point Yahtzee. <a href="https://www.hasbro.com/common/instruct/Yahtzee_Deluxe_Edition_2004.pdf">Official rules</a></p></details>

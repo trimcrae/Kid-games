@@ -30,9 +30,35 @@ It does not add to the game download.
 blender -b /tmp/Christmas-Parlor.blend -P stockings.py -- /tmp/Stockings.webp
 ```
 
-The browser animates the firelight, tree bulbs and falling snow on an
-inset covering the hearth and window. If you move these objects update
-their positions in `../../parlor-motion.mjs` too.
+## Motion and characters
+
+The following commands use Python 3.11 with Blender's `bpy` 4.5 module,
+NumPy and Pillow. The character scripts also use ImageMagick. Run them
+from this directory after saving the Christmas scene above.
+
+```sh
+python firelight.py -- /tmp/Christmas-Parlor.blend ../rooms/firelight.webp
+python sleigh.py -- ../rooms/sleigh.webp
+python reindeer.py -- ../rooms/reindeer.webp
+python walker.py -- ../rooms/walker.webp
+python walker.py -- ../rooms/courier.webp --courier
+python cat.py -- ../rooms/cat.webp
+python owl.py -- ../rooms/owl.webp
+python moss.py -- ../rooms/moss.webp
+python garden.py ../rooms
+```
+
+The flame mesh in `hearth.py` has 25 sheets of 36 rows and nine columns.
+`firelight.py` animates those vertices and the fire light for a seamless
+loop. It renders the 104 × 68 crop beginning at (548, 354) at twice the
+reference resolution. Its 64 frames are packed in eight rows of eight.
+
+The characters each have four rows of four poses except for Santa, who
+rides in a single sleigh render. `garden.py` builds both the hopping and
+flying creatures. The coordinates in `../../room-motion.mjs` refer to a
+1200 × 1000 camera frame measured from the top left. Check the occlusion
+masks, foot contact points, and flame positions there after moving any
+windows, furniture, or lights.
 
 ## Five themed stages
 
