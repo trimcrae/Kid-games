@@ -62,7 +62,7 @@ const CORE = [
   "games/yahtzee/sound.mjs?v=20261212-lodge1",
   "house-test/vendor/three.module.min.js",
   "house-test/vendor/three.core.min.js",
-  "games/yahtzee/rules.mjs",
+  "games/yahtzee/rules.mjs?v=20261213-bonus2",
 ];
 const MAX_WARM_PAGES = 64;
 const MAX_WARM_RESOURCES = 384;
