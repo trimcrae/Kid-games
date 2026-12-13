@@ -23,6 +23,15 @@ button:disabled{cursor:default}
   background:transparent;border:0;padding:0;min-height:44px;text-shadow:0 2px 5px #0007;
 }
 .back{padding:0 8px}
+#restart{
+  flex:none;gap:6px;margin-right:auto;padding:0 15px;
+  background:var(--wash);border:1px solid #ebc37d;border-radius:30px;
+  box-shadow:inset 0 1px 1px #fff4cb24,0 3px 9px #0004;
+  color:#ffedbe;font-weight:900;white-space:nowrap;
+}
+#restart .icon{width:18px;color:#ffcf76;stroke-width:3}
+#restart:not(:disabled):hover{border-color:#fff1bd;filter:brightness(1.2)}
+#restart:disabled{opacity:.6}
 .tools button,#select-room{
   border:1px solid #e6c47b73;border-radius:30px;
   background:linear-gradient(#0e332dd9,#041f1bd4);
@@ -278,8 +287,25 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 .slot.filled strong{display:flex;justify-content:center;align-items:center}
 .slot.positive strong{background:#0c5844}
 #bonus{display:block;width:100%;height:9px;accent-color:#167555;margin-top:11px}
-@media(min-width:681px){
-  body:not(.at-entrance) #select-room{position:static;transform:none;margin-left:auto}
+body:not(.at-entrance) #select-room{position:static;transform:none;margin-left:auto}
+@media(max-width:680px){
+  #restart{font-size:.83rem;gap:3px;padding:0 9px}
+  #restart .icon{width:15px}
+  .settings-controls:has(#fullscreen-option:not([hidden])) #edit-settings{grid-column:1/-1}
+}
+@media(max-width:500px){
+  .mast:has(#restart:not([hidden])){gap:4px}
+  .mast:has(#restart:not([hidden])) .back{flex-direction:column;gap:0;min-width:44px;font-size:.68rem}
+  #restart:not([hidden])~#select-room{padding:0 6px;min-width:0;gap:2px}
+}
+@media(max-width:374px){
+  #restart{padding:0 7px;font-size:.78rem}
+  #restart .icon{display:none}
+  #restart:not([hidden])~#select-room{padding:0 3px;font-size:.7rem}
+}
+@media(max-width:350px){
+  .mast:has(#restart:not([hidden])){margin-inline:-6px;gap:2px}
+  #restart:not([hidden])~#select-room .icon:last-child{width:12px}
 }
 #players,#instructions{max-width:480px}
 #names{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,152px),1fr));margin-block:22px}
@@ -433,12 +459,19 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
   .enter{min-height:48px;font-size:1.13rem}
   body:not(.at-entrance) .room{padding:0 12px 4px}
   .mast{min-height:58px}
+  /* The turn and its edit button share the middle of the header. */
+  body:not(.at-entrance) .mast{pointer-events:none}
+  .mast :is(a,button){pointer-events:auto}
   body:not(.at-entrance) #select-room{display:none}
   .game{min-height:calc(100svh - 62px);position:relative}
   .game:not(:has(.intermission:not([hidden]))) .turnplate{
-    position:absolute;top:-54px;left:110px;right:110px;gap:5px;
+    position:absolute;top:-54px;left:185px;right:110px;gap:5px;
+  }
+  @media(max-width:500px){
+    .game:not(:has(.intermission:not([hidden]))) .turnplate{left:154px;right:97px}
   }
   @media(min-width:681px){
+    .game:not(:has(.intermission:not([hidden]))) .turnplate{left:246px}
     .room:has(#fullscreen:not([hidden])) .game:not(:has(.intermission:not([hidden]))) .turnplate{right:166px}
   }
   .round-info,.live-total{border-radius:12px;padding:3px 12px;min-width:0;max-width:none;flex:none}
