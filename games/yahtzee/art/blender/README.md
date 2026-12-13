@@ -44,7 +44,7 @@ python walker.py -- ../rooms/walker.webp
 python walker.py -- ../rooms/courier.webp --courier
 python cat.py -- ../rooms/cat.webp
 python owl.py -- ../rooms/owl.webp
-python moss.py -- ../rooms/moss.webp
+python cow.py -- ../rooms/cow.webp
 python garden.py ../rooms
 ```
 

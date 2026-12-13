@@ -7,7 +7,7 @@ const rooms={
   christmas:{paint:parlor,art:["firelight","walker","cat","reindeer","sleigh"]},
   walnut:{paint:library,art:["cat"]},
   pokemon:{paint:center,art:["blossom","swift"]},
-  minecraft:{paint:workshop,art:["moss"]},
+  minecraft:{paint:workshop,art:["cow"]},
   cyberpunk:{paint:alley,art:["courier"]},
   tron:{paint:grid,art:["courier"]},
   hogwarts:{paint:hall,art:["owl"]}
@@ -133,21 +133,24 @@ function pose(ctx,sprite,phase,x,y,width,anchor=.5){
   ctx.drawImage(sprite,f%4*w,Math.floor(f/4)*h,w,h,x-width/2,y-height*anchor,width,height);
 }
 
-// Cycles travel exactly one stride per 16 poses. Reverse both the path
-// and the facing on alternate visits. Anchor paws and shoes at the floor.
-function walk(ctx,sprite,t,{start,period,left,right,ground,height,cat=false,reflection=false}){
+// Distances in the Blender pose sheets. Match horizontal travel to the
+// planted feet over a full 16-frame walking cycle.
+const person={stride:120,seconds:1.05,height:150,baseline:163,shadow:.29};
+const cat={stride:106.67,seconds:.78,height:110,baseline:117,shadow:.48};
+const cow={stride:96,seconds:1.21,height:150,baseline:163,shadow:.63};
+function walk(ctx,sprite,t,{start,period,left,right,ground,height,gait=person,reflection=false}){
   if(!sprite||t<start)return;
   const pass=(t-start)/period;
   const direction=Math.floor(pass)%2?-1:1;
-  const cycles=frac(pass)*period/(cat ? .78 : 1.05);
-  const scale=height/(cat?110:150);
-  const travel=cycles*(cat?106.67:120)*scale;
+  const cycles=frac(pass)*period/gait.seconds;
+  const scale=height/gait.height;
+  const travel=cycles*gait.stride*scale;
   if(travel>right-left)return;
   const x=direction===1?left+travel:right-travel;
   ctx.save();ctx.translate(x,ground);
-  spot(ctx,0,0,height*(cat ? .48 : .29),height*.058,"#130c254a");
+  spot(ctx,0,0,height*gait.shadow,height*.058,"#130c254a");
   ctx.scale(direction*scale,scale);
-  const draw=()=>pose(ctx,sprite,cycles,0,0,sprite.width/4,cat ? 117/128 : 163/176);
+  const draw=()=>pose(ctx,sprite,cycles,0,0,sprite.width/4,gait.baseline/(sprite.height/4));
   if(reflection){
     ctx.save();ctx.scale(1,-.54);ctx.globalAlpha=.28;draw();ctx.restore();
   }
@@ -229,7 +232,7 @@ function parlor(ctx,t,art){
   for(const x of [516,526,536,664,674,684])
     glow(ctx,x,x===526||x===674?286:298,14,.35+.22*sin(t*8+x), "#ffca62");
   mask(ctx,"M495 390H814L770 440H476Z");
-  walk(ctx,art.cat,t,{start:10,period:39,left:439,right:854,ground:435,height:37,cat:true});
+  walk(ctx,art.cat,t,{start:10,period:39,left:439,right:854,ground:435,height:37,gait:cat});
   ctx.restore();
 }
 
@@ -261,7 +264,7 @@ function library(ctx,t,art){
   }
   ctx.restore();
   mask(ctx,"M475 330H725L716 395H484Z");
-  walk(ctx,art.cat,t,{start:2,period:26,left:437,right:763,ground:388,height:38,cat:true});
+  walk(ctx,art.cat,t,{start:2,period:26,left:437,right:763,ground:388,height:38,gait:cat});
   ctx.restore();
 }
 
@@ -309,7 +312,7 @@ function workshop(ctx,t,art){
   // Square leaves outside, separate flecks of rising cinder by the furnace.
   mask(ctx,"M489 183H711L699 324H501Z","M597 180H603V330H597Z");
   ctx.clip(new Path2D("M480 180H720V257H480Z M480 264H720V330H480Z"));
-  walk(ctx,art.moss,t,{start:.65,period:16,left:456,right:744,ground:305,height:77});
+  walk(ctx,art.cow,t,{start:.4,period:16,left:424,right:776,ground:302,height:87,gait:cow});
   for(let j=0;j<26;j++){
     const p=frac(.385*j+t*(.106+.017*(j%5)));
     const x=478+frac(.618*j+p*.21+.03*sin(t+j+7*p))*244;
