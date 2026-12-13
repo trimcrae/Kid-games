@@ -10,6 +10,8 @@ const rooms=[
     flat:["#532849","#281631","#f560a5","#502339"]},
   {id:"tron",label:"TRON Grid",felt:0x6787a4,rail:0x172b3b,trim:0x4bf7ec,edge:0x203b4a,base:0x101c2b,stitch:0x349aab,fastener:0x86f5ee,key:0xd8faff,rim:0x32f5f4,glow:0x1debf4,glowLevel:.65,roughness:.36,coat:.72,
     flat:["#263b50","#162337","#62e5eb","#244858"]},
+  {id:"christmas",label:"Christmas Parlor",felt:0x70b48d,rail:0x135238,trim:0xd9b56a,edge:0x291619,base:0x261910,stitch:0xcda664,fastener:0xe7c77a,key:0xffdcaa,rim:0xc9e9eb,glow:0xb77820,glowLevel:.05,roughness:.26,coat:.90,
+    flat:["#285d41","#102e23","#d9b672","#2e1c16"]},
 ];
 const skins=[
   {id:"amber",label:"Amber Resin",body:0xc99357,held:0xf0b569,idle:0xd19a57,pip:0x161414,edge:0xa88c67,highlight:0xffd69b,roughness:.25,coat:.91,metalness:0,pipGlow:0,style:0,
@@ -22,6 +24,8 @@ const skins=[
     vector:[[131,49,94],[157,70,119],[123,53,92]],wells:["#fff3e0","#ffd9d6","#e79daa"]},
   {id:"obsidian",label:"Cyan Obsidian",body:0x212b3c,held:0x354559,idle:0x283647,pip:0xbcf6f4,edge:0x188b9a,highlight:0x87f9f0,roughness:.23,coat:.71,metalness:.23,pipGlow:.27,style:4,
     vector:[[40,56,74],[61,80,98],[39,58,75]],wells:["#e9ffff","#bffdf7","#8bdade"]},
+  {id:"holly",label:"Holly Resin",body:0xa92439,held:0xb72a40,idle:0x9c2639,pip:0xfff3d8,edge:0xc3975e,highlight:0xf48683,roughness:.17,coat:1,metalness:.04,pipGlow:.20,style:5,
+    vector:[[169,36,57],[183,42,64],[156,38,57]],wells:["#fff8e7","#f9e6bc","#e7c593"]},
 ];
 export const ROOM_OPTIONS=rooms.map(({id,label})=>({id,label}));
 export const SKIN_OPTIONS=skins.map(({id,label})=>({id,label}));

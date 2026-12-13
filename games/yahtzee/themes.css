@@ -43,63 +43,52 @@
 }
 .stage[data-skin]:not([data-skin="amber"]) .tile i { background: var(--skin-pip); }
 
-/* The room sets the light and texture around the table. Keep the center quiet. */
-body[data-yahtzee-room]:not([data-yahtzee-room="walnut"]) .table-backdrop {
-  overflow: hidden;
-  isolation: isolate;
+/* Build the room behind the live 3D table. The image does not intercept play. */
+.table-backdrop {
+  --scene: url("./art/scenes/walnut.webp");
+  --scene-x: 50%;
+  background-color: #171614;
+  background-image:
+    linear-gradient(180deg,#0b0d14a1 0%,#10101a45 19%,#11101a08 41%,#0d0b1021 67%,#0a0a10b0 100%),
+    var(--scene);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center,var(--scene-x) 46%;
 }
-body[data-yahtzee-room]:not([data-yahtzee-room="walnut"]) .table-backdrop::before {
-  content: "";
+body[data-yahtzee-room="pokemon"] .table-backdrop { --scene: url("./art/scenes/pokemon.webp"); }
+body[data-yahtzee-room="minecraft"] .table-backdrop { --scene: url("./art/scenes/minecraft.webp"); }
+body[data-yahtzee-room="cyberpunk"] .table-backdrop { --scene: url("./art/scenes/cyberpunk.webp"); }
+body[data-yahtzee-room="tron"] .table-backdrop { --scene: url("./art/scenes/tron.webp"); }
+body[data-yahtzee-room="christmas"] .table-backdrop { --scene: url("./art/scenes/christmas.webp"); }
+@media(orientation:portrait) {
+  body[data-yahtzee-room="minecraft"] .table-backdrop { --scene-x: 25%; }
+  body[data-yahtzee-room="cyberpunk"] .table-backdrop { --scene-x: 34%; }
+  body[data-yahtzee-room="christmas"] .table-backdrop { --scene-x: 100%; }
+}
+
+.stage[data-room="christmas"] .flat-table {
+  background:
+    repeating-linear-gradient(45deg,#afd98b0b 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(-45deg,#10201717 0 1px,transparent 1px 5px),
+    var(--surface);
+  box-shadow: 0 11px 0 var(--theme-case), 0 20px 29px #07090fc9,
+    inset 0 0 0 7px #1d3829, inset 0 0 0 8px #b8955582, inset 0 0 24px #06121165;
+}
+.stage[data-room="christmas"] .flat-table::after {
+  content: "✧";
+  display: grid;
+  place-items: center;
+  color: #e8c483;
   position: absolute;
-  inset: 0;
-  background: var(--room-pattern);
-  opacity: var(--room-pattern-opacity,.32);
-  mask-image: radial-gradient(ellipse at 50% 57%,transparent 24%,#000 94%);
-}
-body[data-yahtzee-room="pokemon"] .table-backdrop {
+  left: 50%; bottom: -14px;
+  width: 24px; aspect-ratio: 1;
+  transform: translateX(-50%);
+  font: bold 11px/1 system-ui;
+  border: 1px solid #daa66b; border-radius: 50%;
   background:
-    radial-gradient(ellipse at -9% 31%,#793043 0%,transparent 48%),
-    radial-gradient(ellipse at 105% 22%,#333d56 0%,transparent 52%),
-    radial-gradient(ellipse at 50% 57%,#2a3447 0%,#151c2b 79%);
-  --room-pattern:
-    linear-gradient(0deg,#b8485e25,transparent 48%),
-    repeating-linear-gradient(90deg,#f1dbe41b 0 1px,transparent 1px 76px),
-    repeating-linear-gradient(0deg,#f1dbe41b 0 1px,transparent 1px 76px);
-  --room-pattern-opacity:.74;
-}
-body[data-yahtzee-room="minecraft"] .table-backdrop {
-  background:
-    radial-gradient(ellipse at 0% 52%,#3c492a 0%,transparent 46%),
-    radial-gradient(ellipse at 101% 76%,#4e3624 0%,transparent 43%),
-    radial-gradient(ellipse at 49% 47%,#292a1d 0%,#1c1c17 79%);
-  --room-pattern:
-    repeating-conic-gradient(#b0b97d13 0 25%,#0c150c30 0 50%) 0 0/64px 64px,
-    repeating-conic-gradient(#8f9a5e2a 0 25%,#30271c18 0 50%) 0 0/128px 128px;
-  --room-pattern-opacity:.7;
-}
-body[data-yahtzee-room="cyberpunk"] .table-backdrop {
-  background:
-    radial-gradient(ellipse at -12% 74%,#713352 0%,transparent 49%),
-    radial-gradient(ellipse at 108% 24%,#663c29 0%,transparent 41%),
-    radial-gradient(ellipse at 51% 46%,#2a2036 0%,#18121f 79%);
-  --room-pattern:
-    repeating-linear-gradient(122deg,#e9839e24 0 1px,transparent 1px 37px),
-    repeating-linear-gradient(122deg,transparent 0 90px,#ce73a323 90px 93px,transparent 93px 154px);
-  --room-pattern-opacity:.75;
-}
-body[data-yahtzee-room="tron"] .table-backdrop {
-  background:
-    radial-gradient(ellipse at 50% 102%,#174a57 0%,transparent 61%),
-    radial-gradient(ellipse at 97% 21%,#113246 0%,transparent 51%),
-    radial-gradient(ellipse at 50% 46%,#152735 0%,#0c1520 78%);
-  --room-pattern:
-    linear-gradient(0deg,#4de9ef37 1px,transparent 1px) center 100%/44px 44px,
-    linear-gradient(90deg,#4de9ef37 1px,transparent 1px) center 100%/44px 44px;
-  --room-pattern-opacity:.66;
-}
-@media(max-width:680px) {
-  body[data-yahtzee-room]:not([data-yahtzee-room="walnut"]) .table-backdrop::before {
-    mask-image: radial-gradient(ellipse at 50% 49%,transparent 30%,#000 112%);
-    opacity: calc(var(--room-pattern-opacity,.32)*.75);
-  }
+    radial-gradient(circle at 16% 74%,#da4359 0 7%,transparent 9%),
+    radial-gradient(circle at 81% 68%,#f34f59 0 6%,transparent 8%),
+    radial-gradient(circle at 50% 14%,#ce384a 0 6%,transparent 8%),
+    #1b573a;
+  box-shadow: 0 2px 3px #1013238f,inset 0 0 0 3px #203c2e;
 }

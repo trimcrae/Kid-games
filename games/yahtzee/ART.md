@@ -49,3 +49,14 @@ Workshop shadows, magenta and amber alley light, or the TRON grid. The
 patterns fade behind the tray and do not depend on the selected dice skin.
 Walnut retains its original surround. Dice can be held by clicking the
 rendered die as well as using its fixed rack control.
+
+### Illustrated rooms and Christmas Parlor (scenes1)
+
+Room art is original generated environment illustration, served as six
+lightweight WebP backdrops. The scenes show the Walnut game parlor, Pokémon
+Center, Minecraft workshop, cyberpunk alley, TRON hangar, and Christmas
+parlor. No dice, tray, or UI is baked into the images. The live renderer,
+held rack and scoring stay in front of the backdrop. Images load only when
+their room is selected, with crops for portrait screens. Christmas Parlor
+adds an emerald, brass and holly tray, and Holly Resin adds red lacquer dice
+with ivory pips; either can be mixed with any other style.

@@ -1,6 +1,6 @@
 
 import * as T from '../../house-test/vendor/three.module.min.js';
-import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261212-themes1";
+import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-scenes1";
 import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut2';
 
 import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
@@ -62,6 +62,14 @@ function resin(){
       }else if(skinStyle==3.0){
         float ribbon=.5+.5*sin((p.x+p.y*.83-p.z*.21)*32.+sin(p.z*21.+p.y*13.)*.72);
         diffuseColor.rgb*=1.0+pow(ribbon,8.)*.2+clouds*.15;
+      }else if(skinStyle==5.0){
+        // A lacquered holly-red casting with gold leaf flecks just below the bevel.
+        // The face centers stay uniformly red so the ivory wells remain easy to read.
+        float bevel=smoothstep(.409,.465,center)*(1.0-smoothstep(.496,.52,center));
+        vec3 cell=floor((p+vec3(.026,.014,.075))*112.);
+        float flecks=fract(sin(dot(cell,vec3(23.17,49.31,63.81)))*17325.441);
+        diffuseColor.rgb*=.96+.13*clouds;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.37,.079),bevel*(.09+.62*step(.87,flecks)));
       }else if(skinStyle==4.0){
         float strip=smoothstep(.412,.425,center)*(1.0-smoothstep(.456,.475,center));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.53,.63),strip*.95);
@@ -136,7 +144,7 @@ function themeTexture(id){
   const g=c.getContext('2d'),w=c.width,h=c.height;
   let seed=73152;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const tint=({pokemon:[52,65,99],minecraft:[73,91,50],cyberpunk:[66,41,68],tron:[54,68,88]})[id];
+  const tint=({pokemon:[52,65,99],minecraft:[73,91,50],cyberpunk:[66,41,68],tron:[54,68,88],christmas:[43,83,63]})[id];
   const data=g.createImageData(w,h),pixel=id==='minecraft'?28:1;
   for(let y=0;y<h;y+=pixel)for(let x=0;x<w;x+=pixel){
     const wave=id==='minecraft'?.75+rand()*.34:.87+rand()*.19,texture=1+.035*Math.sin(x*2.9)*Math.sin(y*2.71);
@@ -160,6 +168,13 @@ function themeTexture(id){
     for(const y of [12,488]){
       g.fillStyle='#ce6f9065';
       for(let x=24;x<488;x+=34)g.fillRect(x,y,19,2);
+    }
+  }else if(id==='christmas'){
+    // Close, quiet weave; the brass rails carry the holiday decoration.
+    g.strokeStyle='#aac79513';g.lineWidth=.85;
+    for(let k=-512;k<1024;k+=7){
+      g.beginPath();g.moveTo(k,0);g.lineTo(k+512,512);g.stroke();
+      g.beginPath();g.moveTo(k,0);g.lineTo(k-512,512);g.stroke();
     }
   }else if(id==='pokemon'){
     g.strokeStyle='#93a8d132';g.lineWidth=2;
@@ -191,7 +206,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   warmTimber.needsUpdate=true;
   const roomSurfaces=new Map([
     ['walnut',feltTex],
-    ...['pokemon','minecraft','cyberpunk','tron'].map(id=>[id,themeTexture(id)])
+    ...['pokemon','minecraft','cyberpunk','tron','christmas'].map(id=>[id,themeTexture(id)])
   ]);
   for(const [id,map] of roomSurfaces)if(id!=="walnut"){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(.19,.29);
@@ -267,7 +282,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     const needle=new T.Mesh(new T.ShapeGeometry(rose),stampedInk);needle.rotation.x=-Math.PI/2;needle.rotateZ(a);stamp.add(needle);
   }
   stamp.position.set(.08,-.028,-.73);scene.add(stamp);
-  const accents={pokemon:new T.Group(),minecraft:new T.Group(),cyberpunk:new T.Group(),tron:new T.Group()};
+  const accents={pokemon:new T.Group(),minecraft:new T.Group(),cyberpunk:new T.Group(),tron:new T.Group(),christmas:new T.Group()};
   for(const group of Object.values(accents)){group.visible=false;scene.add(group);}
   const hard=(color,metalness=.30,roughness=.33)=>new T.MeshStandardMaterial({color,metalness,roughness});
   function plate(group,w,h,d,x,y,z,mat){
@@ -307,6 +322,49 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       plate(accents.minecraft,n*2.68,.010,.012,x,-.161+n*.39,front+.011,year);
       plate(accents.minecraft,n*2.68,.010,.012,x,-.161-n*.39,front+.011,year);
       for(const sign of [-1,1])plate(accents.minecraft,.014,n*.78,.012,x+sign*n*1.34,-.161,front+.011,year);
+    }
+  }
+  // Inlaid wreath on the outward apron, with beadwork and gilt snowflakes.
+  // These are wholly outside the physics tray's playable area.
+  const christmas=accents.christmas;
+  const gilt=hard(0xc99a55,.72,.27),brightGilt=hard(0xffd68b,.55,.26);
+  const evergreen=hard(0x245638,.15,.46),spruce=hard(0x3b7145,.10,.47),cranberry=hard(0xc52538,.13,.19);
+  const zFront=front+.027, wreathY=-.126, wreathR=.178;
+  const circ=new T.Mesh(new T.TorusGeometry(wreathR,.019,9,56),gilt);
+  circ.position.set(0,wreathY,zFront);circ.scale.y=.84;christmas.add(circ);
+  const leafGeo=new T.SphereGeometry(.044,8,6),beadGeo=new T.SphereGeometry(.033,10,8);
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12;
+    const leaf=new T.Mesh(leafGeo,i%3===0?spruce:evergreen);
+    leaf.position.set(Math.cos(a)*wreathR,wreathY+Math.sin(a)*wreathR*.84,zFront+.019);
+    leaf.scale.set(.57,1.12,.40);
+    leaf.rotation.z=a+(i%2?.33:-.33);
+    christmas.add(leaf);
+  }
+  for(const a of [.13,1.96,4.08]){
+    for(const k of [-1,1]){
+      const f=a+.122*k;
+      const berry=new T.Mesh(beadGeo,cranberry);
+      berry.position.set(Math.cos(f)*wreathR,wreathY+Math.sin(f)*wreathR*.84,zFront+.050);
+      berry.scale.setScalar(k===1?.86:.67);christmas.add(berry);
+    }
+  }
+  for(const side of [-1,1]){
+    const bow=plate(christmas,.127,.036,.032,side*.060,wreathY-.161,zFront+.032,cranberry);
+    bow.rotation.z=side*.39;
+    for(const x of [2.98,4.55]){
+      plate(christmas,.52,.012,.017,side*x,-.189,zFront,gilt);
+      const hex=new T.Group();
+      hex.position.set(side*x,-.112,zFront+.004);christmas.add(hex);
+      for(let k=0;k<6;k++){
+        const a=k*Math.PI/3;
+        const branch=plate(hex,.014,.083,.009,-Math.sin(a)*.044,Math.cos(a)*.044,0,brightGilt);
+        branch.rotation.z=a;
+        for(const bend of [-1,1]){
+          const twig=plate(hex,.010,.034,.009,-Math.sin(a)*.060-bend*Math.cos(a)*.013,Math.cos(a)*.060-bend*Math.sin(a)*.013,0,brightGilt);
+          twig.rotation.z=a+bend*.72;
+        }
+      }
     }
   }
   const light=color=>new T.MeshBasicMaterial({color,toneMapped:false});

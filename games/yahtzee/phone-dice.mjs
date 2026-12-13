@@ -1,4 +1,4 @@
-import {skinFor} from "./themes.mjs?v=20261212-themes1";
+import {skinFor} from "./themes.mjs?v=20261213-scenes1";
 
 /* Every phone frame, including the idle and landed dice, uses this exact bevelled mesh. */
 const TILE=84, EDGE=46, H=EDGE/2, B=4.6, A=H-B, COLS=10;
@@ -95,6 +95,13 @@ function skinDetail(ctx,m,face,cx,cy,skin,l){
     gems.forEach(([x,y,w,h],i)=>{if((i+face.num)%5)mark(x,y,w,h,i%2?[51,181,171]:[93,218,193]);});
   }else if(skin.style===3){
     mark(-7,-15,14,.65,[208,127,173]);mark(7,15,13,.55,[187,98,157]);
+  }else if(skin.style===5){
+    // Embossed gilt dots and delicate foil tracks stay clear of the counting pips.
+    const gold=[215,142,66];
+    for(const k of [-1,1]){
+      mark(0,k*16,13,.55,gold);
+      mark(k*13,k*15,1.5,1.5,[249,194,105]);
+    }
   }else if(skin.style===4){
     const line=[44,181,191];
     for(const k of [-1,1]){
