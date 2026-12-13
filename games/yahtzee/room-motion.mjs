@@ -49,9 +49,17 @@ export function roomMotion(stage,id){
   if(!ctx)return;
   stage.append(layer);
   const x=230,y=80,width=740,height=360;
+  let hallCeiling=0;
   function resize(focal){
     if(!focal)return;
     const scale=focal*1.8/1200;
+    if(id==="hogwarts"){
+      // A wide camera can crop most of the vaulted ceiling. Project the
+      // bottom of the header into the room once per resize, not per frame.
+      const box=stage.getBoundingClientRect();
+      const header=Math.max(0,game.getBoundingClientRect().top);
+      hallCeiling=500+(header-box.top-box.height/2)/scale;
+    }
     const px=n=>n*scale+"px";
     Object.assign(layer.style,{
       left:"calc(50% - "+px(600-x)+")",top:"calc(50% - "+px(500-y)+")",
@@ -73,7 +81,7 @@ export function roomMotion(stage,id){
     last=now;
     ctx.clearRect(x,y,width,height);
     ctx.save();
-    room.paint(ctx,seconds,art);
+    room.paint(ctx,seconds,art,hallCeiling);
     revision++;
     ctx.restore();
     // Reserve more of the frame budget for physics and shadows during throws.
@@ -394,7 +402,7 @@ function grid(ctx,t,art){
   ctx.restore();
 }
 
-function hall(ctx,t,art){
+function hall(ctx,t,art,ceiling){
   const flames=[[373,154],[470,173],[543,189],[598,141],[655,189],[739,188],[823,160],
     [322,188],[358,191],[798,181],[887,175],[355,300],[466,301],[734,301],[845,300],[454,335],[746,335]];
   flames.forEach(([x,y],j)=>{
@@ -416,12 +424,21 @@ function hall(ctx,t,art){
   const elapsed=frac(pass)*21;
   if(elapsed>5)return;
   const sign=Math.floor(pass)%2?-1:1;
-  mask(ctx,"M307 118Q600 -55 893 118L856 359H344Z");
   const x=600+sign*(elapsed-2.5)*145;
-  const y=191+55*sin(elapsed*.64)-10*sin(elapsed*1.34);
+  // Ease into shadow at the sides. A fixed pillar mask would slice through
+  // the wings when the owl flies lower, in front of the banquet tables.
+  const light=Math.min(1,(300-Math.abs(x-600))/50);
+  if(light<=0)return;
+  // Leave room for the raised wings. Flatten the arc on shorter views so
+  // the lowest wingbeat stays above the table, preserving the phone path.
+  const start=Math.max(191,Math.min(350,ceiling+48));
+  const arc=Math.min(1,(380-start)/65);
+  const y=start+arc*(55*sin(elapsed*.64)-10*sin(elapsed*1.34));
   // Glide on extended wings, then take two quick beats to gain height.
   const beat=elapsed/.63;
   const phase=beat<2.3125?beat:beat<3.8125?2.3125:beat-1.5;
+  ctx.save();
+  ctx.globalAlpha=light*light*(3-2*light);
   ctx.translate(x,y);ctx.scale(sign,1);
   pose(ctx,art.owl,phase,0,0,73);
   ctx.restore();

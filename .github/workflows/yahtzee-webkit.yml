@@ -25,6 +25,8 @@ jobs:
           node-version: '22'
       - name: Verify stage-to-dice pairing and room assets
         run: node yahtzee-themes.mjs
+      - name: Verify extra Yahtzee scoring
+        run: node yahtzee-bonus.mjs
       - name: Verify rigid-body outcomes
         run: node yahtzee-physics.mjs
       - name: Install test dependencies
@@ -64,6 +66,10 @@ jobs:
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Check arcade profiles and name editing
         run: node yahtzee-names.cjs
+      - name: Check local rankings
+        run: node yahtzee-leaderboard.cjs
+      - name: Check room music, recorded dice and audio settings
+        run: node yahtzee-audio.cjs
       - run: node yahtzee-aurora.cjs
       - name: Hold dice by clicking or tapping the render
         run: node yahtzee-die-pick.cjs
