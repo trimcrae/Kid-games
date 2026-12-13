@@ -23,43 +23,50 @@ def build_walnut_room():
         return box(label,*pos,*dims,material,bevel=bevel)
 
     floor=-3.4
-    # Staggered long floorboards plus a woven inset rug whose border is actual geometry.
-    b('Slab below walnut flooring',(32,.2,37),(0,floor-.11,-6),endwood)
-    for row in range(18):
-        z=-20.7+row*1.55
-        offset=(row%3)*2.1
-        for j in range(6):
-            x=-16.+j*6.4+offset
-            b('Staggered plank',(6.38,.043,1.53),(x,floor,z),rand.choice(boards))
-    b('Wool rug under table',(15.9,.045,10.45),(0,floor+.04,-.55),runner,.04)
-    for x in (-7.63,7.63):
-        b('Rug gold selvage',(.034,.018,9.84),(x,floor+.068,-.55),runner_flare)
-    for z in (-5.45,4.35):
-        b('Rug gold selvage',(15.25,.018,.034),(0,floor+.068,z),runner_flare)
+    hero = globals().get('HERO',False)
+    if hero:
+        studio_furniture(floor, felt, walnut, endwood, honey, brass, rust, rust_warm)
+        # Keep book and window positions identical between versions.
+        for _ in range(18*6):
+            rand.choice(boards)
+    else:
+        # Staggered long floorboards plus a woven inset rug whose border is actual geometry.
+        b('Slab below walnut flooring',(32,.2,37),(0,floor-.11,-6),endwood)
+        for row in range(18):
+            z=-20.7+row*1.55
+            offset=(row%3)*2.1
+            for j in range(6):
+                x=-16.+j*6.4+offset
+                b('Staggered plank',(6.38,.043,1.53),(x,floor,z),rand.choice(boards))
+        b('Wool rug under table',(15.9,.045,10.45),(0,floor+.04,-.55),runner,.04)
+        for x in (-7.63,7.63):
+            b('Rug gold selvage',(.034,.018,9.84),(x,floor+.068,-.55),runner_flare)
+        for z in (-5.45,4.35):
+            b('Rug gold selvage',(15.25,.018,.034),(0,floor+.068,z),runner_flare)
 
-    # The playing bed's bespoke rim shares the millwork directly below it.
-    play_surface(felt,walnut,brass)
-    b('Thick apron and playing bed frame',(13.12,.48,7.60),(0,-.41,0),endwood,.16)
-    b('Raised apron panel',(11.87,.55,.14),(0,-.75,3.59),walnut,.055)
-    b('Raised rear apron panel',(11.87,.55,.13),(0,-.75,-3.59),walnut,.05)
-    for side in (-1,1):
-        b('Raised side apron',(.14,.55,6.46),(side*6.05,-.74,0),walnut,.055)
-    b('Gilded front string', (11.9,.034,.041),(0,-.55,3.69),brass)
-    b('Gilded front lower string', (11.75,.023,.043),(0,-.97,3.69),brass)
-    for x in (-3.82,0,3.82):
-        b('Handworked front frieze panel',(3.38,.257,.068),(x,-.747,3.69),honey,.04)
-        for dx in (-1.38,1.38):
-            b('Small apron brass intarsia',(.075,.075,.029),(x+dx,-.741,3.731),brass)
-    for x in (-5.25,5.25):
-        for z in (-2.92,2.92):
-            b('Apron corner block',(.88,.66,.90),(x,-.92,z),honey,.09)
-            b('Tall square tapered leg',(.62,1.62,.65),(x,-2.05,z),walnut,.10)
-            b('Leg outer flute',(.105,1.21,.046),(x,-2.04,z+.33),honey,.016)
-            b('Short ebony toe',(.57,.45,.61),(x,-3.04,z),endwood,.07)
-            b('Brass toe cap',(.67,.12,.70),(x,-3.31,z),brass,.035)
-    for side in (-1,1):
-        b('End trestle stretcher',(.43,.27,5.80),(5.25*side,-2.53,0),endwood,.055)
-    b('Centered trestle stretcher',(10.6,.34,.35),(0,-2.62,0),walnut,.045)
+        # The playing bed's bespoke rim shares the millwork directly below it.
+        play_surface(felt,walnut,brass)
+        b('Thick apron and playing bed frame',(13.12,.48,7.60),(0,-.41,0),endwood,.16)
+        b('Raised apron panel',(11.87,.55,.14),(0,-.75,3.59),walnut,.055)
+        b('Raised rear apron panel',(11.87,.55,.13),(0,-.75,-3.59),walnut,.05)
+        for side in (-1,1):
+            b('Raised side apron',(.14,.55,6.46),(side*6.05,-.74,0),walnut,.055)
+        b('Gilded front string', (11.9,.034,.041),(0,-.55,3.69),brass)
+        b('Gilded front lower string', (11.75,.023,.043),(0,-.97,3.69),brass)
+        for x in (-3.82,0,3.82):
+            b('Handworked front frieze panel',(3.38,.257,.068),(x,-.747,3.69),honey,.04)
+            for dx in (-1.38,1.38):
+                b('Small apron brass intarsia',(.075,.075,.029),(x+dx,-.741,3.731),brass)
+        for x in (-5.25,5.25):
+            for z in (-2.92,2.92):
+                b('Apron corner block',(.88,.66,.90),(x,-.92,z),honey,.09)
+                b('Tall square tapered leg',(.62,1.62,.65),(x,-2.05,z),walnut,.10)
+                b('Leg outer flute',(.105,1.21,.046),(x,-2.04,z+.33),honey,.016)
+                b('Short ebony toe',(.57,.45,.61),(x,-3.04,z),endwood,.07)
+                b('Brass toe cap',(.67,.12,.70),(x,-3.31,z),brass,.035)
+        for side in (-1,1):
+            b('End trestle stretcher',(.43,.27,5.80),(5.25*side,-2.53,0),endwood,.055)
+        b('Centered trestle stretcher',(10.6,.34,.35),(0,-2.62,0),walnut,.045)
 
     # Rectilinear, highly recognizable library architecture: books at eye-height.
     back=-10.55
@@ -200,49 +207,50 @@ def build_walnut_room():
         lamp(5.4*side,1.25,-9.3,.78,False)
         b('Sconce bracket',(.71,.14,1.27),(5.4*side,.16,-9.8),walnut,.04)
     point('Moonlit window',0,2.5,-8.9,0x6CBFFF,28,15)
-    # Padded leather side chairs are set back from the active dice area.
-    for s in (-1,1):
-        cx,cz=s*8.85,-5.8
-        b('Chair seat frame',(2.27,.31,2.18),(cx,-2.26,cz),endwood,.10)
-        b('Oxhide button seat',(2.21,.34,1.99),(cx,-1.96,cz),rust,.13)
-        b('Tall oxhide button back',(2.27,2.07,.48),(cx,-.92,cz-1.03),rust,.19)
-        b('Rounded crest leather',(2.09,.43,.53),(cx,.07,cz-1.04),rust_warm,.17)
-        for x in (-.95,.95):
-            b('Leather arm',(.29,.34,1.91),(cx+x,-1.25,cz-.01),rust_warm,.13)
-            b('Carved arm mount',(.24,.65,.22),(cx+x,-1.63,cz+.55),walnut,.045)
-            for dz in (-.75,.75):
-                b('Walnut chair leg',(.21,1.07,.22),(cx+x,-2.82,cz+dz),endwood,.04)
-        for dx in (-.66,-.23,.23,.66):
-            for dy in (-.44,.09,.60):
-                b('Antique seat tuft',(.076,.076,.046),(cx+dx,-.91+dy,cz-.775),brass,.021)
+    if not hero:
+        # Padded leather side chairs are set back from the active dice area.
+        for s in (-1,1):
+            cx,cz=s*8.85,-5.8
+            b('Chair seat frame',(2.27,.31,2.18),(cx,-2.26,cz),endwood,.10)
+            b('Oxhide button seat',(2.21,.34,1.99),(cx,-1.96,cz),rust,.13)
+            b('Tall oxhide button back',(2.27,2.07,.48),(cx,-.92,cz-1.03),rust,.19)
+            b('Rounded crest leather',(2.09,.43,.53),(cx,.07,cz-1.04),rust_warm,.17)
+            for x in (-.95,.95):
+                b('Leather arm',(.29,.34,1.91),(cx+x,-1.25,cz-.01),rust_warm,.13)
+                b('Carved arm mount',(.24,.65,.22),(cx+x,-1.63,cz+.55),walnut,.045)
+                for dz in (-.75,.75):
+                    b('Walnut chair leg',(.21,1.07,.22),(cx+x,-2.82,cz+dz),endwood,.04)
+            for dx in (-.66,-.23,.23,.66):
+                for dy in (-.44,.09,.60):
+                    b('Antique seat tuft',(.076,.076,.046),(cx+dx,-.91+dy,cz-.775),brass,.021)
 
-    # The rail has a black walnut bolster, two brass beads, diamond
-    # sights and a marquetry spine along its vertical face.
-    def bead(name,w,d,cx,cz,width,y0,y1,m):
-        outer=roundrect(w,d,cx,cz)
-        inner=roundrect(w-width,d-width,cx-width,cz-width)
-        ring(name,outer,inner,y0,y1,m)
-    bead('Inner piping',6.233,3.431,.90,1.19,.035,.42,.432,brass)
-    bead('Leather bolster',6.59,3.737,.92,1.16,.309,.42,.432,endwood)
-    bead('Rounded outer welt',6.609,3.754,.92,1.16,.042,.42,.442,honey)
-    bead('Edge stringing',6.772,3.904,.93,1.17,.027,.335,.381,brass)
-    bead('Burl apron',6.794,3.922,.94,1.18,.066,-.137,.282,honey)
-    bead('Lower shadow rail',6.795,3.924,.94,1.18,.077,-.246,-.135,endwood)
-    bead('Lower stringing',6.80,3.93,.94,1.18,.06,-.155,-.118,brass)
+        # The rail has a black walnut bolster, two brass beads, diamond
+        # sights and a marquetry spine along its vertical face.
+        def bead(name,w,d,cx,cz,width,y0,y1,m):
+            outer=roundrect(w,d,cx,cz)
+            inner=roundrect(w-width,d-width,cx-width,cz-width)
+            ring(name,outer,inner,y0,y1,m)
+        bead('Inner piping',6.233,3.431,.90,1.19,.035,.42,.432,brass)
+        bead('Leather bolster',6.59,3.737,.92,1.16,.309,.42,.432,endwood)
+        bead('Rounded outer welt',6.609,3.754,.92,1.16,.042,.42,.442,honey)
+        bead('Edge stringing',6.772,3.904,.93,1.17,.027,.335,.381,brass)
+        bead('Burl apron',6.794,3.922,.94,1.18,.066,-.137,.282,honey)
+        bead('Lower shadow rail',6.795,3.924,.94,1.18,.077,-.246,-.135,endwood)
+        bead('Lower stringing',6.80,3.93,.94,1.18,.06,-.155,-.118,brass)
 
-    def lozenge(x,z,w,h):
-        prism('Pearl sight',[(x+w,z),(x,z+h),(x-w,z),(x,z-h)],.432,.445,brass)
-    for s in [-1,1]:
-        for j in range(-4,5):
-            lozenge(j*1.27,s*3.571,.113,.081)
-        for j in range(-2,3):
-            lozenge(s*6.427,j*.99,.083,.119)
-        for x in [2.57,5.71]:
-            b('Apron string',(2.77,.025,.021),(s*(x-1.45),.06,3.93),brass)
-    for x in [-2.73,0,2.73]:
-        for dx in [-.18,0,.18]:
-            w=.168 if dx==0 else .065
-            face('Apron intarsia',[(x+dx+w*.52,.06),(x+dx,.06+w),(x+dx-w*.52,.06),(x+dx,.06-w)],3.948,brass)
+        def lozenge(x,z,w,h):
+            prism('Pearl sight',[(x+w,z),(x,z+h),(x-w,z),(x,z-h)],.432,.445,brass)
+        for s in [-1,1]:
+            for j in range(-4,5):
+                lozenge(j*1.27,s*3.571,.113,.081)
+            for j in range(-2,3):
+                lozenge(s*6.427,j*.99,.083,.119)
+            for x in [2.57,5.71]:
+                b('Apron string',(2.77,.025,.021),(s*(x-1.45),.06,3.93),brass)
+        for x in [-2.73,0,2.73]:
+            for dx in [-.18,0,.18]:
+                w=.168 if dx==0 else .065
+                face('Apron intarsia',[(x+dx+w*.52,.06),(x+dx,.06+w),(x+dx-w*.52,.06),(x+dx,.06-w)],3.948,brass)
 
     # Wainscoting, cove moldings and gold tooled panels.
     for side in [-1,1]:
@@ -338,19 +346,20 @@ def build_walnut_room():
         tube('Handle',[(x+(.4+.26*sin(i*pi/12)),-.247+.144*cos(i*pi/12),z) for i in range(13)],.038,china)
     reading_table(9.128,-.7)
 
-    # Diamond motifs and concentric woven bands in the rug.
-    for size in [0,.17,.98,1.18]:
-        w,d=7.85-size,5.1-size
+    if not hero:
+        # Diamond motifs and concentric woven bands in the rug.
+        for size in [0,.17,.98,1.18]:
+            w,d=7.85-size,5.1-size
+            for s in [-1,1]:
+                b('Selvage',(.057,.015,2*d),(w*s,floor+.081,-.55),runner_flare)
+                b('Selvage',(2*w,.015,.063),(0,floor+.081,-.55+s*d),runner_flare)
         for s in [-1,1]:
-            b('Selvage',(.057,.015,2*d),(w*s,floor+.081,-.55),runner_flare)
-            b('Selvage',(2*w,.015,.063),(0,floor+.081,-.55+s*d),runner_flare)
-    for s in [-1,1]:
-        def pattern(x,z):
-            for w,m,h in [(.32,runner_flare,.091),(.24,runner,.10),(.087,runner_flare,.109)]:
-                face_xz=[(x+w,floor+h,z),(x,floor+h,z-w),(x-w,floor+h,z),(x,floor+h,z+w)]
-                mesh('Woven diamond',face_xz,[(0,1,2,3)],m)
-        for j in range(-10,11):pattern(.725*j,s*4.528-.55)
-        for j in range(-5,6):pattern(s*7.27,.74*j-.55)
+            def pattern(x,z):
+                for w,m,h in [(.32,runner_flare,.091),(.24,runner,.10),(.087,runner_flare,.109)]:
+                    face_xz=[(x+w,floor+h,z),(x,floor+h,z-w),(x-w,floor+h,z),(x,floor+h,z+w)]
+                    mesh('Woven diamond',face_xz,[(0,1,2,3)],m)
+            for j in range(-10,11):pattern(.725*j,s*4.528-.55)
+            for j in range(-5,6):pattern(s*7.27,.74*j-.55)
 
     # Tall viewports see the upper wall and a stepped pendant above the
     # table. Its nested glass drums catch a warm light through the fretwork.
@@ -370,5 +379,248 @@ def build_walnut_room():
             beam('Harp',arm(.19,10.54),arm(1.76,9.01),.043,brass)
         beam('Fret',arm(1.845,8.47),arm(1.845,8.88),.064,brass)
         beam('Fret',arm(1.385,8.12),arm(1.385,8.45),.04,endwood)
+
+def studio_furniture(floor, felt, walnut, endwood, honey, brass, rust, cognac):
+    """Close-up joinery and upholstery for the Cycles beauty pass."""
+    rng = Random(38492)
+
+    def soft_box(label, center, size, finish, radius, yaw=0):
+        ob = box(label, *center, *size, finish, bevel=radius, yaw=yaw)
+        if radius:
+            ob.modifiers[0].segments = 5
+            for poly in ob.data.polygons:
+                poly.use_smooth = True
+            ob.modifiers.new('Face weighted normals', 'WEIGHTED_NORMAL')
+        return ob
+
+    def loft(label, rows, finish):
+        # The profiles run up outside edges and back down inside the rim.
+        n = len(rows[0])
+        faces = []
+        for j in range(len(rows)-1):
+            for i in range(n):
+                a, b = j*n+i, j*n+(i+1)%n
+                faces.append((a,a+n,b+n,b))
+        return mesh(label, [p for row in rows for p in row], faces, finish, True)
+
+    def turn(x, z, finish, profile, count=72):
+        rings = []
+        for y, radius, *flute in profile:
+            depth = flute[0] if flute else 0
+            rings.append([(x+r*cos(a),y,z+r*sin(a)) for i in range(count)
+                          for a in [2*pi*i/count] for r in [radius-depth*(.5+.5*cos(12*a))]])
+        loft('Turned ' + finish.name, rings, finish)
+
+    # Playable outline matches play_surface. Only the curved returns and
+    # molding subdivisions change for close-up highlights.
+    def stock(label, profile, finish):
+        rows = []
+        for y, w, d, rx, rz in profile:
+            rows.append([(x,y,z) for x,z in roundrect(w,d,rx,rz,32)])
+        return loft(label, rows, finish)
+
+    prism('Continuous dice floor', roundrect(6.18,3.38,.89,1.21,32), -.24,-.01, felt)
+    stock('Continuous walnut rail', [
+        (-.31,6.66,3.79,.85,1.09),(-.24,6.74,3.87,.91,1.15),
+        (-.14,6.75,3.88,.92,1.16),(.282,6.75,3.88,.92,1.16),
+        (.351,6.76,3.89,.92,1.16),(.381,6.76,3.89,.92,1.16),
+        (.403,6.755,3.885,.915,1.155),(.416,6.741,3.871,.901,1.141),
+        (.421,6.72,3.85,.88,1.12),(.421,6.68,3.81,.86,1.10),
+        (.421,6.21,3.41,.94,1.25),(.421,6.16,3.36,.92,1.24),
+        (.417,6.144,3.346,.911,1.23),(.407,6.131,3.335,.90,1.221),
+        (.392,6.124,3.327,.891,1.211),(.369,6.1218,3.32475,.8892,1.209),
+        (.29,6.1218,3.32475,.8892,1.209),(-.24,6.1218,3.32475,.8892,1.209)
+    ], walnut)
+
+    def bead(label, w, d, rx, rz, width, y0, y1, r, finish):
+        # Roll the outside corners of the section to catch the overhead light.
+        def row(y, q):
+            return (y, w-q, d-q, rx-q, rz-q)
+        stock(label, [row(y0,r),row(y0+r*.3,r*.29),row(y0+r,0),
+                      row(y1-r,0),row(y1-.29*r,.29*r),row(y1,r),
+                      row(y1,width-r),row(y1-.29*r,width-.29*r),
+                      row(y1-r,width),row(y0,width)], finish)
+
+    bead('Outer brass strip',6.73,3.86,.89,1.13,.048,.396,.429,.009,brass)
+    bead('Inner brass strip',6.233,3.431,.9,1.19,.034,.402,.43,.009,brass)
+    bead('Inlaid black walnut',6.59,3.737,.92,1.16,.309,.379,.442,.019,endwood)
+    bead('Outer welt',6.614,3.764,.944,1.187,.034,.406,.435,.012,honey)
+    bead('Apron shoulder',6.777,3.907,.937,1.177,.041,.335,.381,.012,brass)
+    bead('Upper rope',6.788,3.918,.94,1.18,.071,.285,.333,.02,endwood)
+    bead('Burl apron',6.794,3.922,.94,1.18,.085,-.137,.278,.036,honey)
+    bead('Lower rope',6.795,3.924,.94,1.18,.077,-.246,-.135,.037,endwood)
+    bead('Lower stringing',6.805,3.934,.95,1.19,.065,-.155,-.118,.012,brass)
+    bead('Lower apron',6.689,3.82,.87,1.11,.231,-.368,-.228,.061,walnut)
+    bead('Apron bullnose',6.557,3.777,.86,1.11,.13,-.54,-.343,.06,endwood)
+
+    def sight(x,z,w,h):
+        diamond = [(x+w,z),(x,z+h),(x-w,z),(x,z-h)]
+        prism('Diamond inlay',diamond,.431,.451,brass,.005)
+        for s in (-1,1):
+            cyl('Small brass dot',x+s*w*1.53 if w>h else x,.4445,
+                z+s*h*1.53 if h>w else z,.017,.008,brass,18)
+    for side in (-1,1):
+        for j in range(-4,5):
+            sight(j*1.27,side*3.571,.113,.081)
+        for j in range(-2,3):
+            sight(side*6.427,j*.99,.083,.119)
+
+    # Curved brass corner guards with domed tacks.
+    for a in range(4):
+        sign_x, sign_z = [(1,1),(-1,1),(-1,-1),(1,-1)][a]
+        def bend(radius,y,t):
+            theta=(t+a)*pi/2
+            return (5.83*sign_x+(.92+radius)*cos(theta),y,2.73*sign_z+(1.16+radius)*sin(theta))
+        loft('Brass corner cap', [[bend(r,y,j/48) for j in range(49)]
+              for y,r in [(-.108,.029),(-.098,.06),(-.08,.065),(.25,.065),
+                          (.28,.062),(.304,.051),(.318,.03),(.333,.013)]], brass)
+        for t in (.1,.9):
+            x,y,z = bend(.062,.109,t)
+            sphere('Brass tack',x,y,z,.048,.048,.048,brass,18,9)
+        if sign_z == 1:
+            for x in (1.35*sign_x,4.09*sign_x):
+                soft_box('Brass string',(x,.061,3.923),(2.19,.021,.015),brass,.006)
+
+    for x in (-2.73,0,2.73):
+        for k in (-1,0,1):
+            r=.146 if k==0 else .056
+            cx=x+k*.187
+            mesh('Gilt lozenge', [(cx+.7*r,.061,3.926),(cx,.061+r,3.926),
+                 (cx-.7*r,.061,3.926),(cx,.061-r,3.926),(cx,.061,3.958)],
+                 [(j,(j+1)%4,4) for j in range(4)],brass)
+
+    # A carved apron spans the four tapered and fluted legs. The toe of each
+    # ferrule lands in the pile of the rug.
+    soft_box('Bed frame',(0,-.475,0),(12.95,.43,7.35),endwood,.11)
+    for s in (-1,1):
+        soft_box('Apron',(0,-.79,s*3.54),(11.99,.63,.208),walnut,.056)
+        for y in (-.593,-1.016):
+            soft_box('Gilt bead',(0,y,s*3.653),(11.91,.026,.024),brass,.008)
+        for x in (-3.82,0,3.82):
+            soft_box('Recessed field',(x,-.804,s*3.65),(3.632,.357,.058),endwood,.027)
+            soft_box('Raised panel',(x,-.804,s*3.683),(3.499,.291,.068),honey,.03)
+            for dx in (-1.57,1.57):
+                sphere('Brass pin',x+dx,-.8,s*3.72,.044,.044,.022,brass,12,6)
+
+        soft_box('Side apron',(s*5.95,-.79,0),(.29,.61,6.97),walnut,.052)
+        soft_box('End stretcher',(s*5.25,-2.58,0),(.32,.25,5.83),walnut,.052)
+        for z in (-2.92,2.92):
+            x = s*5.25
+            soft_box('Apron corner',(x,-.91,z),(.93,.678,.94),walnut,.074)
+            turn(x,z,brass,[(-3.343,.001),(-3.343,.211),(-3.334,.231),
+                             (-3.317,.245),(-3.267,.245),(-3.24,.222),(-3.155,.207),(-3.13,.179)])
+            turn(x,z,endwood,[(-3.141,.187),(-3.116,.206),(-3.089,.241),
+                               (-3.021,.293),(-2.938,.321),(-2.854,.294),(-2.8,.235)])
+            turn(x,z,walnut,[(-2.823,.239),(-2.777,.252),(-2.744,.342),(-2.715,.363),
+                              (-2.63,.363),(-2.61,.315),(-2.571,.272),(-2.52,.272),
+                              (-2.41,.289,.016),(-2.29,.302,.024),(-1.88,.347,.035),
+                              (-1.786,.359,.029),(-1.692,.364,.015),(-1.666,.359),
+                              (-1.613,.325),(-1.545,.341),(-1.50,.401),(-1.426,.449),
+                              (-1.354,.445),(-1.294,.403),(-1.222,.382)],120)
+            for y,r in [(-3.12,.206),(-2.786,.295),(-2.524,.29),(-1.601,.351),(-1.302,.433)]:
+                turn(x,z,brass,[(y-.026,r-.031),(y-.021,r-.003),(y-.012,r),
+                                 (y+.012,r),(y+.023,r-.005),(y+.027,r-.03)])
+    soft_box('Cross stretcher',(0,-2.58,0),(10.6,.202,.233),walnut,.05)
+
+    # A recessed diamond stitch and russet welts wrap the overstuffed seat.
+    for side in (-1,1):
+        x,z = side*8.85,-5.8
+        soft_box('Seat frame',(x,-2.26,z),(2.29,.33,2.2),walnut,.095)
+        soft_box('Seat pad',(x,-1.96,z),(2.26,.422,2.09),rust,.192)
+        soft_box('Curved crest',(x,-.85,z-1.07),(2.44,2.39,.476),cognac,.223)
+        soft_box('Leather back',(x,-.853,z-.946),(2.37,2.315,.321),rust,.159)
+        for sign in (-1,1):
+            for d in (-.778,.778):
+                tx,tz=x+sign*.922,z+d
+                turn(tx,tz,walnut,[(-3.38,.072),(-3.287,.112),(-3.216,.095),
+                      (-3.077,.139),(-2.984,.096),(-2.59,.125),(-2.533,.177),(-2.349,.164)])
+                turn(tx,tz,brass,[(-3.39,.082),(-3.373,.097),(-3.29,.119),(-3.253,.102)])
+            soft_box('Leather arm',(x+sign*1.002,-1.53,z+.036),(.434,.906,1.94),rust,.199)
+            soft_box('Scroll arm',(x+sign*1.023,-1.029,z+.03),(.464,.461,2.01),cognac,.223)
+            for i in range(12):
+                sphere('Nailhead',x+sign*1.023+.156*sin(i*pi/6),-1.029+.154*cos(i*pi/6),
+                       z+1.035,.021,.021,.021,brass,12,7)
+        for h in (-1.86,-2.05):
+            pts = [(x+u,h,z+v) for u,v in roundrect(1.106,1.028,.194,.194,16)]
+            tube('Cushion welt',pts+[pts[0]],.018,cognac,8)
+        pts = [(x+u,-.85+v,z-.797) for u,v in roundrect(1.106,1.104,.19,.19,16)]
+        tube('Back welt',pts+[pts[0]],.022,cognac,8)
+        grid=144
+        vs=[]
+        for j in range(grid+1):
+            v=(j/grid-.5)*2.102
+            for i in range(grid+1):
+                u=(i/grid-.5)*2.14
+                p=sin(pi*(u/.48+v/.353))**2
+                q=sin(pi*(u/.48-v/.353))**2
+                depth=.087*(p*q)**.25+.07*(p*q)**.065
+                fade=min(1,(1.072-abs(u))*11,(1.055-abs(v))*11)
+                vs.append((x+u,-.85+v,z-.795+depth*fade))
+        mesh('Diamond quilting',vs,[(i,i+1,i+grid+2,i+grid+1)
+             for i in range(grid*(grid+1)) if i%(grid+1)!=grid],rust,True)
+        for j in range(-5,6):
+            for i in range(-4,5):
+                if (i+j)%2==0:
+                    sphere('Covered button',x+i*.24,-.85+j*.1765,z-.715,.046,.046,.025,cognac,18,8)
+
+    # Two grain directions in a traditional herringbone parquet.
+    boards = [mat('Oak parquet left',0x512C20,.51,kind='wood'),
+              mat('Oak parquet right',0x47281C,.51,kind='wood')]
+    box('Subfloor',0,floor-.086,0,34,.14,27,endwood)
+    pitch=.584
+    for i in range(-19,20):
+        for j in range(-5,6):
+            for k,(dx,dz) in enumerate([(2,.5),(4.5,2)]):
+                u,v = 4*j-i+dx,4*j+i+dz
+                x,z=(u+v)*pitch/sqrt(2),(v-u)*pitch/sqrt(2)
+                if abs(x)>15.6 or abs(z)>12: continue
+                box('Parquet',x,floor,z,pitch*4-.007,.044,pitch-.007,
+                    boards[k],.007,pi/4 if not k else -pi/4)
+
+    # Woven stars and stylised flowers. Group the flat motifs by thread colour.
+    claret=mat('Kashan claret',0x76232A,.96,kind='cloth')
+    indigo=mat('Kashan indigo',0x142638,.98,kind='cloth')
+    gold=mat('Kashan ochre',0xCB8649,.95,kind='cloth')
+    cream=mat('Kashan cream',0xEFD4A1,.96,kind='cloth')
+    soft_box('Wool pile',(0,floor+.046,-.55),(15.9,.072,10.45),claret,.031)
+    weave={}
+    def weave_face(color, outline, layer):
+        vs,fs=weave.setdefault(color,([],[]))
+        first=len(vs)
+        vs.extend((x,floor+.084+.001*layer,z-.55) for x,z in outline)
+        fs.append(tuple(reversed(range(first,len(vs)))))
+    def star(x,z,r,points,inner,color,layer):
+        weave_face(color,[(x+w*cos(a),z+w*sin(a)) for i in range(points*2)
+            for w,a in [(r*(inner if i%2 else 1),pi*i/points)]],layer)
+    def flower(x,z,r,colors,layer):
+        for i,(w,n,h) in enumerate([(1,8,.56),(.877,8,.53),(.57,4,.83),(.41,4,.82),(.22,8,.37)]):
+            star(x,z,r*w,n,h,colors[i],layer+i)
+    for d,w,color in [(0,.025,gold),(.1,.033,indigo),(.203,.023,cream),
+                      (.28,.018,gold),(.83,.455,indigo),(1.3,.02,gold),(1.415,.032,cream),
+                      (1.6,.098,indigo),(1.755,.022,gold)]:
+        x,z=7.9-d,5.175-d
+        for s in (-1,1):
+            weave_face(color,[(-x-w,s*z-w), (x+w,s*z-w), (x+w,s*z+w), (-x-w,s*z+w)],1)
+            weave_face(color,[(s*x-w,-z+w),(s*x+w,-z+w),(s*x+w,z-w),(s*x-w,z-w)],1)
+    for s in (-1,1):
+        for j in range(-9,10):
+            flower(j*.782,s*4.36,.367,(gold,claret,cream,indigo,gold),3)
+        for j in range(-5,6):
+            flower(s*7.05,j*.795,.367,(gold,claret,cream,indigo,gold),3)
+        for j in range(-23,24):
+            star(j*.264,s*3.571,.075,4,.53,cream,4)
+        for j in range(-13,14):
+            star(s*6.26,j*.262,.075,4,.53,cream,4)
+        for j in range(-143,144):
+            x=j*.054
+            w=rng.uniform(.115,.195)*s
+            weave_face(cream,[(x-.02,s*5.204),(x+.02,s*5.204),(x+.026,s*5.208+w),(x-.002,s*5.208+w)],1)
+    for j in range(-5,6):
+        for k in range(-3,4):
+            flower(j*1.087,k*.916,.423 if (j+k)%2 else .27,
+                   (indigo,gold,claret,indigo,cream),3)
+    for color,(vs,fs) in weave.items():
+        mesh('Woven motifs',vs,fs,color)
+
 
 build_walnut_room()

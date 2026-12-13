@@ -7,7 +7,7 @@
    local code and styles, with a small queue and no media crawl.
    =========================================================== */
 
-const VERSION = "v40";
+const VERSION = "v41";
 const SCOPE = new URL(self.registration.scope);
 // GitHub Pages projects share an origin, so each arcade scope owns
 // its cache names as well as its URLs.
@@ -36,18 +36,19 @@ const CORE = [
   "games/yahtzee/art/wool.webp",
   "games/yahtzee/art/tables.webp",
   "games/yahtzee/art/scenes/walnut.webp",
-  "games/yahtzee/art/rooms/walnut.room.gz?v=20261213-studio1",
-  "games/yahtzee/art/rooms/walnut-light.webp?v=20261213-studio1",
-  "games/yahtzee/aurora.css?v=20261213-studio1",
+  "games/yahtzee/art/rooms/walnut.room.gz?v=20261213-salon1",
+  "games/yahtzee/art/rooms/salon.webp?v=20261213-salon1",
+  "games/yahtzee/art/rooms/reflections.webp?v=20261213-salon1",
+  "games/yahtzee/aurora.css?v=20261213-salon1",
   "games/yahtzee/themes.css?v=20261213-clear2",
-  "games/yahtzee/aurora.mjs?v=20261213-studio1",
+  "games/yahtzee/aurora.mjs?v=20261213-salon1",
   "games/yahtzee/themes.mjs?v=20261213-stages1",
-  "games/yahtzee/aurora-tray.mjs?v=20261213-studio1",
-  "games/yahtzee/blender-room.mjs?v=20261213-studio1",
+  "games/yahtzee/aurora-tray.mjs?v=20261213-salon1",
+  "games/yahtzee/blender-room.mjs?v=20261213-salon1",
   "games/yahtzee/stage-foundation.mjs?v=20261213-stages1",
   "games/yahtzee/ivory-mesh.mjs?v=20261213-clear1",
-  "games/yahtzee/rigid-playback.mjs?v=20261213-studio1",
-  "games/yahtzee/phone-dice.mjs?v=20261213-studio1",
+  "games/yahtzee/rigid-playback.mjs?v=20261213-salon1",
+  "games/yahtzee/phone-dice.mjs?v=20261213-salon1",
   "games/yahtzee/physics-worker.js?v=20261212-felt1",
   "games/yahtzee/roll-physics.mjs?v=20261212-felt1",
   "games/yahtzee/vendor/cannon-0.6.2.min.js",

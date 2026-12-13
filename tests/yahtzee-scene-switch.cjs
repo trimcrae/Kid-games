@@ -108,6 +108,12 @@ const server=createServer((req,res)=>{
     const lateResponse=p.waitForResponse(r=>r.url().includes('/minecraft.room.gz'));
     releaseObsolete();await (await lateResponse).finished();
     await assertLook('pokemon','pikachu',bounds);
+    // The room geometry and live shading must work without either Cycles map.
+    await p.route('**/art/rooms/*.webp*',r=>r.abort());
+    await choose('walnut');
+    await p.locator('#stage[data-blender-room="walnut"]').waitFor({timeout:60000});
+    await assertLook('walnut','amber',bounds);
+    assert.ok(await p.locator('#roll').isEnabled());
     assert.deepEqual(errors,[]);
     console.log('Delayed and failed loads preserve the old room and dice; successful switches are atomic, and obsolete requests cannot replace newer choices.');
   }finally{await b.close();server.close();}
