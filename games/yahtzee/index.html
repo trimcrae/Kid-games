@@ -7,9 +7,9 @@
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <link rel="icon" href="art/dice.webp">
 <title>Yahtzee • Christmas Parlor</title>
-<link rel="stylesheet" href="aurora.css?v=20261213-film1">
+<link rel="stylesheet" href="aurora.css?v=20261213-newgame1">
 <link rel="stylesheet" href="themes.css?v=20261213-players1">
-<script type="module" src="aurora.mjs?v=20261213-glass1"></script>
+<script type="module" src="aurora.mjs?v=20261213-newgame1"></script>
 </head>
 <body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
@@ -36,6 +36,10 @@
 <div class="room">
 <header class="mast">
   <a class="back" href="../../" aria-label="Back to McRae Arcade"><svg class="icon" aria-hidden="true"><use href="#back"/></svg> Arcade</a>
+  <button id="restart" type="button" hidden>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+    New game
+  </button>
   <button id="select-room" type="button" aria-haspopup="dialog" title="Change room">
     <svg class="icon" aria-hidden="true"><use href="#room-icon"/></svg>
     <span data-room-title>Christmas Parlor</span>
@@ -222,7 +226,7 @@
   <button id="fullscreen-option" type="button" hidden>Full screen</button>
   <button id="leaders-settings" type="button" aria-haspopup="dialog">Leaderboard</button>
   <button id="edit-settings" type="button" aria-haspopup="dialog">Edit player names</button>
-  <button id="restart" type="button" hidden>New game</button></div>
+  </div>
   <details><summary>How to play</summary><p>Roll up to three times. Tap dice to hold them. Open the scorecard to bank a category’s points and end your turn. Each category is single-use, including zeroes.</p>
   <p>63 in Numbers earns a 35-point bonus. Extra five-of-a-kind rolls can score 100 after you’ve banked a 50-point Yahtzee. <a href="https://www.hasbro.com/common/instruct/Yahtzee_Deluxe_Edition_2004.pdf">Official rules</a></p></details>
   <details><summary>Audio credits</summary>

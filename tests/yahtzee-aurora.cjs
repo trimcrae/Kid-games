@@ -129,7 +129,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src$="aurora.mjs?v=20261213-glass1"]').count())break;
+          if(await page.locator('script[src$="aurora.mjs?v=20261213-newgame1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -206,6 +206,7 @@ async function proof(page,path){
         throw err;
       });
       assert.equal(await page.locator('#score-open').isDisabled(),true);
+      assert.ok(await page.locator('#restart').isDisabled(),'Cannot start a new game during a roll');
       assert.equal(await page.locator('#roll').innerText(),'Rolling…');
       if(overlay){
         await page.locator('#flight-layer .flying-cube.solid').first().waitFor({state:'visible',timeout:5000});

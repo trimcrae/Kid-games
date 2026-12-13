@@ -388,10 +388,11 @@ function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
   document.body.classList.toggle("at-entrance",!state);
   by("lobby").hidden=Boolean(state); game.hidden=!state;
-  by("restart").hidden=!state;
+  const end=state&&done();
+  by("restart").hidden=!state||end;
   by("edit-settings").disabled=by("edit-turn").disabled=shuffling;
   if(!state){layer.replaceChildren();delete stage.dataset.phoneDice;return;}
-  const end=done(), wait=state.handoff, player=state.players[state.active];
+  const wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
   const ready=state.rolls>0&&!wait&&!end&&!shuffling;
   stage.dataset.canHold=String(ready&&!state.bonusClaimed&&state.rolls<3);
@@ -525,7 +526,6 @@ function beginAgain(){
   if(!done()&&state.turns+state.rolls>0&&!window.confirm("Start over? The game in progress will be cleared."))return;
   setup.elements.players.value=String(state.players.length);
   lobbyNames=[profile];showRoster();
-  if(settings.open)settings.close();
   sound.setRoom(null);
   rollGeneration++;settledPose=null;state=null;drop(slot);
   if(slot!==profileSlot){

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const browserTest=require('./yahtzee-browser.cjs');
 
-browserTest('Profile names, saved games, player edits, Bonus Yahtzee and supported fullscreen controls',async ({page,visit,seed,saved})=>{
+browserTest('Profile names, New game confirmation, player edits, Bonus Yahtzee and fullscreen controls',async ({page,visit,seed,saved})=>{
   const names=page.locator('#names input');
   const save=()=>page.locator('#players button[type=submit]').click();
   const turn=async name=>{
@@ -16,6 +16,8 @@ browserTest('Profile names, saved games, player edits, Bonus Yahtzee and support
   await seed(legacy);
   await visit('cory');
   await page.locator('#edit').waitFor();
+  const newGame=page.getByRole('button',{name:'New game',exact:true});
+  assert.equal(await newGame.isVisible(),false);
   assert.match(await page.locator('#edit').innerText(),/Cory/);
   await page.locator('#count input[value="2"]').check();
   await page.locator('#edit').click();
@@ -80,6 +82,13 @@ browserTest('Profile names, saved games, player edits, Bonus Yahtzee and support
   const completed=await saved();
   assert.deepEqual(completed.players[0],{name:'Morgan',scores:{yahtzee:50,u6:30},extras:100});
 
+  // A tap from the phone header must not discard a game without confirmation.
+  assert.ok(await newGame.isVisible());
+  page.once('dialog',dialog=>dialog.dismiss());
+  await newGame.click();
+  assert.deepEqual(await saved(),completed);
+  assert.equal(await page.locator('#live-total').textContent(),'180');
+
   await page.setViewportSize({width:1280,height:800});
   if(await page.evaluate(()=>document.fullscreenEnabled)){
     for(const active of [true,false]){
@@ -89,4 +98,11 @@ browserTest('Profile names, saved games, player edits, Bonus Yahtzee and support
       assert.equal(await page.locator('#live-total').textContent(),'180');
     }
   }
+  page.once('dialog',dialog=>dialog.accept());
+  await newGame.click();
+  await page.locator('#lobby').waitFor();
+  assert.equal(await saved(),null);
+  assert.equal(await newGame.isVisible(),false);
+  await visit('cory');
+  await turn('Alex');
 });
