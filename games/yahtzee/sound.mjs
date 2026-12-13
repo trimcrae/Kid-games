@@ -3,6 +3,7 @@ const clips={
   shake:[0,.4,3], dice:[1.2,.06,5], felt:[1.5,.1,5], wood:[2,.1,4], tumble:[2.4,.4,4],
 };
 const key="mcrae-yahtzee-";
+const versions={"dice.wav":"20261213-felt2","christmas.mp3":"20261213-carols1"};
 function preference(channel,fallback){
   try{
     const value=localStorage.getItem(key+channel);
@@ -63,7 +64,7 @@ export function lodgeSound(onWaiting=()=>{}){
     applyLevels();
   }
   async function decode(file,signal){
-    const version=file==="dice.wav"?"20261213-felt2":"20261213-players1";
+    const version=versions[file]??"20261213-players1";
     const url=new URL("./art/audio/"+file+"?v="+version,import.meta.url);
     const response=await fetch(url,{signal});
     if(!response.ok)throw Error("Audio unavailable");

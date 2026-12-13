@@ -1,7 +1,12 @@
 # Yahtzee audio
 
-The seven stereo scores and ambient sounds are original compositions, synthesized
-without samples. Run `python cozy.py`, `python gardens.py` and `python neon.py` with
+Christmas Parlor pairs two public-domain melodies, *Deck the Halls* (the
+traditional Welsh tune *Nos Galan*) and *Jingle Bells* (James Lord Pierpont,
+1857). This arrangement for piano, celesta, strings and sleigh bells was made
+for the game. The other six rooms use original compositions.
+
+All seven stereo scores and their ambient sounds are synthesized without
+samples or third-party recordings. Run `python cozy.py`, `python gardens.py` and `python neon.py` with
 NumPy, SciPy and FFmpeg (libmp3lame) to render the MP3 loops. The game decodes
 only the selected room.
 

@@ -19,7 +19,7 @@ function loadArt(names){
   for(const name of names){
     const image=new Image();
     image.decoding="async";
-    image.fetchPriority="low";
+    image.fetchPriority=name==="firelight"?"auto":"low";
     image.src=new URL("art/rooms/"+name+".webp?v=20261213-living1",import.meta.url);
     image.decode().then(()=>{
       // Tint the passerby in the moonlight once, offscreen.
@@ -49,16 +49,17 @@ export function roomMotion(stage,id){
   if(!ctx)return;
   stage.append(layer);
   const x=230,y=80,width=740,height=360;
-  let hallCeiling=0;
+  const view={ceiling:0,scale:1,calm:false};
   function resize(focal){
     if(!focal)return;
     const scale=focal*1.8/1200;
+    view.scale=scale;
     if(id==="hogwarts"){
       // A wide camera can crop most of the vaulted ceiling. Project the
       // bottom of the header into the room once per resize, not per frame.
       const box=stage.getBoundingClientRect();
       const header=Math.max(0,game.getBoundingClientRect().top);
-      hallCeiling=500+(header-box.top-box.height/2)/scale;
+      view.ceiling=500+(header-box.top-box.height/2)/scale;
     }
     const px=n=>n*scale+"px";
     Object.assign(layer.style,{
@@ -73,26 +74,30 @@ export function roomMotion(stage,id){
     }
   }
 
-  const still=matchMedia("(prefers-reduced-motion: reduce)");
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const game=document.getElementById("game"),rolling=document.getElementById("rolling");
   let art,frame,timer,last,seconds=0,revision=0;
   function paint(now){
-    if(last!==undefined)seconds+=Math.min(.1,(now-last)/1000);
+    if(last!==undefined)seconds+=Math.min(.15,(now-last)/1000)*(view.calm ? .55 : 1);
     last=now;
     ctx.clearRect(x,y,width,height);
     ctx.save();
-    room.paint(ctx,seconds,art,hallCeiling);
+    room.paint(ctx,seconds,art,view);
     revision++;
     ctx.restore();
     // Reserve more of the frame budget for physics and shadows during throws.
-    timer=setTimeout(()=>{frame=requestAnimationFrame(paint);},stage.dataset.toss?65:30);
+    const delay=stage.dataset.toss||view.calm?65:30;
+    timer=setTimeout(()=>{frame=requestAnimationFrame(paint);},delay);
   }
   function stop(){
     clearTimeout(timer);cancelAnimationFrame(frame);last=undefined;
   }
   function refresh(){
     stop();
-    if(still.matches){ctx.clearRect(x,y,width,height);revision++;return;}
+    // The parlor has a gentler version with local motion confined to the
+    // hearth, lights and window. Other rooms still pause for Reduce Motion.
+    view.calm=reduced.matches;
+    if(view.calm&&id!=="christmas"){ctx.clearRect(x,y,width,height);revision++;return;}
     if(document.hidden||rolling.hidden||game.hidden||document.querySelector("dialog[open]"))return;
     art??=loadArt(room.art);
     frame=requestAnimationFrame(paint);
@@ -103,7 +108,9 @@ export function roomMotion(stage,id){
   for(const panel of [game,rolling])
     observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",refresh);
-  still.addEventListener("change",refresh);
+  reduced.addEventListener("change",refresh);
+  window.addEventListener("pagehide",stop);
+  window.addEventListener("pageshow",refresh);
   refresh();
   // Texture coordinates use a bottom-left origin, unlike the 2D drawing.
   return {resize,layer,uv:[x/1200,1-(y+height)/1000,width/1200,height/1000],
@@ -111,7 +118,9 @@ export function roomMotion(stage,id){
     dispose(){
       stop();observer.disconnect();layer.remove();
       document.removeEventListener("visibilitychange",refresh);
-      still.removeEventListener("change",refresh);
+      reduced.removeEventListener("change",refresh);
+      window.removeEventListener("pagehide",stop);
+      window.removeEventListener("pageshow",refresh);
     }
   };
 }
@@ -197,22 +206,28 @@ function sleighRide(ctx,t,{sleigh,reindeer}){
   ctx.restore();
 }
 
-function parlor(ctx,t,art){
+function parlor(ctx,t,art,{scale,calm}){
+  // Keep the nearest flakes and embers legible at phone projection sizes.
+  const detail=Math.min(1.5,Math.max(1,1/scale));
   // The village is behind the glass. Snow drifts past the distant walker
   // in three depth ranges, occluded by the curtain, chair and window bars.
   mask(ctx,parlorGlass,parlorFrames);
   sleighRide(ctx,t,art);
   walk(ctx,art.walker,t,{start:1.1,period:31,left:701,right:846,ground:379,height:30});
-  for(let i=0;i<145;i++){
+  const flakes=calm?76:145;
+  const breeze=.035*sin(t*.73)+.018*sin(t*1.27);
+  for(let i=0;i<flakes;i++){
     const depth=i%3;
-    const p=frac(.618*i+t*(.103+.054*depth+.021*sin(i)));
-    const x=711+frac(i*.38197+.147*p+.031*sin(t*.9+i*3.1+5*p))*224;
+    // Independent starting phases prevent diagonal bands of snow at entry.
+    const p=frac(.754878*i+t*(.103+.054*depth+.021*sin(i)));
+    const drift=breeze*(.55+.35*depth)+.031*sin(t*.9+i*3.1+5*p);
+    const x=711+frac(.56984*i+.147*p+drift)*224;
     const y=191+198*p;
     if(Math.abs(y-269)<2.8||Math.abs(y-331)<2.6)continue;
-    const r=.62+.46*depth;
+    const r=(.62+.46*depth)*detail;
     ctx.globalAlpha=.55+.14*depth+.1*sin(i+t);
     spot(ctx,x,y,r,r*1.18,"#f2faff");
-    if(depth===2)spot(ctx,x,y,2.35,2.5,"#e1f1ff45");
+    if(depth===2)spot(ctx,x,y,2.35*detail,2.5*detail,"#e1f1ff45");
   }
   ctx.restore();
 
@@ -220,13 +235,13 @@ function parlor(ctx,t,art){
     const f=Math.floor(t*20)%64;
     ctx.drawImage(art.firelight,f%8*208,Math.floor(f/8)*136,208,136,548,354,104,68);
   }
-  const flicker=.5+.23*sin(t*10.1)+.16*cos(t*7.7)+.1*sin(t*21);
-  glow(ctx,600,398,85,.07+.21*flicker,"#ff8b2f");
-  for(let j=0;j<16;j++){
+  const flicker=.23*sin(t*10.1)+.16*cos(t*7.7)+.1*sin(t*21);
+  glow(ctx,600,398,88,.18+(calm ? .12 : .32)*flicker,"#ff8b2f");
+  for(let j=0;j<(calm?6:16);j++){
     const p=frac(j*.435+t*(.5+.07*(j%6)));
     const x=600+sin(j*6.71)*34+sin(j+p*7)*3;
     ctx.globalAlpha=.88*sin(Math.PI*p);
-    spot(ctx,x,414-p*(38+12*cos(j)),.66,1.44,"#fff3b7");
+    spot(ctx,x,414-p*(38+12*cos(j)),.66*detail,1.44*detail,"#fff3b7");
   }
   ctx.globalAlpha=1;
   // Incandescent points on the garland, pine boughs, star and mantel.
@@ -235,10 +250,11 @@ function parlor(ctx,t,art){
     [566,220],[555,246],[567,274],[625,277],[643,250],[626,218],[512,330],[561,331],[645,331],[695,328]];
   bulbs.forEach(([x,y],i)=>{
     const peak=Math.max(0,sin(t*(1.2+i%3*.57)+i*4.62))**6;
-    glow(ctx,x,y,i?11:23,.64*peak,"#fff1ae");
+    glow(ctx,x,y,i?11*detail:23,(calm ? .49 : .72)*peak,"#fff1ae");
   });
   for(const x of [516,526,536,664,674,684])
     glow(ctx,x,x===526||x===674?286:298,14,.35+.22*sin(t*8+x), "#ffca62");
+  if(calm)return;
   mask(ctx,"M495 390H814L770 440H476Z");
   walk(ctx,art.cat,t,{start:10,period:39,left:439,right:854,ground:435,height:37,gait:cat});
   ctx.restore();
@@ -402,7 +418,7 @@ function grid(ctx,t,art){
   ctx.restore();
 }
 
-function hall(ctx,t,art,ceiling){
+function hall(ctx,t,art,{ceiling}){
   const flames=[[373,154],[470,173],[543,189],[598,141],[655,189],[739,188],[823,160],
     [322,188],[358,191],[798,181],[887,175],[355,300],[466,301],[734,301],[845,300],[454,335],[746,335]];
   flames.forEach(([x,y],j)=>{
