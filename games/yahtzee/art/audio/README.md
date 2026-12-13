@@ -20,5 +20,8 @@ only the selected room.
   [Third recording](https://opengameart.org/sites/default/files/Holzw%C3%BCrfel_auf_Holztisch_3.flac) saved as `wood-3.flac`.
 
 Run `python dice.py /path/to/recordings` to trim, filter, fade, level and resample
-the clips into a 32 kHz mono WAV. The game varies gain, stereo position and
-playback speed at each contact.
+the clips into a 32 kHz mono WAV. A layer of low tabletop resonance from the
+die recording gives the landings weight. The felt absorbs more high frequencies
+than the rail. Short taps from the same recording reinforce individual clacks
+in the shuffle. The game varies gain, stereo position and playback speed at
+each contact.

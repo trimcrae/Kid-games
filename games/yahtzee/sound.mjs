@@ -11,11 +11,25 @@ function preference(channel,fallback){
   return fallback;
 }
 
-export function lodgeSound(){
+function savedLevel(channel,fallback){
+  try{
+    const value=Number(localStorage.getItem(key+channel+"-volume"));
+    if(Number.isInteger(value)&&value>=5&&value<=100)return value;
+  }catch{}
+  return fallback;
+}
+
+export function lodgeSound(onWaiting=()=>{}){
   let sfx=preference("sfx",true), music=preference("music",sfx), muted=preference("muted",false);
   const enabled=()=>!muted&&(sfx||music);
+  const levels={sfx:savedLevel("sfx",75),music:savedLevel("music",60)};
   let ctx, effects, background, bank, loadingDice, track, pending, room;
-  let away=document.hidden;
+  let away=document.hidden, retryTimer, hintTimer;
+  function playbackStatus(){
+    clearTimeout(hintTimer);
+    if(!room||away||!enabled()||ctx?.state==="running")onWaiting(false);
+    else hintTimer=setTimeout(()=>onWaiting(true),800);
+  }
   function set(value){
     muted=!value;
     if(value&&!sfx&&!music)sfx=music=true;
@@ -33,15 +47,24 @@ export function lodgeSound(){
         localStorage.setItem(key+channel,on?"on":"off");
       }
     }catch{}
-    if(ctx){
-      effects.gain.setTargetAtTime(!muted&&sfx?1:0,ctx.currentTime,.008);
-      background.gain.setTargetAtTime(!muted&&music ? .29 : 0,ctx.currentTime,.016);
-    }
+    applyLevels();
     if(enabled())prepare();
     else syncTrack();
+    playbackStatus();
+  }
+  function applyLevels(){
+    if(!ctx)return;
+    effects.gain.setTargetAtTime(!muted&&sfx?levels.sfx/100:0,ctx.currentTime,.008);
+    background.gain.setTargetAtTime(!muted&&music?levels.music/100:0,ctx.currentTime,.016);
+  }
+  function volume(channel,value){
+    levels[channel]=value;
+    try{localStorage.setItem(key+channel+"-volume",String(value));}catch{}
+    applyLevels();
   }
   async function decode(file,signal){
-    const url=new URL("./art/audio/"+file+"?v=20261213-players1",import.meta.url);
+    const version=file==="dice.wav"?"20261213-felt2":"20261213-players1";
+    const url=new URL("./art/audio/"+file+"?v="+version,import.meta.url);
     const response=await fetch(url,{signal});
     if(!response.ok)throw Error("Audio unavailable");
     return ctx.decodeAudioData(await response.arrayBuffer());
@@ -57,6 +80,7 @@ export function lodgeSound(){
     track=null;
   }
   function syncTrack(){
+    clearTimeout(retryTimer);
     if(!ctx)return;
     const id=!muted&&music&&room;
     if(pending&&pending.id!==id){pending.abort();pending=null;}
@@ -78,13 +102,19 @@ export function lodgeSound(){
       track={id,source,gain};
     }).catch(()=>{
       // Music is optional offline. Never leave the wrong room playing.
-      if(!request.signal.aborted)fadeOut(.4);
+      if(!request.signal.aborted){
+        fadeOut(.4);
+        // A transient failure during startup should recover even if the
+        // player hasn't touched a control. Don't poll while offline.
+        if(navigator.onLine&&!away)retryTimer=setTimeout(syncTrack,15000);
+      }
     }).finally(()=>{if(request===pending)pending=null;});
   }
   function setRoom(id){
     if(room===id)return;
     room=id;
     syncTrack();
+    if(ctx)playbackStatus();
   }
   function prepare(){
     if(!enabled()||away)return;
@@ -93,8 +123,11 @@ export function lodgeSound(){
         const Audio=window.AudioContext||window.webkitAudioContext;
         if(!Audio)return;
         ctx=new Audio({latencyHint:"interactive"});
-        effects=ctx.createGain();effects.gain.value=sfx?1:0;effects.connect(ctx.destination);
-        background=ctx.createGain();background.gain.value=music ? .29 : 0;background.connect(ctx.destination);
+        ctx.onstatechange=playbackStatus;
+        playbackStatus();
+        effects=ctx.createGain();effects.gain.value=0;effects.connect(ctx.destination);
+        background=ctx.createGain();background.gain.value=0;background.connect(ctx.destination);
+        applyLevels();
       }
       if(ctx.state!=="running")ctx.resume().catch(()=>{});
       if(sfx&&!bank&&!loadingDice){
@@ -106,13 +139,22 @@ export function lodgeSound(){
   }
   function visibility(hidden){
     away=hidden;
-    if(!ctx)return;
-    if(away)ctx.suspend().catch(()=>{});
-    else prepare();
+    if(away)ctx?.suspend().catch(()=>{});
+    else if(room)prepare();
+    if(ctx)playbackStatus();
   }
   document.addEventListener("visibilitychange",()=>visibility(document.hidden));
   window.addEventListener("pagehide",()=>visibility(true));
   window.addEventListener("pageshow",()=>visibility(document.hidden));
+  window.addEventListener("online",syncTrack);
+  // A restored table has no Enter gesture. Try autoplay first, then let an
+  // ordinary interaction resume a browser-suspended context. A touch on
+  // non-interactive felt may never generate a click.
+  for(const event of ["pointerdown","pointerup","touchend","keydown","click"]){
+    document.addEventListener(event,()=>{
+      if(room&&ctx?.state!=="running")prepare();
+    },{capture:true,passive:true});
+  }
 
   const last={};
   function sample(kind,volume,pan=0,rate=1){
@@ -123,7 +165,9 @@ export function lodgeSound(){
     last[kind]=index;
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=bank;
-    source.playbackRate.value=rate*(.94+Math.random()*.12);
+    // Larger resin dice ring lower. Let the shuffle finish just before
+    // the first landing, keeping each contact on its physics timestamp.
+    source.playbackRate.value=rate*(.75+Math.random()*.07);
     gain.gain.value=volume;
     source.connect(gain);
     if(pan&&ctx.createStereoPanner){
@@ -140,7 +184,7 @@ export function lodgeSound(){
     const now=performance.now();
     function play(){
       if(count===1)sample("dice",.23);
-      else sample("shake",.18+count*.04,0,1.04);
+      else sample("shake",.12+count*.027,0,1.04);
     }
     if(bank)play();
     else loadingDice?.then(()=>{if(performance.now()-now<200)play();});
@@ -155,8 +199,8 @@ export function lodgeSound(){
     if(tumbles&&kind==="felt"&&strength>.5){
       kind="tumble";tumbles--;
     }
-    const volume=(.035+.52*strength)/Math.sqrt(burst);
-    sample(kind,volume,x,.93+strength*.09);
+    const gain=(.03+.46*strength)/Math.sqrt(burst);
+    sample(kind,gain,x,.93+strength*.09);
   }
   function lock(held){sample("dice",.22,0,held?1.12:.87);}
   function score(big){
@@ -175,6 +219,6 @@ export function lodgeSound(){
     get enabled(){return enabled();},
     get sfx(){return !muted&&sfx;},
     get music(){return !muted&&music;},
-    prepare,set,toggle,setRoom,shake,impact,lock,score,
+    level:channel=>levels[channel],volume,prepare,set,toggle,setRoom,shake,impact,lock,score,
   };
 }
