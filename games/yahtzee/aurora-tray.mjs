@@ -1,5 +1,5 @@
 
-import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-studio1";
+import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-salon1";
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
@@ -41,15 +41,17 @@ function resin(){
   // Amber casting has faint subsurface variations and hairline polish, not a flat solid fill.
   const skinStyle={value:0};
   m.userData.skinStyle=skinStyle;
+  m.userData.roomProbe={value:null};
   m.onBeforeCompile=shader=>{
     shader.uniforms.skinStyle=skinStyle;
+    shader.uniforms.roomProbe=m.userData.roomProbe;
     const varyings='varying vec3 vResin; varying float vHeight;\n';
     shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vResin=position;
       vHeight=(modelMatrix*vec4(position,1.)).y;
     `);
-    shader.fragmentShader=varyings+'uniform float skinStyle;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=varyings+'uniform float skinStyle; uniform sampler2D roomProbe;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float grain = sin(vResin.x*46.0+sin(vResin.y*21.0+vResin.z*17.0)*1.4)*sin(vResin.z*43.0+vResin.y*31.0);
       float clouds = sin(vResin.x*7.0+sin(vResin.y*6.0)*1.2+vResin.z*9.0)*sin(vResin.y*5.0-vResin.z*4.0);
@@ -106,6 +108,16 @@ function resin(){
         satin += vec3(.12,.067,.024)*(.52*smoothstep(.24,.46,center)+top);
       }
       outgoingLight=mix(outgoingLight,satin+min(outgoingLight,vec3(.85))*.15,panel);
+      if(skinStyle==0.0){
+        // Cycles panorama taken from die height. The polished edge catches
+        // much brighter highlights than the flat, easy-to-read top panel.
+        vec3 eye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+        vec3 r=reflect(-eye,n);
+        vec2 st=vec2(atan(r.x,-r.z),2.*asin(clamp(r.y,-1.,1.)))/6.2831853+.5;
+        vec3 room=texture2D(roomProbe,st,.65).rgb;
+        float fresnel=pow(1.-max(dot(eye,n),0.),4.);
+        outgoingLight+=room*(.23+.48*(1.-panel)+.66*fresnel);
+      }
       // Soft contact occlusion and green felt bounce die away on lift.
       outgoingLight*=mix(vec3(.49,.57,.51),vec3(1.),smoothstep(.0,.51,vHeight));
       #include <opaque_fragment>
@@ -515,8 +527,11 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     const previous=model;
     if(previous)scene.remove(previous);
     model=group;scene.add(model);legacy.visible=false;
-    for(const d of cubes)d.shadow.position.y=.001;
-    scene.background=new T.Color(id==='tron'?0x091121:0x14151a);
+    for(const d of cubes){
+      d.shadow.position.y=.001;
+      d.die.material.userData.roomProbe.value=model.userData.probe??null;
+    }
+    scene.background=new T.Color(id==='tron'?0x091121:model.userData.salonMap?0x0a1018:0x14151a);
     scene.fog=new T.FogExp2(id==='tron'?0x091121:id==='hogwarts'?0x202333:0x17151c,.014);
     stage.dataset.blenderRoom=id;
     document.body.dataset.blenderRoom=id;

@@ -90,7 +90,7 @@ Source, export script, and the play-area coordinate contract are in
 export; stream-decompressed at runtime, no other room payload is fetched
 until selected. See the authoring README for generating the editable .blend.
 
-### Game box and lamplit library (studio1)
+### Game box and lamplit library
 
 The lobby combines hand-lettered vector type, a tile of procedural wool,
 and five lacquered dice rendered on transparency in Blender Cycles.
@@ -99,20 +99,19 @@ includes the full-resolution render and WebP conversion commands. Nunito
 is bundled as a Latin variable-font subset under the SIL Open Font License
 in `art/Nunito-OFL.txt`.
 
-The Walnut Room now has an exterior view built in layers behind the sash,
-pleated lamps, brass inlay, curtains, books, plants, and a side table.
-Rebuild its geometry as described in `art/blender/README.md`, then run
-this from `art/blender` whenever the model, lights or camera aim change.
+The Walnut Room has a higher-detail Blender model for Cycles. It includes
+the carved table, embroidered playing surface, lights, cabinets, upholstery,
+rug, parquet, and scenery beyond the window. The room and table share one
+camera, lighting setup, and coordinate system. See `art/blender/README.md`
+for the modeling, rendering, and export commands.
 
-```sh
-blender -b -t 2 --python bake_walnut.py -- ../rooms/walnut-light.webp
-```
-
-The lightmap records diffuse lighting from the gameplay camera with extra
-room for different aspect ratios. The shader samples it on the 3D objects
-and uses procedural lighting if unavailable. Felt, grain, reflections, the
-gold border and moving dice shadows are shaded at runtime. The same camera
-and collision geometry are used in flight and at rest.
+The WebGL renderer projects the finished radiance from `salon.webp` onto
+the room meshes. The game camera can reframe its view on different screens
+and during rolls while keeping the projection in register. The table
+remains depth-tested against the live dice. A panorama taken at die height
+supplies highlights for the lacquer as each die turns. The shadows, contact
+darkening, and fine wool fibers are shaded live. Missing Cycles assets fall
+back to procedural lighting on the same room geometry.
 
 The options carousel uses `art/tables.webp`, seven frames captured directly
 from WebGL in room menu order. Regenerate it after reordering the rooms or

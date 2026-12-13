@@ -12,12 +12,14 @@ const server=createServer((req,res)=>{
     res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');
     if(u.pathname.endsWith('/aurora-tray.mjs')){
       let src=readFileSync(file,'utf8');
-      // Only expose projected center points as test coordinates. The pointer
-      // target, native pointer gesture, raycaster and gameplay stay unmodified.
+      // Project the visible scoring face. The center of the solid can be
+      // occluded by an adjacent die. Keep native input and raycasts intact.
       const marker='  return {settle,playPhysics,';
       assert.ok(src.includes(marker));
-      src=src.replace(marker,`  canvas.testDieCenters=()=>cubes.map(({group:g})=>{
-        const r=canvas.getBoundingClientRect(),p=g.position.clone().project(cam);
+      src=src.replace(marker,`  canvas.testRoomTextures=()=>[model.userData.salonMap, model.userData.probe]
+        .map(t=>[t?.image?.width,t?.image?.height]);
+      canvas.testDieCenters=()=>cubes.map(({group:g})=>{
+        const r=canvas.getBoundingClientRect(),p=g.position.clone().addScaledVector(up,size/2).project(cam);
         return {visible:g.visible,x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2};
       });
 `+marker);
@@ -44,6 +46,10 @@ const server=createServer((req,res)=>{
       await page.locator(`#stage[data-blender-room="${room}"]`).waitFor({timeout:60000});
       assert.equal(await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       assert.ok(await page.locator('#scene').evaluate(el=>el.getBoundingClientRect().width>=innerWidth-2));
+      if(room==='walnut'){
+        const sizes=await page.locator('#scene').evaluate(c=>c.testRoomTextures());
+        assert.deepEqual(sizes,[[2592,2160],[768,384]],'Matching Cycles projection and panoramic reflection probe');
+      }
       await page.locator('#roll').click();
       await page.waitForFunction(()=>document.querySelector('#roll').textContent==='Reroll dice',{},{timeout:60000});
       const boxes=()=>page.locator('#scene').evaluate(c=>c.testDieCenters());
@@ -69,7 +75,7 @@ const server=createServer((req,res)=>{
       assert.equal(await inRack.getAttribute('aria-pressed'),'false','rack button still releases');
       assert.equal((await boxes())[0].visible,true);
       assert.deepEqual(errors,[]);
-      console.log(name+': native '+(mobile?'touchscreen tap':'mouse click')+' on projected die center held it, then rack button released it');
+      console.log(name+': native '+(mobile?'touchscreen tap':'mouse click')+' on the top face held it, then rack button released it');
       await page.close();
     }
   }finally{await browser.close();server.close();}

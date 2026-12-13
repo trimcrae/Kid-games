@@ -39,8 +39,8 @@ uniform float roomEmission;
 uniform float roomKind;
 uniform float metalness;
 uniform bool walnut;
-#ifdef LIGHTMAP
-  uniform sampler2D diffuseMap;
+#ifdef SALON
+  uniform sampler2D salonMap;
 #endif
 uniform vec3 roomLights[5];
 float grain(vec2 v) {
@@ -90,6 +90,23 @@ void main(){
   vec3 n=normalize(vRoomN);
   float depth=-vRoomView.z;
   vec2 lens=vRoomView.xy/depth;
+  #ifdef SALON
+    // Project the Cycles finish onto the depth-tested room. Camera space
+    // stays fixed as the game resizes and sets asymmetric view offsets.
+    // Blender's horizontal aperture is 36 mm at 20 mm, with a 6:5 frame.
+    vec2 uv=lens/vec2(1.8,1.5);
+    vec3 surface=texture2D(salonMap,uv+.5).rgb;
+    // Preserve the fine fibers of the wool at the display resolution.
+    if(abs(pt.y+.01)<.002&&border(pt.xz)>0.){
+      float nap=grain(floor(pt.xz*164.))-.5;
+      float dye=roomNoise(pt*5.7)-.5;
+      surface*=1.+.215*nap+.089*dye;
+    }
+    float edgeFade=smoothstep(.415,.50,max(abs(uv.x),abs(uv.y)));
+    surface=mix(surface,vec3(.003,.005,.009),edgeFade);
+    // Blender already applied its AgX display transform. Only encode sRGB.
+    gl_FragColor=vec4(surface,1.);
+  #else
   float detail=1.;
   float fade=1.-smoothstep(.017,.075,max(length(dFdx(pt)),length(dFdy(pt))));
   if(roomKind==1.){
@@ -105,14 +122,6 @@ void main(){
     detail=.86+.27*roomNoise(pt*vec3(1.,19.,12.));
   }
   vec3 light=vRoomLight*(walnut?.48:.79);
-  #ifdef LIGHTMAP
-    // Same angle as the bake, irrespective of the current asymmetric
-    // projection, roll overscan or aspect ratio. Fade at overscan edges.
-    vec2 uv=lens/vec2(1.8,1.2);
-    float offAxis=smoothstep(.45,.50,max(abs(uv.x),abs(uv.y)));
-    vec3 bake=texture2D(diffuseMap,uv+.5).rgb;
-    light=mix(bake*2.85+.095*vRoomLight,light*.22,offAxis);
-  #endif
   float edge=border(pt.xz);
   bool bed=abs(pt.y+.01)<.002&&edge>-.08;
   vec3 base=bed?playingBed(pt.xz,edge):roomColor*detail;
@@ -156,24 +165,25 @@ void main(){
   float f=smoothstep(17.,48.,depth);
   gl_FragColor=vec4(mix(local,hazeColor,f*.23),1.);
   #include <tonemapping_fragment>
+  #endif
   #include <colorspace_fragment>
 }
 `;
 function roomMaterial(row,lighting){
   return new T.ShaderMaterial({
-    defines:lighting.diffuseMap?{LIGHTMAP:1}:{},
+    defines:lighting.salonMap?{SALON:1}:{},
     vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
     uniforms:{...lighting,roomColor:{value:new T.Color(row.color)},roomKind:{value:kinds[row.kind]??0},
       metalness:{value:row.metalness},roomEmission:{value:row.emission}}
   });
 }
-async function loadLightmap(){
-  const path=new URL("art/rooms/walnut-light.webp?v=20261213-studio1",import.meta.url);
+async function loadTexture(name){
+  const path=new URL(`art/rooms/${name}.webp?v=20261213-salon1`,import.meta.url);
   const texture=new T.TextureLoader().loadAsync(path.href);
   let timeout;
   try{
     const map=await Promise.race([texture,new Promise(resolve=>{
-      timeout=setTimeout(()=>resolve(null),2600);
+      timeout=setTimeout(()=>resolve(null),5000);
     })]);
     if(map)map.colorSpace=T.SRGBColorSpace;
     return map;
@@ -184,8 +194,8 @@ export async function readBlenderRoom(id){
   if(!roomIds.has(id)||typeof DecompressionStream!=="function")throw Error("Blender room format unavailable.");
   // The optional bake decodes in parallel with the mesh. Missing or slow
   // artwork keeps the procedural room lighting and does not stall a roll.
-  const bake=id==="walnut"?loadLightmap():null;
-  const response=await fetch(new URL(`art/rooms/${id}.room.gz?v=20261213-studio1`,import.meta.url),{credentials:"same-origin"});
+  const bake=id==="walnut"?Promise.all([loadTexture("salon"),loadTexture("reflections")]):null;
+  const response=await fetch(new URL(`art/rooms/${id}.room.gz?v=20261213-salon1`,import.meta.url),{credentials:"same-origin"});
   if(!response.ok||!response.body)throw Error("Blender room could not load.");
   const buf=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   const size=new DataView(buf).getUint32(0,true),base=4+size;
@@ -205,10 +215,14 @@ export async function readBlenderRoom(id){
     hazeColor:{value:new T.Color(id==="tron"?0x141c36:id==="hogwarts"?0x222a43:0x232130)}};
   lighting.walnut={value:id==="walnut"};
   if(bake){
-    const map=await bake;
+    const [map,probe]=await bake;
+    if(probe){
+      probe.wrapS=T.RepeatWrapping;
+      group.userData.probe=probe;
+    }
     if(map){
-      lighting.diffuseMap={value:map};
-      group.userData.lightmap=map;
+      lighting.salonMap={value:map};
+      group.userData.salonMap=map;
     }
   }
   for(const row of header.meshes){
@@ -232,7 +246,8 @@ export async function readBlenderRoom(id){
   return group;
 }
 export function discardBlenderRoom(group){
-  group.userData.lightmap?.dispose();
+  group.userData.salonMap?.dispose();
+  group.userData.probe?.dispose();
   for(const mesh of group.children){
     mesh.geometry?.dispose();mesh.material?.dispose();
   }
