@@ -32,7 +32,7 @@ cutters=[]
 for axes,pattern in zip(faces,pips):
     n,u,v=map(Vector,axes)
     for x,y in pattern:
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=.082,location=n*.627+u*(x*.209)+v*(y*.209))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=.091,location=n*.627+u*(x*.209)+v*(y*.209))
         sphere=bpy.context.object
         sphere.data.materials.append(body.data.materials[1])
         cutters.append(sphere)

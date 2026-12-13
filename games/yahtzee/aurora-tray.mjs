@@ -3,7 +3,7 @@ import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
-import {ivoryMesh} from './ivory-mesh.mjs?v=20261212-walnut2';
+import {ivoryMesh} from './ivory-mesh.mjs?v=20261213-pips1';
 
 import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
 const {widthScale:W,depthScale:D,dieEdge:size}=trayDimensions;
@@ -35,8 +35,8 @@ function unpack([v,i]){
 const [ivoryBody,pipWells]=ivoryMesh.map(unpack);
 function resin(){
   const m=new T.MeshPhysicalMaterial({
-    color:0xc99357,roughness:.25,ior:1.49,clearcoat:.91,clearcoatRoughness:.14,
-    envMapIntensity:1.02,sheen:.18,sheenColor:new T.Color(0xffd69b),sheenRoughness:.50,
+    color:0xc99357,roughness:.25,ior:1.49,clearcoat:.91,clearcoatRoughness:.22,
+    envMapIntensity:.78,sheen:.18,sheenColor:new T.Color(0xffd69b),sheenRoughness:.50,
   });
   // Amber casting has faint subsurface variations and hairline polish, not a flat solid fill.
   const skinStyle={value:0};
@@ -90,7 +90,7 @@ function resin(){
   };
   return m;
 }
-const enamel=new T.MeshPhysicalMaterial({color:0x161414,roughness:.58,clearcoat:.07,clearcoatRoughness:.34,envMapIntensity:.21});
+const enamel=new T.MeshPhysicalMaterial({color:0x161414,roughness:.78,clearcoat:.035,clearcoatRoughness:.48,envMapIntensity:.13});
 function solidDice(){
   const group=new T.Group(),die=new T.Mesh(ivoryBody,resin());
   const pips=new T.Mesh(pipWells,enamel.clone());
@@ -198,7 +198,7 @@ function themeTexture(id){
   }
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;return tex;
 }
-export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
+export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomError}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   renderer.transmissionResolutionScale=.62;
@@ -448,42 +448,47 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   });
   let raf=0,dead=false,resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
   let padLeft=0,padTop=0,flightScale=1;
-  let model=null, queuedModel=null, modelRequest=0, modelId=null;
+  let model=null, queuedModel=null, modelRequest=0, requestedId=null;
   let room=roomFor(null),skin=skinFor(null);
   function paintDie(cube,finish){
     cube.finish=finish;
     cube.die.material.color.setHex(finish==='held'?skin.held:finish==='idle'?skin.idle:skin.body);
   }
-  function changeScenery(id){
-    if(modelId===id)return;
-    modelId=id;
+  function setTheme(id,skinId){
+    if(requestedId===id)return;
+    requestedId=id;
     const ticket=++modelRequest;
-    if(queuedModel){discardBlenderRoom(queuedModel);queuedModel=null;}
-    if(model){scene.remove(model);discardBlenderRoom(model);model=null;}
-    delete stage.dataset.blenderRoom;
-    delete document.body.dataset.blenderRoom;
-    legacy.visible=true;
-    scene.background=null;
-    scene.fog=null;
-    cam.position.set(0,10.9,11.6);cam.lookAt(0,-.53,.83);
-    resize();
+    if(queuedModel){discardBlenderRoom(queuedModel.group);queuedModel=null;}
+    // Asking for the already displayed room also cancels any pending swap.
+    if(model&&room.id===id)return;
+    if(!model){applyLook(id,skinId);draw();}
     readBlenderRoom(id).then(group=>{
       if(dead||ticket!==modelRequest){discardBlenderRoom(group);return;}
-      if(rolling){queuedModel=group;return;}
-      enterScenery(group,id);
-    }).catch(()=>{ /* The existing playable fallback stays available. */ });
+      if(rolling){queuedModel={group,id,skinId};return;}
+      enterScenery(group,id,skinId);
+    },()=>{
+      if(dead||ticket!==modelRequest||!model)return;
+      requestedId=room.id;
+      onRoomError?.(room.id);
+    });
   }
-  function enterScenery(group,id){
-      model=group;scene.add(model);legacy.visible=false;
-      for(const d of cubes)d.shadow.position.y=.001;
-      scene.background=new T.Color(id==='tron'?0x091121:0x14151a);
-      scene.fog=new T.FogExp2(id==='tron'?0x091121:id==='hogwarts'?0x202333:0x17151c,.014);
-      stage.dataset.blenderRoom=id;
-      document.body.dataset.blenderRoom=id;
-      cam.position.set(0,8.4,15.8);cam.lookAt(0,.72,.4);
-      resize();
+  function enterScenery(group,id,skinId){
+    const previous=model;
+    if(previous)scene.remove(previous);
+    model=group;scene.add(model);legacy.visible=false;
+    for(const d of cubes)d.shadow.position.y=.001;
+    scene.background=new T.Color(id==='tron'?0x091121:0x14151a);
+    scene.fog=new T.FogExp2(id==='tron'?0x091121:id==='hogwarts'?0x202333:0x17151c,.014);
+    stage.dataset.blenderRoom=id;
+    document.body.dataset.blenderRoom=id;
+    // A higher vantage exposes the scoring face while keeping the room,
+    // table and dice in the same perspective projection.
+    cam.position.set(0,10.92,14.53);cam.lookAt(0,.98,.36);
+    applyLook(id,skinId);
+    resize();
+    if(previous)discardBlenderRoom(previous);
   }
-  function setTheme(roomId,skinId){
+  function applyLook(roomId,skinId){
     const next=applyThemeVariables(stage,roomId,skinId);
     if(room!==next.room){
       room=next.room;
@@ -502,7 +507,6 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       stamp.visible=room.id==='walnut';
       for(const [id,group] of Object.entries(accents))group.visible=id===room.id;
     }
-    changeScenery(room.id);
     if(skin!==next.skin){
       skin=next.skin;
       for(const cube of cubes){
@@ -510,11 +514,11 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
         body.userData.skinStyle.value=skin.style;
         body.roughness=skin.roughness;body.clearcoat=skin.coat;body.metalness=skin.metalness;
         body.sheenColor.setHex(skin.highlight);
-        pip.color.setHex(skin.pip);pip.emissive.setHex(skin.pip);pip.emissiveIntensity=skin.pipGlow;
+        pip.color.setHex(skin.pip);pip.emissive.setHex(skin.pip);pip.emissiveIntensity=skin.pipGlow?Math.min(.44,skin.pipGlow+.17):0;
         paintDie(cube,cube.finish);
       }
     }
-    draw();
+    onLook?.(next.room.id,next.skin.id);
   }
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
@@ -586,7 +590,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     const wake=resolve;resolve=null;
     if(rolling){
       rolling=false;
-      if(queuedModel&&!dead){const ready=queuedModel;queuedModel=null;enterScenery(ready,modelId);}
+      if(queuedModel&&!dead){const ready=queuedModel;queuedModel=null;enterScenery(ready.group,ready.id,ready.skinId);}
       else resize();
     }
     if(wake)wake();
@@ -688,7 +692,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(i!==null){canvas.style.cursor="";onHold(i);}
   });
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();if(model)discardBlenderRoom(model);if(queuedModel)discardBlenderRoom(queuedModel);delete document.body.dataset.blenderRoom;delete stage.dataset.blenderRoom;onFailure();
+    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();if(model)discardBlenderRoom(model);if(queuedModel)discardBlenderRoom(queuedModel.group);delete document.body.dataset.blenderRoom;delete stage.dataset.blenderRoom;onFailure();
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look='walnut';resize();
   setTheme(stage.dataset.room,stage.dataset.skin);

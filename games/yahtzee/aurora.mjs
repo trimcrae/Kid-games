@@ -21,19 +21,25 @@ let skinId=skinForRoom(roomId).id;
 function fillLooks(select,options){
   for(const {id,label} of options) select.add(new Option(label,id));
 }
+function showLook(id,skin){
+  document.body.dataset.yahtzeeRoom=id;
+  applyThemeVariables(stage,id,skin);
+  const title=ROOM_OPTIONS.find(o=>o.id===id).label;
+  for(const label of document.querySelectorAll("[data-room-title]"))label.textContent=title;
+}
 function syncLook(repaint=true){
   const skin=skinForRoom(roomId);
   roomChoice.value=roomId;skinId=skin.id;skinLabel.textContent=skin.label;
-  document.body.dataset.yahtzeeRoom=roomId;
-  // Apply the visuals to the tray and its sibling rack without changing turn state.
-  applyThemeVariables(stage,roomId,skinId);
-  const title=ROOM_OPTIONS.find(o=>o.id===roomId).label;
-  for(const label of document.querySelectorAll("[data-room-title]"))label.textContent=title;
-  if(repaint){
-    if(tray)tray.setTheme(roomId,skinId);
-    else if(!game.hidden)drawTray();
-  }
+  if(!tray){
+    showLook(roomId,skinId);
+    if(repaint&&!game.hidden)drawTray();
+  }else if(repaint)tray.setTheme(roomId,skinId);
 }
+function keepRoom(id){
+  roomId=id;save(roomKey,id);syncLook(false);
+  by("tip").textContent="That room couldn’t load. Kept the current room.";
+}
+
 fillLooks(roomChoice,ROOM_OPTIONS);
 roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);syncLook(!settings.open);});
 function clearCheer(){clearTimeout(cheerTimer);by("cheer").hidden=true;}
@@ -77,16 +83,17 @@ function setSoundLabel(){
 setSoundLabel();soundButton.addEventListener("click",()=>{sound.set(!sound.enabled);setSoundLabel();sound.lock(true);});
 function flatMode(){
   tray=null;canvas.hidden=true;delete stage.dataset.webgl;
+  showLook(roomId,skinId);
 }
 function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261213-blender1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-pips1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{
-        tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode});
+        tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode,onLook:showLook,onRoomError:keepRoom});
         tray.setTheme(roomId,skinId);
         if(state&&!shuffling)drawTray();
       }catch{flatMode();}
