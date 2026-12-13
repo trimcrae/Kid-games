@@ -1,6 +1,6 @@
 import {roomMotion} from "./room-motion.mjs?v=20261213-pasture1";
 import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
-import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
+import {categories,startGame,roll,choices,total,claimBonus,score,loadGame} from "./rules.mjs?v=20261213-bonus2";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
 import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-winter1";
 
@@ -206,7 +206,7 @@ layer.addEventListener("click",e=>{
   if(Number.isInteger(i)&&i>=0&&i<5)hold(i);
 });
 function hold(i){
-  if(shuffling||!state?.rolls||state.rolls===3||state.handoff||done())return;
+  if(shuffling||!state?.rolls||state.bonusClaimed||state.rolls===3||state.handoff||done())return;
   sound.prepare();state.held[i]=!state.held[i];
   if(!state.held[i]){
     const restored=releasePose(state.dice,state.held,settledPose,i);
@@ -259,11 +259,12 @@ function names(){
     label.append(input); target.append(label);
   }
 }
+entries.get("yahtzee").b.after(by("bonus-score"));
 by("bonus-score").addEventListener("click",()=>{
-  if(!state||shuffling||!state.rolls)return;
-  const next=choices(state.dice,state.players[state.active].scores);
-  const keys=Object.keys(next.points);
-  if(next.bonus&&keys.length===1)entries.get(keys[0]).b.click();
+  if(!state||shuffling||!claimBonus(state))return;
+  persist();render();
+  sound.prepare();sound.score(true);
+  by("score-hint").scrollIntoView({block:"nearest"});
 });
 function done(){return state.turns===13*state.players.length;}
 function persist(){save(slot,JSON.stringify(state));}
@@ -275,7 +276,7 @@ function render(message=""){
   const end=done(), wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
   const ready=state.rolls>0&&!wait&&!end&&!shuffling;
-  stage.dataset.canHold=String(ready&&state.rolls<3);
+  stage.dataset.canHold=String(ready&&!state.bonusClaimed&&state.rolls<3);
   game.classList.toggle("opening",state.rolls===0||Boolean(shuffling&&motion?.previous.every(n=>!n)));
   const next=ready?choices(state.dice,player.scores):null;
   const outcome=[...state.players].map(p=>({name:p.name,...total(p)}));
@@ -287,13 +288,13 @@ function render(message=""){
   by("intermission-title").textContent=end
     ?outcome.length===1?"Personal best · "+best+" points":"Top score · "+high+" points"
     :"Pass & play";
-  rollButton.disabled=!stageReady||end||wait||shuffling||state.rolls===3||state.held.every(Boolean);
+  rollButton.disabled=!stageReady||end||wait||shuffling||state.bonusClaimed||state.rolls===3||state.held.every(Boolean);
   rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
   scoreOpen.disabled=shuffling;
   roomChoice.disabled=by("next-room").disabled=by("previous-room").disabled=shuffling;
   const scoreNow=ready&&(next.bonus||state.rolls>=3||state.held.every(Boolean));
   scoreOpen.classList.toggle("primed",scoreNow);
-  scoreOpen.textContent=next?.bonus?"Score +100":scoreNow?"Score this roll":"Scorecard";
+  scoreOpen.textContent=next?.bonus&&!state.bonusClaimed?"Score +100":scoreNow?"Score this roll":"Scorecard";
   rounds.forEach((bar,i)=>{
     bar.classList.toggle("done",end||i<round-1);
     bar.classList.toggle("current",!end&&i===round-1);
@@ -307,17 +308,18 @@ function render(message=""){
   }
   by("score-hint").textContent=end?"Final standings below":ready?"Choose a score to end your turn":"Roll to preview points";
   const award=by("bonus-score"), hint=by("score-hint");
-  award.hidden=true;
+  const canClaim=next?.bonus&&!state.bonusClaimed;
+  award.disabled=!canClaim;
+  award.classList.toggle("positive",Boolean(canClaim));
+  by("bonus-value").textContent=canClaim?"+100":player.extras||"—";
+  by("bonus-detail").textContent=canClaim?"Tap to bank 100":state.bonusClaimed?"100 banked this turn":"100 per extra Yahtzee";
   hint.classList.toggle("has-bonus",Boolean(next?.bonus));
   if(next?.bonus){
-    const keys=Object.keys(next.points),key=keys[0];
-    hint.textContent="Yahtzee bonus! +100 points";
-    if(keys.length===1){
-      award.textContent="Score "+entries.get(key).name+" · "+next.points[key]+" + 100 = "+(next.points[key]+next.bonus);
-      award.hidden=false;
-    }else hint.textContent+=" with any highlighted score.";
+    const keys=Object.keys(next.points);
+    hint.textContent=canClaim?"Choose Bonus Yahtzee for +100 points.":"100 banked! Now score "+(keys.length===1?entries.get(keys[0]).name:"a highlighted category")+".";
   }
   by("dice-info").textContent=shuffling?(motion?.waiting?"Setting up the roll":"Dice in motion"):(state.rolls?state.held.filter(Boolean).length+" held · ":"")+left+" "+(left===1?"roll":"rolls")+" left";
+  if(state.bonusClaimed){by("dice-info").textContent="100 bonus points banked";rollButton.textContent="Roll scored";}
   by("live-total").textContent=end?high:total(player).total;
   by("restart").disabled=shuffling;
   if(wait||end)layer.replaceChildren();else if(!shuffling)drawTray();
@@ -326,7 +328,7 @@ function render(message=""){
     b.dataset.face=String(n);
     paint(n,0);
     label.textContent=held?(state.rolls===3?"Held":"Release"):!n||shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold";
-    b.disabled=!ready||state.rolls>=3;
+    b.disabled=!ready||!!state.bonusClaimed||state.rolls>=3;
     b.setAttribute("aria-pressed",String(held));
     b.setAttribute("aria-label","Die "+(i+1)+": "+(n||"not rolled")+(held?", held":""));
   });
@@ -334,7 +336,7 @@ function render(message=""){
     const filled=Object.hasOwn(player.scores,key);
     const legal=next&&Object.hasOwn(next.points,key);
     b.disabled=filled||!legal; b.classList.toggle("filled",filled); b.classList.toggle("positive",Boolean(legal&&(next.points[key]>0||next.bonus)));
-    value.textContent=filled?String(player.scores[key]):legal?String(next.points[key])+(next.bonus?" + 100":""):"—";
+    value.textContent=filled?String(player.scores[key]):legal?String(next.points[key]):"—";
     b.setAttribute("aria-label",name+(filled?", scored "+value.textContent:legal?", score "+value.textContent:""));
   }
   const subtotal=total(player);
@@ -350,7 +352,7 @@ function render(message=""){
     return li;
   }));
   by("best").textContent=best?"Best solo game on this device: "+best:"";
-  const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"":next.joker?(next.bonus?"Extra Yahtzee! Your next legal score also earns 100 points.":"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
+  const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"":next.joker?(next.bonus?(state.bonusClaimed?"100 banked! Choose a category to finish your turn.":"Choose Bonus Yahtzee for 100 points!"):"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
   by("tip").textContent=(message?message+" ":"")+tip;
 }
 setup.addEventListener("submit",e=>{
