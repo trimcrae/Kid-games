@@ -145,7 +145,7 @@ export function roomMotion(stage,id,redraw){
         // WebKit rejects a cached HTTP 200 for a byte-range video request.
         // Fetch once and let the decoder seek and loop within the local file.
         filmRequest=new AbortController();
-        const url=new URL("art/rooms/parlor-loop.mp4?v=20261213-cat1",import.meta.url);
+        const url=new URL("art/rooms/parlor-loop.mp4?v=20261213-glass1",import.meta.url);
         const response=await fetch(url,{signal:filmRequest.signal});
         if(response.status!==200)return;
         recording=await response.blob();
@@ -204,10 +204,16 @@ function glow(ctx,x,y,r,alpha,color="#ffd274"){
 function spot(ctx,x,y,rx,ry,color,angle=0){
   ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,tau);ctx.fill();
 }
+// The camera is fixed. Parse each room silhouette once, on first use.
+const silhouettes=new Map();
+function silhouette(outline){
+  if(!silhouettes.has(outline))silhouettes.set(outline,new Path2D(outline));
+  return silhouettes.get(outline);
+}
 function mask(ctx,outline,frames){
   ctx.save();
-  ctx.clip(new Path2D(outline));
-  if(frames)ctx.clip(new Path2D("M0 0H1200V500H0Z"+frames),"evenodd");
+  ctx.clip(silhouette(outline));
+  if(frames)ctx.clip(silhouette("M0 0H1200V500H0Z"+frames),"evenodd");
 }
 
 // The pose sheets have four columns and four rows. Place the origin at
@@ -242,8 +248,13 @@ function walk(ctx,sprite,t,{start,period,left,right,ground,height,gait=person,re
   draw();ctx.restore();
 }
 
-const parlorGlass="M773 195H925L892 371Q851 359 819 359Q807 359 806 371L804 383H732L721 334Q719 305 743 257Z";
-const parlorFrames="M766 190L742 387H746L770 190Z M828 190L793 387H798L832 190Z M885 190L846 366H850L889 190Z";
+// The curtains bow away from the glass in the middle of the window.
+const parlorGlass="M766 195.5H925.5Q922 221 921.5 254L890 372"
+  +"Q842 359 818 359Q810 359 809 366L807 382.5H727L720 351"
+  +"H722V325L720 322C720 285 752 247 766 195.5Z";
+const parlorFrames="M769.5 195L743.5 383H747.5L774 195Z"
+  +"M826 195L792 383H798L803 354Q809 354 806 349H804.5L833 195Z"
+  +"M884 195L846 366H851L890 195Z";
 // The cat passes behind the curved leather arm and its round studded end.
 // Follow the table lip back to the baubles on the lowest tree branch.
 const parlorFloor="M484 390H802C793 401 783 412 769 423C765 425.5 762.5 430 764 437.4"
@@ -289,6 +300,9 @@ export function parlor(ctx,t,art,{scale}){
   // The village is behind the glass. Snow drifts past the distant walker
   // in three depth ranges, occluded by the curtain, chair and window bars.
   mask(ctx,parlorGlass,parlorFrames);
+  // Clip entire flakes, reins and sparkles at the crossbars, including
+  // the intersections with the vertical frame.
+  ctx.clip(silhouette("M710 195H930V267H710Z M710 271.5H930V328H710Z M710 332.5H930V383H710Z"));
   sleighRide(ctx,t,art);
   walk(ctx,art.walker,t,{start:1.1,period:31,left:701,right:846,ground:379,height:30});
   const breeze=.035*sin(angle*4)+.018*sin(angle*7);
@@ -299,7 +313,6 @@ export function parlor(ctx,t,art,{scale}){
     const drift=breeze*(.55+.35*depth)+.031*sin(angle*5+i*3.1+5*p);
     const x=711+frac(.56984*i+.147*p+drift)*224;
     const y=191+198*p;
-    if(Math.abs(y-269)<2.8||Math.abs(y-331)<2.6)continue;
     const r=(.62+.46*depth)*detail;
     ctx.globalAlpha=.55+.14*depth+.1*sin(i+angle*5);
     spot(ctx,x,y,r,r*1.18,"#f2faff");
@@ -336,9 +349,10 @@ export function parlor(ctx,t,art,{scale}){
 }
 
 function library(ctx,t,art){
-  // Moonlit lake, with a narrow reflected path widening toward the sill.
-  mask(ctx,"M481 378V338C486 254 713 254 719 338V378Z",
-    "M502 285L511 382H514L505 285Z M550 268L555 383H558L553 268Z M598 260H602V383H598Z M647 268L643 383H646L650 268Z M694 285L686 382H689L697 285Z");
+  // Keep the streak and the water's reflection behind the arched frame.
+  mask(ctx,"M486 342A114 63 0 0 1 714 342Z M481 345H719L717 378H483Z",
+    "M503 294L509.5 380H513L506 294Z M549.5 276L554 380H557.5L553 276Z"
+    +"M598.5 276H601.5V380H598.5Z M647 276L642.5 380H646L650.5 276Z M694 294L687 380H690.5L697 294Z");
   for(let i=0;i<18;i++){
     const x=531+frac(.618*i)*142,y=281+34*frac(.27*i);
     const a=Math.max(0,sin(i*3.9+t*(.95+.13*(i%5))))**4;
@@ -368,9 +382,13 @@ function library(ctx,t,art){
 }
 
 function center(ctx,t,art){
-  // Behind the two banks of glass, petals flutter edge-on in the breeze.
-  mask(ctx,"M258 202H451L472 375H462L452 345L440 365L421 341L426 364L404 377H324Z M749 202H942L876 377H796L774 364L779 341L760 365L748 345L738 375H728Z",
-    "M295 198L338 383H341L298 198Z M381 198L413 383H416L384 198Z M816 198L784 383H787L819 198Z M902 198L859 383H862L905 198Z");
+  // The two potted plants have different leaf silhouettes below the glass.
+  mask(ctx,"M274 202.5H449L456.5 267L455.5 272L470 377H452Q455 356 454.5 345.5Q447 351 442 366"
+    +"Q436 343 426.5 336Q425 340 426 352L420 344L425 358Q420 354 415 353Q421 363 424 372Q417 372 417 375L424 377H319Z"
+    +"M751 202.5H926L881 377H783Q779 373 774 373L779 370L770 374Q775 360 783 354Q777 357 771 365Q775 353 774 349"
+    +"Q764 354 759 362Q755 350 747 343Q744 349 745 361L738 357L744 366L736 365Q743 369 744 375L734 375L735 377H730L744.5 272L743.5 267Z",
+    "M294 198L339 383H342L297 198Z M381.5 198L414 383H416.5L384 198Z M816 198L783.5 383H786L818.5 198Z M903 198L858 383H861L906 198Z");
+  ctx.clip(silhouette("M240 202H960V229.5H240Z M240 233H960V380H240Z"));
   // Cross the two windows in opposite directions. Ease into each hop
   // while the feet are airborne and hold position on the landing frames.
   const visit=t%21;
@@ -396,7 +414,6 @@ function center(ctx,t,art){
     const p=frac(i*.618+t*(.11+.016*(i%5)));
     const x=(i%2?695:240)+255*frac(i*.367+p*.36+.062*sin(p*7+i));
     const y=200+p*186;
-    if(Math.abs(y-231)<3)continue;
     const size=2.5+1.15*sin(i*2.3);
     spot(ctx,x,y,size,.4+.47*size*Math.abs(sin(i+t*2)),i%3?"#e989a5b5":"#fff0f2e8",sin(t+i)*1.4);
   }
@@ -408,15 +425,20 @@ function center(ctx,t,art){
 }
 
 function workshop(ctx,t,art){
-  // Square leaves outside, separate flecks of rising cinder by the furnace.
-  mask(ctx,"M489 183H711L699 324H501Z","M597 180H603V330H597Z");
-  ctx.clip(new Path2D("M480 180H720V257H480Z M480 264H720V330H480Z"));
+  // Keep both the cow and the leaves outside the two little sill plants.
+  mask(ctx,"M489 183H711L699 324H692.5L693 316L682 314L680 316H674V324"
+    +"H526L525.5 317L520 315H515L510 314V318H508V324H501Z","M597 180H603V330H597Z");
+  ctx.clip(silhouette("M480 180H720V257H480Z M480 264H720V330H480Z"));
+  // The path runs behind the near tree and grass block. Leaves drift
+  // between them and the glass.
+  mask(ctx,"M485 180H715V264H670V325H542L540 283H561L560 234H558L557 219H520"
+    +"L516 232H514V226H506V230H500V214H485Z M485 283H526L527 325H485Z");
   walk(ctx,art.cow,t,{start:.4,period:16,left:424,right:776,ground:302,height:87,gait:cow});
+  ctx.restore();
   for(let j=0;j<26;j++){
     const p=frac(.385*j+t*(.106+.017*(j%5)));
     const x=478+frac(.618*j+p*.21+.03*sin(t+j+7*p))*244;
     const y=179+p*150;
-    if(Math.abs(y-261)<5)continue;
     ctx.fillStyle=["#6a8c3bcc","#edd065cf","#b0cd57cd"][j%3];
     ctx.fillRect(Math.round(x),Math.round(y),1+4*Math.abs(sin(t*2+j)),j%2?3:5);
   }
@@ -433,12 +455,32 @@ function workshop(ctx,t,art){
   }
 }
 
+function puddles(ctx,t,ground,near){
+  for(let j=0;j<23;j++){
+    const y=312+frac(.619*j)*119;
+    if((y>=ground)!==near)continue;
+    const p=frac(j*.64+t*(.94+.08*(j%5)));
+    const x=466+frac(.382*j)*268;
+    ctx.globalAlpha=(1-p)*.51;
+    ctx.beginPath();ctx.ellipse(x,y,1+9*p,.5+2.4*p,0,0,tau);
+    ctx.strokeStyle=j%2?"#ef9cff":"#85ddff";ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+
 function alley(ctx,t,art){
-  // A passerby and a dim, foreshortened reflection behind the neon signs.
-  mask(ctx,"M438 233H762L746 370L738 411H462L454 370Z",
-    "M480 243H489L492 385H484Z M711 243H720L716 385H708Z");
-  walk(ctx,art.courier,t,{start:.6,period:18,left:391,right:809,ground:358,height:87,reflection:true});
+  // The rows of bollards recede into the distance. Only the nearest two
+  // on each side and the illuminated signs are in front of the courier.
+  const ground=358;
+  mask(ctx,"M438 233H762L741 391L744 411H456L459 391Z",
+    "M482.2 330Q485.5 329 488.9 330L490.8 348H488.8L491.9 380H485L481.6 348H484Z"
+    +"M717.8 330Q714.5 329 711.1 330L709.2 348H711.2L708.1 380H715L718.4 348H716Z"
+    +"M440 285H453.5V288.5H440Z M440 293H454.5V296.5H440Z M440 301H455.5V304.5H440Z M440 308.5H456.5V312H440Z"
+    +"M760 285H746.5V288.5H760Z M760 293H745.5V296.5H760Z M760 301H744.5V304.5H760Z M760 308.5H743.5V312H760Z");
+  puddles(ctx,t,ground,false);
+  walk(ctx,art.courier,t,{start:.6,period:18,left:391,right:809,ground,height:87,reflection:true});
   ctx.restore();
+  puddles(ctx,t,ground,true);
   for(let i=0;i<185;i++){
     const depth=i%3,p=frac(i*.679+t*(.8+.3*depth));
     const x=380+frac(i*.381966)*470-p*29,y=80+p*345;
@@ -446,13 +488,6 @@ function alley(ctx,t,art){
     ctx.strokeStyle=x<600?"#adf2ff":"#ffc9f8";
     ctx.lineWidth=.68+.26*depth;
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-1,y+7+3*depth);ctx.stroke();
-  }
-  for(let j=0;j<23;j++){
-    const p=frac(j*.64+t*(.94+.08*(j%5)));
-    const x=466+frac(.382*j)*268,y=312+frac(.619*j)*119;
-    ctx.globalAlpha=(1-p)*.51;
-    ctx.beginPath();ctx.ellipse(x,y,1+9*p,.5+2.4*p,0,0,tau);
-    ctx.strokeStyle=j%2?"#ef9cff":"#85ddff";ctx.stroke();
   }
   ctx.globalAlpha=1;
   for(let j=0;j<3;j++){
@@ -466,7 +501,7 @@ function alley(ctx,t,art){
 function grid(ctx,t,art){
   // Scanning lights follow the ring. Clip the distant air traffic to its
   // aperture and keep the light traces on the skyline side of the glass.
-  mask(ctx,"M495 245A105 105 0 1 1 705 245L685 269H515Z");
+  mask(ctx,"M500 269A104 104 0 1 1 700 269Z","M490 237.5H499.5L502 269H490Z");
   for(let j=0;j<3;j++){
     const p=frac(t*(.12+.038*j)+.37*j);
     const x=600+(j===1?-1:1)*(p-.5)*391,y=193+25*j+p*12;
@@ -488,14 +523,14 @@ function grid(ctx,t,art){
     const p=frac(.29*t);
     glow(ctx,600+side*(210-37*p),112+290*p,22,.75*sin(Math.PI*p),"#28dfff");
   }
-  mask(ctx,"M439 317H761L750 437H450Z");
+  mask(ctx,"M433 317H767L753 415V430H447V415Z");
   walk(ctx,art.courier,t,{start:1.4,period:23,left:397,right:803,ground:425,height:82,reflection:true});
   ctx.restore();
 }
 
 function hall(ctx,t,art,{ceiling}){
-  const flames=[[373,154],[470,173],[543,189],[598,141],[655,189],[739,188],[823,160],
-    [322,188],[358,191],[798,181],[887,175],[355,300],[466,301],[734,301],[845,300],[454,335],[746,335]];
+  const flames=[[373,155],[470,173],[543,189],[599,141],[654,190],[740,191],[823,160],
+    [322,188],[360,192],[800,184],[888,174],[355,300],[474.5,300],[726,300],[845,300],[456.5,338],[744.5,338]];
   flames.forEach(([x,y],j)=>{
     const a=.4+.19*sin(t*7.5+j)+.16*cos(t*4.1-j);
     glow(ctx,x,y,19,a,"#ffae43");

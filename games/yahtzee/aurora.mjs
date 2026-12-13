@@ -1,5 +1,5 @@
 import {recordTable,showLeaderboard} from "./leaderboard.mjs?v=20261213-players1";
-import {roomMotion} from "./room-motion.mjs?v=20261213-cat1";
+import {roomMotion} from "./room-motion.mjs?v=20261213-glass1";
 import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
 import {categories,startGame,roll,choices,total,claimBonus,score,loadGame} from "./rules.mjs?v=20261213-bonus2";
 import {lodgeSound} from "./sound.mjs?v=20261213-audio3";
@@ -77,7 +77,7 @@ function warmLobby(){
     if(state||tray||document.hidden)return;
     prepareRoom(roomId);
     // Fetch and parse the renderer without starting a WebGL context.
-    import("./aurora-tray.mjs?v=20261213-cat1").catch(()=>{});
+    import("./aurora-tray.mjs?v=20261213-glass1").catch(()=>{});
   },180);
 }
 let skinId=skinForRoom(roomId).id;
@@ -242,7 +242,7 @@ function loadTray(){
   // Prefer a brief neutral loading state to showing the legacy tray and
   // replacing it on every cold reload. Slow or offline loads still fail open.
   startupTimer=setTimeout(flatMode,9000);
-  import("./aurora-tray.mjs?v=20261213-cat1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-glass1").then(({makeTray})=>{
     if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
