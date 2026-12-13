@@ -68,7 +68,16 @@ const server=createServer((req,res)=>{
     const loadingNow=new Promise(r=>loading=r);
     await p.unroute('**/art/rooms/tron.room.gz*');
     await p.route('**/art/rooms/tron.room.gz*',async r=>{loading();await loadingGate;await r.continue();});
-    await p.reload({waitUntil:'domcontentloaded'});
+    let boot,bootRequest;
+    const bootGate=new Promise(r=>boot=r);
+    const bootPending=new Promise(r=>bootRequest=r);
+    await p.route('**/aurora.mjs?v=*',async r=>{bootRequest();await bootGate;await r.continue();});
+    await p.reload({waitUntil:'commit'});
+    await bootPending;
+    await p.waitForFunction(()=>[...document.styleSheets].some(sheet=>sheet.href?.includes('themes.css')));
+    assert.equal(await p.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none','saved game first paint flashed the default room');
+    assert.equal(await p.locator('#game').isVisible(),false,'game showed before restoring the saved state');
+    boot();
     await loadingNow;
     await p.locator('#room-loading').waitFor({state:'visible'});
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));

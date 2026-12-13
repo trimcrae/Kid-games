@@ -155,7 +155,7 @@ body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden]))::after {
 }
 
 #room-loading { display:none; }
-body[data-room-loading]:has(#game:not([hidden]) #rolling:not([hidden])) .table-backdrop {
+body[data-room-loading]:not(:has(#lobby:not([hidden]))) .table-backdrop {
   background:#15171b;
 }
 body[data-room-loading] #stage > :not(#room-loading) { visibility:hidden!important; }
