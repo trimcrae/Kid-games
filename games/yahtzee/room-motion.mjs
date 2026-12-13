@@ -145,7 +145,7 @@ export function roomMotion(stage,id,redraw){
         // WebKit rejects a cached HTTP 200 for a byte-range video request.
         // Fetch once and let the decoder seek and loop within the local file.
         filmRequest=new AbortController();
-        const url=new URL("art/rooms/parlor-loop.mp4?v=20261213-film1",import.meta.url);
+        const url=new URL("art/rooms/parlor-loop.mp4?v=20261213-cat1",import.meta.url);
         const response=await fetch(url,{signal:filmRequest.signal});
         if(response.status!==200)return;
         recording=await response.blob();
@@ -244,6 +244,11 @@ function walk(ctx,sprite,t,{start,period,left,right,ground,height,gait=person,re
 
 const parlorGlass="M773 195H925L892 371Q851 359 819 359Q807 359 806 371L804 383H732L721 334Q719 305 743 257Z";
 const parlorFrames="M766 190L742 387H746L770 190Z M828 190L793 387H798L832 190Z M885 190L846 366H850L889 190Z";
+// The cat passes behind the curved leather arm and its round studded end.
+// Follow the table lip back to the baubles on the lowest tree branch.
+const parlorFloor="M484 390H802C793 401 783 412 769 423C765 425.5 762.5 430 764 437.4"
+  +"H495Q494 435 490 434L489 428L496 426C504 426 506 420 498 418"
+  +"L493 410L486 403Q489 398 484 390Z";
 
 // Attach the reins at each breastplate as the team crosses the moon.
 function sleighRide(ctx,t,{sleigh,reindeer}){
@@ -325,7 +330,7 @@ export function parlor(ctx,t,art,{scale}){
   });
   for(const x of [516,526,536,664,674,684])
     glow(ctx,x,x===526||x===674?286:298,14,.35+.22*sin(angle*41+x), "#ffca62");
-  mask(ctx,"M495 390H814L770 440H476Z");
+  mask(ctx,parlorFloor);
   walk(ctx,art.cat,t,{start:10,period:39,left:439,right:854,ground:435,height:37,gait:cat});
   ctx.restore();
 }
