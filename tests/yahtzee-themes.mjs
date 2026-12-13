@@ -13,3 +13,42 @@ for(const [room,skin] of Object.entries(pairs)){
   assert.equal(scene.subarray(8,12).toString(),'WEBP');
 }
 console.log('Seven automatic room/dice pairs have seven valid room scenes.');
+
+// Validate both authoring source and published Blender meshes, including an
+// exact floor and continuous rim matching the existing physics coordinate contract.
+const {gunzipSync}=await import('node:zlib');
+const distinct=new Set();
+for(const room of Object.keys(pairs)){
+  const assets=new URL('../games/yahtzee/art/',import.meta.url);
+  const source=await readFile(new URL(`blender/${room}.py`,assets),'utf8');
+  assert.match(source,/\bplay_surface\(/);
+  const file=await readFile(new URL(`rooms/${room}.room.gz`,assets));
+  assert.ok(file.length<550000,`${room}: excessive compressed mesh budget`);
+  const raw=gunzipSync(file);
+  const size=raw.readUInt32LE(0),base=4+size;
+  const h=JSON.parse(raw.toString('utf8',4,base));
+  assert.equal(h.version,1);
+  assert.ok(h.meshes.length>=5&&h.meshes.length<=42,`${room}: batch budget`);
+  let floor=false,rim=false,total=0;
+  for(const {vertices,indices,p,n,i} of h.meshes){
+    assert.ok(vertices>0&&p+vertices*12+base<=raw.length);
+    assert.ok(n+vertices*3+base<=raw.length);
+    assert.ok(indices%3===0&&i+indices*2+base<=raw.length);
+    total+=indices/3;
+    const ys=new Set();
+    for(let j=0;j<vertices;j++){
+      const offset=base+p+j*12;
+      const x=raw.readFloatLE(offset),y=raw.readFloatLE(offset+4),z=raw.readFloatLE(offset+8);
+      assert.ok(Number.isFinite(x+y+z));
+      if(Math.abs(x)>=6.12&&Math.abs(x)<=7&&Math.abs(z)>=2.07&&Math.abs(z)<=3.4)ys.add(Math.round(y*1000));
+    }
+    floor ||= ys.has(-10);
+    rim ||= ys.has(421);
+    for(let j=0;j<indices;j++)assert.ok(raw.readUInt16LE(base+i+j*2)<vertices);
+  }
+  assert.ok(floor&&rim,`${room}: play surface is not aligned to the physics`);
+  assert.ok(total<70000,`${room}: triangle budget`);
+  distinct.add(file.toString('base64'));
+}
+assert.equal(distinct.size,7);
+console.log('Seven distinct Blender meshes load with correctly aligned playable floor and rim.');

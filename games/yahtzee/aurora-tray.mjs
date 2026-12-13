@@ -1,4 +1,5 @@
 
+import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-blender1";
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
@@ -204,6 +205,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
   const scene=new T.Scene();
+  const legacy=new T.Group();scene.add(legacy);
   let reflections=null;
   try{reflections=roomReflections(renderer);scene.environment=reflections.texture;}catch{/* Direct lighting still works. */}
   const cam=new T.PerspectiveCamera(35,1,.1,90);
@@ -217,7 +219,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   const fill=new T.DirectionalLight(0xc9e7f4,.76);fill.position.set(0,5,6);scene.add(fill);
   const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
   const woodTex=makeTexture('walnut'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shade');
-  const foundation=stageFoundation(scene,shadowTex);
+  const foundation=stageFoundation(legacy,shadowTex);
   foundation("walnut");
   const warmTimber=woodTex.clone();
   warmTimber.needsUpdate=true;
@@ -260,7 +262,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(holes)out.holes.push(holes);
     const geo=new T.ExtrudeGeometry(out,{depth,bevelEnabled:true,bevelThickness:softness,bevelSize:softness,bevelSegments:3,curveSegments:10});
     geo.rotateX(-Math.PI/2);
-    const mesh=new T.Mesh(geo,mat);mesh.position.y=z;mesh.scale.set(W,1,D);mesh.receiveShadow=true;scene.add(mesh);return mesh;
+    const mesh=new T.Mesh(geo,mat);mesh.position.y=z;mesh.scale.set(W,1,D);mesh.receiveShadow=true;legacy.add(mesh);return mesh;
   }
   const inlay=(w,d,b,t,y,mat,z=.012)=>cast(cut(w,d,b),cut(w-t,d-t,Math.max(.15,b-t*.5),T.Path),z,y,mat,.008);
   cast(cut(11.87,5.35,1.02),null,.24,-.52,darkMetal,.075);
@@ -282,10 +284,10 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     dummy.rotation.set(Math.PI/2,0,Math.atan2(-t.x*W,t.y*D));
     dummy.updateMatrix();thread.setMatrixAt(i,dummy.matrix);
   }
-  scene.add(thread);
+  legacy.add(thread);
   const footMat=new T.MeshStandardMaterial({color:0xb08957,metalness:.75,roughness:.37,envMapIntensity:1.26});
   for(const x of [-5.08,5.08])for(const z of [-2.20,2.20]){
-    const pin=new T.Mesh(new T.SphereGeometry(.051,12,6),footMat);pin.scale.y=.36;pin.position.set(x*W,.42,z*D);scene.add(pin);
+    const pin=new T.Mesh(new T.SphereGeometry(.051,12,6),footMat);pin.scale.y=.36;pin.position.set(x*W,.42,z*D);legacy.add(pin);
   }
   // Low-contrast maker’s stamp: fine dashed circle and geometric compass rose.
   const stamp=new T.Group();
@@ -298,9 +300,9 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     rose.moveTo(0,.02);rose.lineTo(-w,l*.47);rose.lineTo(0,l);rose.lineTo(w,l*.47);rose.closePath();
     const needle=new T.Mesh(new T.ShapeGeometry(rose),stampedInk);needle.rotation.x=-Math.PI/2;needle.rotateZ(a);stamp.add(needle);
   }
-  stamp.position.set(.08,-.028,-.73);scene.add(stamp);
+  stamp.position.set(.08,-.028,-.73);legacy.add(stamp);
   const accents={pokemon:new T.Group(),minecraft:new T.Group(),cyberpunk:new T.Group(),tron:new T.Group(),christmas:new T.Group(),hogwarts:new T.Group()};
-  for(const group of Object.values(accents)){group.visible=false;scene.add(group);}
+  for(const group of Object.values(accents)){group.visible=false;legacy.add(group);}
   const hard=(color,metalness=.30,roughness=.33)=>new T.MeshStandardMaterial({color,metalness,roughness});
   function plate(group,w,h,d,x,y,z,mat){
     const p=new T.Mesh(new T.BoxGeometry(w,h,d),mat);
@@ -446,10 +448,40 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   });
   let raf=0,dead=false,resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
   let padLeft=0,padTop=0,flightScale=1;
+  let model=null, queuedModel=null, modelRequest=0, modelId=null;
   let room=roomFor(null),skin=skinFor(null);
   function paintDie(cube,finish){
     cube.finish=finish;
     cube.die.material.color.setHex(finish==='held'?skin.held:finish==='idle'?skin.idle:skin.body);
+  }
+  function changeScenery(id){
+    if(modelId===id)return;
+    modelId=id;
+    const ticket=++modelRequest;
+    if(queuedModel){discardBlenderRoom(queuedModel);queuedModel=null;}
+    if(model){scene.remove(model);discardBlenderRoom(model);model=null;}
+    delete stage.dataset.blenderRoom;
+    delete document.body.dataset.blenderRoom;
+    legacy.visible=true;
+    scene.background=null;
+    scene.fog=null;
+    cam.position.set(0,10.9,11.6);cam.lookAt(0,-.53,.83);
+    resize();
+    readBlenderRoom(id).then(group=>{
+      if(dead||ticket!==modelRequest){discardBlenderRoom(group);return;}
+      if(rolling){queuedModel=group;return;}
+      enterScenery(group,id);
+    }).catch(()=>{ /* The existing playable fallback stays available. */ });
+  }
+  function enterScenery(group,id){
+      model=group;scene.add(model);legacy.visible=false;
+      for(const d of cubes)d.shadow.position.y=.001;
+      scene.background=new T.Color(id==='tron'?0x091121:0x14151a);
+      scene.fog=new T.FogExp2(id==='tron'?0x091121:id==='hogwarts'?0x202333:0x17151c,.014);
+      stage.dataset.blenderRoom=id;
+      document.body.dataset.blenderRoom=id;
+      cam.position.set(0,8.4,15.8);cam.lookAt(0,.72,.4);
+      resize();
   }
   function setTheme(roomId,skinId){
     const next=applyThemeVariables(stage,roomId,skinId);
@@ -470,6 +502,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       stamp.visible=room.id==='walnut';
       for(const [id,group] of Object.entries(accents))group.visible=id===room.id;
     }
+    changeScenery(room.id);
     if(skin!==next.skin){
       skin=next.skin;
       for(const cube of cubes){
@@ -487,15 +520,19 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||dead)return;
     const ratio=w/h;const span=Math.max(8.58,4.27*ratio);
     const box=stage.getBoundingClientRect();
-    padLeft=rolling?Math.max(0,Math.floor(Math.min(w*.043,box.left))):0;
-    const padRight=rolling?Math.max(0,Math.floor(Math.min(w*.043,document.documentElement.clientWidth-box.right))):0;
-    padTop=rolling?Math.ceil(h*.20):0;
-    const ww=w+padLeft+padRight,hh=h+padTop;
-    cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((span/ratio)/cam.position.length()));
+    const viewport=document.documentElement.clientWidth;
+    padLeft=model?Math.max(0,Math.floor(box.left)):rolling?Math.max(0,Math.floor(Math.min(w*.043,box.left))):0;
+    const padRight=model?Math.max(0,Math.floor(viewport-box.right)):rolling?Math.max(0,Math.floor(Math.min(w*.043,viewport-box.right))):0;
+    const topInLayout=box.top+window.scrollY;
+    padTop=model?Math.max(0,Math.round(topInLayout)):rolling?Math.ceil(h*.20):0;
+    const padBottom=model?Math.max(0,Math.round(document.documentElement.clientHeight-topInLayout-h)):0;
+    const ww=w+padLeft+padRight,hh=h+padTop+padBottom;
+    const framedSpan=model?Math.max(8.1,3.92*ratio):span;
+    cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((framedSpan/ratio)/cam.position.length()));
     // Open more of the same camera's frame above the rim during flight.
     // The original frame keeps the same origin and scale inside the larger
     // canvas, so the tray and already-held dice never zoom or shift.
-    if(rolling)cam.setViewOffset(w,h,-padLeft,-padTop,ww,hh);
+    if(rolling||model)cam.setViewOffset(w,h,-padLeft,-padTop,ww,hh);
     else cam.clearViewOffset();
     cam.updateMatrixWorld();
     canvas.style.left=padLeft?-padLeft+"px":"";
@@ -503,7 +540,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     canvas.style.width=ww!==w?ww+"px":"";
     canvas.style.height=hh!==h?hh+"px":"";
     const zoom=window.visualViewport?.scale||1;
-    const nextDpr=Math.min(rolling?1.7:6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt((rolling?950000:3000000)/(ww*hh)))*(rolling?flightScale:1);
+    const nextDpr=Math.min(rolling?1.7:6,(window.devicePixelRatio||1)*Math.max(zoom,1),Math.sqrt((rolling?(model?1350000:950000):3000000)/(ww*hh)))*(rolling?flightScale:1);
     if(ww!==cssW||hh!==cssH||Math.abs(nextDpr-dpr)>.03){
       cssW=ww;cssH=hh;dpr=nextDpr;renderer.setPixelRatio(dpr);renderer.setSize(ww,hh,false);
     }
@@ -520,7 +557,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
   function locate(d,x,y,z){
     d.group.position.set(x,y,z);
     const lift=Math.max(0,y-size/2+.01);
-    d.shadow.position.set(x+.034+lift*.065,-.016,z-.03-lift*.061);
+    d.shadow.position.set(x+.034+lift*.065,model?.001:-.016,z-.03-lift*.061);
     // Widen and soften the felt shadow with height, but don't let it
     // disappear at the apex. The key light's cast shadow also stays live.
     d.shadow.material.opacity=.60/(1+lift*1.8);
@@ -542,12 +579,16 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
       d.group.visible=d.shadow.visible=!h&&!hideDice;
       d.marker.visible=false;
     }
-    resize();draw();
+    resize();
   }
   function finish(){
     generation++;if(raf)cancelAnimationFrame(raf);raf=0;
     const wake=resolve;resolve=null;
-    if(rolling){rolling=false;resize();}
+    if(rolling){
+      rolling=false;
+      if(queuedModel&&!dead){const ready=queuedModel;queuedModel=null;enterScenery(ready,modelId);}
+      else resize();
+    }
     if(wake)wake();
   }
   function playPhysics(plan,held,duration){
@@ -647,7 +688,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure}){
     if(i!==null){canvas.style.cursor="";onHold(i);}
   });
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();onFailure();
+    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();if(model)discardBlenderRoom(model);if(queuedModel)discardBlenderRoom(queuedModel);delete document.body.dataset.blenderRoom;delete stage.dataset.blenderRoom;onFailure();
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look='walnut';resize();
   setTheme(stage.dataset.room,stage.dataset.skin);

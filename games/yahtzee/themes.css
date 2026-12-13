@@ -134,3 +134,22 @@ body[data-yahtzee-room="hogwarts"] .table-backdrop { --scene: url("./art/scenes/
 .stage[data-room="tron"] { --stage-apron: linear-gradient(180deg,#0a1a27 0 19%,#4bc4cc 21% 24%,#234152 27% 55%,#111e31 56% 86%,#335d6b 89%); }
 .stage[data-room="christmas"] { --stage-apron: linear-gradient(180deg,#35563f 0 21%,#bb955c 21% 28%,#5a2e25 28% 86%,#2b2421 86%); }
 .stage[data-room="hogwarts"] { --stage-apron: repeating-linear-gradient(90deg,#403b48 0 2px,#5f5b62 2px 34px,#504b54 34px 62px); }
+
+/* One WebGL camera draws modeled architecture, furniture and the active dice.
+   The window dressing must be behind the mast, round and scoring controls. */
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .table-backdrop { background: #15161c; }
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .mast { position: relative; z-index: 2; }
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .turnplate,
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .hold-rack,
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) .dock,
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden])) #tip { position: relative; z-index: 2; }
+.stage[data-blender-room] .pool { display: none; }
+/* Legible controls against bright clinic windows and snowy rooms. */
+body[data-blender-room]:has(#game:not([hidden]) #rolling:not([hidden]))::after {
+  content: "";
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #0a101b63, transparent 26%, transparent 70%, #0a101b55);
+}

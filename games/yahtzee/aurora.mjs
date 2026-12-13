@@ -21,7 +21,7 @@ let skinId=skinForRoom(roomId).id;
 function fillLooks(select,options){
   for(const {id,label} of options) select.add(new Option(label,id));
 }
-function syncLook(){
+function syncLook(repaint=true){
   const skin=skinForRoom(roomId);
   roomChoice.value=roomId;skinId=skin.id;skinLabel.textContent=skin.label;
   document.body.dataset.yahtzeeRoom=roomId;
@@ -29,11 +29,13 @@ function syncLook(){
   applyThemeVariables(stage,roomId,skinId);
   const title=ROOM_OPTIONS.find(o=>o.id===roomId).label;
   for(const label of document.querySelectorAll("[data-room-title]"))label.textContent=title;
-  if(tray)tray.setTheme(roomId,skinId);
-  else if(!game.hidden)drawTray();
+  if(repaint){
+    if(tray)tray.setTheme(roomId,skinId);
+    else if(!game.hidden)drawTray();
+  }
 }
 fillLooks(roomChoice,ROOM_OPTIONS);
-roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);syncLook();});
+roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);syncLook(!settings.open);});
 function clearCheer(){clearTimeout(cheerTimer);by("cheer").hidden=true;}
 function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
@@ -57,6 +59,7 @@ by("end-score").addEventListener("click",()=>sheet.showModal());
 by("score-close").addEventListener("click",()=>sheet.close());
 settingsOpen.addEventListener("click",()=>settings.showModal());
 by("settings-close").addEventListener("click",()=>settings.close());
+settings.addEventListener("close",()=>tray?.setTheme(roomId,skinId));
 for(const dialog of [sheet,settings]){
   dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
 }
@@ -79,7 +82,7 @@ function loadTray(){
   if(trayLoading||tray)return;
   trayLoading=true;
   if(typeof ResizeObserver!=="function")return;
-  import("./aurora-tray.mjs?v=20261213-stages1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-blender1").then(({makeTray})=>{
     mountTray=()=>{
       mountTray=null;
       try{

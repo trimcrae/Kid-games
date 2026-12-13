@@ -72,3 +72,20 @@ chooses the matching dice finish as well as the room; old room preferences
 migrate automatically, and old independent dice selections are ignored.
 Hogwarts Great Hall adds a candlelit stone scene, castle stage, and gilt
 Spellbound dice.
+
+### Fully modeled rooms (blender1)
+
+All seven rooms are real, depth-tested geometry authored in Blender. The
+playable boundary is cut into the furniture or floor machinery of the room.
+The Blender model supplies the floor, rim, architecture, props, and room
+lights in one coordinate system. The existing gameplay camera draws that
+geometry and the live dice in the same pass; there is no image plane behind
+the table. Only the five dice enter the input raycast, and existing game
+state, collision boundaries, scoring, and held dice are unchanged. Older
+browsers without WebGL or stream decompression can still play the previous
+renderer; the illustrated room is retained for that fallback and the lobby.
+
+Source, export script, and the play-area coordinate contract are in
+`art/blender/`. Each `art/rooms/*.room.gz` is a lazy-loaded Blender mesh
+export; stream-decompressed at runtime, no other room payload is fetched
+until selected. See the authoring README for generating the editable .blend.

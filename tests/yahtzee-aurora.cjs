@@ -71,7 +71,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src*="stages1"]').count())break;
+          if(await page.locator('script[src*="blender1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -93,12 +93,19 @@ async function proof(page,path){
       assert.equal(await page.locator('#skin-choice').count(),0);
       // A room always supplies its matching set, even on reloaded games.
       await roomPicker.selectOption('minecraft',{timeout:15000});
-      const roomBackdrop=await page.locator('.table-backdrop').evaluate(el=>[getComputedStyle(el).backgroundImage,getComputedStyle(el,'::before').backgroundImage]);
-      assert.notEqual(roomBackdrop[0],backdrop);
-      assert.match(roomBackdrop[0],/minecraft\.webp/);
+      const modeled=!overlay&&await page.evaluate(()=>typeof DecompressionStream==='function');
+      if(!modeled){
+        const roomBackdrop=await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage);
+        assert.notEqual(roomBackdrop,backdrop);
+        assert.match(roomBackdrop,/minecraft\.webp/);
+      }
       assert.equal(await skinLabel.textContent(),'Diamond Ore');
       assert.equal(await trayStyle.getAttribute('data-skin'),'diamond');
       await page.locator('#settings-close').click();
+      if(modeled){
+        await page.locator('#stage[data-blender-room="minecraft"]').waitFor({timeout:60000});
+        assert.equal(await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+      }
       const fit=await page.evaluate(()=>({w:innerWidth,contentW:document.documentElement.scrollWidth,bottom:document.querySelector('#score-open').getBoundingClientRect().bottom,h:innerHeight}));
       assert.ok(fit.contentW<=fit.w,mode+' horizontal overflow');
       assert.ok(fit.bottom<=fit.h,mode+' action dock not visible: '+JSON.stringify(fit));
@@ -109,10 +116,12 @@ async function proof(page,path){
       if(!overlay)await page.locator('#stage').evaluate(stage=>{
         const canvas=stage.querySelector('#scene');
         delete window.__flightCanvasBox;
+        const rest=canvas.getBoundingClientRect();
+        window.__restCanvasBox={top:rest.top,bottom:rest.bottom,height:rest.height};
         const observer=new MutationObserver(()=>{
           if(!Number(stage.dataset.animationFrames)||stage.dataset.toss!=='full')return;
           const box=canvas.getBoundingClientRect(),anchor=stage.getBoundingClientRect();
-          window.__flightCanvasBox={headroom:anchor.top-box.top,bottomError:Math.abs(box.bottom-anchor.bottom)};
+          window.__flightCanvasBox={headroom:anchor.top-box.top,bottomError:Math.abs(box.bottom-(stage.dataset.blenderRoom?rest.bottom:anchor.bottom))};
           observer.disconnect();
         });
         observer.observe(stage,{attributes:true,attributeFilter:['data-animation-frames']});
@@ -169,7 +178,8 @@ async function proof(page,path){
         await page.waitForFunction(()=>{
           const canvas=document.querySelector('#scene');
           const settled=canvas.getBoundingClientRect(),anchor=canvas.parentElement.getBoundingClientRect();
-          return Math.abs(settled.top-anchor.top)<1&&Math.abs(settled.height-anchor.height)<1;
+          const expected=canvas.parentElement.dataset.blenderRoom?window.__restCanvasBox:anchor;
+          return Math.abs(settled.top-expected.top)<1&&Math.abs(settled.height-expected.height)<1;
         },null,{timeout:5000});
         assert.equal(await page.locator('#stage').getAttribute('data-presentation'),'webgl');
         const shadowFrames=await page.evaluate(()=>[...window.__rollingShadowFrames]);

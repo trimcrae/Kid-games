@@ -33,12 +33,19 @@ const server=createServer((req,res)=>{
     for(const {name,width,height} of viewports.filter(v=>!process.env.YAHTZEE_TEST_MODE||v.name===process.env.YAHTZEE_TEST_MODE)){
       const mobile=name==='phone',page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?3:1});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
-      await page.addInitScript(()=>localStorage.setItem('mcrae-yahtzee-motion','reduced'));
+      const room=process.env.YAHTZEE_TEST_ROOM||'walnut';
+      await page.addInitScript(room=>{
+        localStorage.setItem('mcrae-yahtzee-motion','reduced');
+        localStorage.setItem('mcrae-arcade-yahtzee-v1-room',room);
+      },room);
       await page.goto('http://127.0.0.1:'+server.address().port+'/games/yahtzee/');
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#scene').testDieCenters));
+      await page.locator(`#stage[data-blender-room="${room}"]`).waitFor({timeout:60000});
+      assert.equal(await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+      assert.ok(await page.locator('#scene').evaluate(el=>el.getBoundingClientRect().width>=innerWidth-2));
       await page.locator('#roll').click();
-      await page.waitForFunction(()=>document.querySelector('#roll').textContent==='Reroll dice');
+      await page.waitForFunction(()=>document.querySelector('#roll').textContent==='Reroll dice',{},{timeout:60000});
       const boxes=()=>page.locator('#scene').evaluate(c=>c.testDieCenters());
       const clickable=await boxes();
       const visibleAt=await page.evaluate(d=>document.elementFromPoint(d.x,d.y)?.id,clickable[0]);
