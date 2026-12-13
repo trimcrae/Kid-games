@@ -56,6 +56,12 @@ browserTest('Recorded impacts, room music on reload, independent switches and sa
   };
   const roomMusic=async file=>page.waitForFunction(name=>audioLog.sources.some(
     s=>s.file===name&&s.loop&&!s.stopped&&s.seconds>0),file);
+  const audible=()=>page.waitForFunction(()=>{
+    const {output}=audioLog;
+    const samples=new Float32Array(output.fftSize);
+    output.getFloatTimeDomainData(samples);
+    return samples.some(sample=>Math.abs(sample)>.001);
+  },null,{timeout:10000});
   const decodedMusic=()=>page.evaluate(()=>[...new Set(audioLog.decoded.filter(file=>file?.endsWith('.mp3')))]);
   const diceHits=()=>page.evaluate(()=>audioLog.sources.filter(s=>s.file==='dice.wav'&&!s.loop&&s.seconds>0).length);
   const roll=async()=>{
@@ -68,6 +74,7 @@ browserTest('Recorded impacts, room music on reload, independent switches and sa
   await switches(true,true,true);
   await levels(75,60);
   await roomMusic('christmas.mp3');
+  await audible();
   assert.deepEqual(await decodedMusic(),['christmas.mp3']);
   const before=await diceHits();
   await roll();
@@ -130,12 +137,7 @@ browserTest('Recorded impacts, room music on reload, independent switches and sa
     await page.touchscreen.tap(box.x+box.width/2,box.y+10);
   }
   await roomMusic('hogwarts.mp3');
-  await page.waitForFunction(()=>{
-    const {output}=audioLog;
-    const samples=new Float32Array(output.fftSize);
-    output.getFloatTimeDomainData(samples);
-    return samples.some(sample=>Math.abs(sample)>.001);
-  },null,{timeout:10000});
+  await audible();
   assert.deepEqual(await decodedMusic(),['hogwarts.mp3']);
   assert.equal(await diceHits(),0);
   assert.deepEqual(await saved(),turn);

@@ -1,8 +1,8 @@
-"""Two original room scores. Run 'python cozy.py' with NumPy, SciPy and ffmpeg.
+"""Two synthesized room scores. Run 'python cozy.py' with NumPy, SciPy and ffmpeg.
 
 The voices and ambiences are synthesized here, with no samples or soundfonts.
 Everything from the individual note tails to the stereo room impulse wraps
-around the loop. Timing in the scores is in eighth notes or swung quarters.
+around the loop. Timing in the scores is in quarters.
 """
 
 import json
@@ -153,44 +153,134 @@ def weather(mix, fire):
             add(mix,start,wave*uniform(.003,.018),pan)
 
 
+def sleigh(music, at, gain, pan):
+    """A shake of brass bells. Each pellet bounces on its own timing."""
+    t = clock(.37)
+    for hz in (1870, 2350, 2660, 3210, 3440, 3710):
+        strike = at + uniform(-.018, .038)
+        phase = TAU * hz * uniform(.987, 1.013) * t
+        ring = (np.sin(phase) + .66*np.sin(phase*1.026) + .38*np.sin(phase*1.81))
+        ring *= envelope(t, .0008, uniform(.031, .057))
+        ring += 1.3*noise(len(t), 3100, 9800)*envelope(t, .0009, .009)
+        level = gain * uniform(.5, 1.1)
+        add(music, strike, level*ring, pan)
+        add(music, strike + uniform(.016, .051), .41*level*ring, pan)
+
+
 def christmas():
-    """'Hearthlight' — two eight-bar phrases in a rocking 6/8."""
-    beat = .55
-    music = np.zeros((round(96*beat*SR),2),dtype=np.float32)
-    bars = [
-        ('D2 A2 F#3 E4 A3', '1:F#5 2:A5 3.5:F#5 4:E5'),
-        ('C#3 E3 A3 B3 E4', '0:B4 2:E5 4:C#5'),
-        ('B2 F#3 A3 D4 F#4', '0:D5 1.5:A5 2.5:F#5 4:B4'),
-        ('A2 E3 F#3 C#4 A3', '1:C#5 3:E5'),
-        ('G2 D3 B3 F#4 A3', '0:B4 1:D5 2:F#5 4:A5 5:G5'),
-        ('F#2 A2 D3 E4 A3', '0:F#5 1.5:E5 3:D5'),
-        ('E2 B2 G3 D4 B3', '1:B4 2:G4 3:D5 5:E5'),
-        ('A2 E3 G3 D4 C#4', '0:F#5 1:E5 4:C#5'),
-        ('D2 A2 F#3 B3 E4', '0:D5 2:F#5 3:B5 4.5:A5'),
-        ('C#3 E3 A3 B3 E4', '0:E5 1.5:C#5 2.5:B4 4:A4'),
-        ('B2 F#3 D4 A3 E4', '1:D5 2:F#5 4:C#6 5:B5'),
-        ('A2 E3 C#4 F#3 A3', '0:A5 3:E5 4:F#5'),
-        ('G2 D3 A3 B3 F#4', '0:G5 2:D5 3:B4 4.5:A4'),
-        ('E2 B2 G3 D4 F#4', '0:G4 2:B4 3:D5 5:F#5'),
-        ('A2 E3 A3 D4 G3', '0:E5 1:D5 3:A4'),
-        ('A2 E3 G3 C#4 E4', '1:B4 2:C#5 4:A4')
+    """Hearthlight, a new instrumental setting of two public-domain melodies.
+
+    Deck the Halls (traditional Welsh tune Nos Galan) and Jingle Bells
+    (James Lord Pierpont, 1857). Only the tunes are borrowed. The transitions,
+    accompaniment, voicings and performances were made for this room.
+    """
+    # Bass, left hand, two inner parts and the top note of the broken chord.
+    chords = {
+        'D':  'D2 A2 F#3 A3 D4',
+        'D9': 'D2 A2 F#3 E4 A3',
+        'DF': 'F#2 A2 D3 A3 D4',
+        'DA': 'A2 D3 F#3 A3 D4',
+        'G':  'G2 D3 B3 D4 G4',
+        'GB': 'B2 D3 G3 B3 D4',
+        'G6': 'G2 D3 B3 E4 G4',
+        'Em': 'E2 B2 G3 B3 D4',
+        'Bm': 'B2 F#3 A3 D4 F#4',
+        'A':  'A2 E3 G3 C#4 E4',
+        'As': 'A2 E3 G3 D4 E4',
+        'AC': 'C#3 E3 A3 C#4 E4',
+        'E':  'E2 B2 G#3 D4 E4',
+    }
+    # Onsets in quarter notes. The lead passes from celesta to piano.
+    holly = [
+        '0:A4 1.5:G4 2:F#4 3:E4',
+        '0:D4 1:E4 2:F#4 3:D4',
+        '0:E4 .5:F#4 1:G4 1.5:E4 2:F#4 3.5:E4',
+        '0:D4 1:C#4 2:D4',
     ]
-    for i,(chord,melody) in enumerate(bars):
-        tones = chord.split()
-        start = i*beat*6
-        for j,(where,gain) in enumerate([(0,.28),(1,.174),(2,.16),(3,.20),(4.5,.128)]):
-            play(music,start+where*beat,tones[j],gain,-.26+.11*j,'felt',2.4-.26*j)
-        for j in (1,2):
-            play(music,start,tones[j],.113 if i>=7 else .083,(-1)**j*.54,'strings',2.95)
-        for event in melody.split():
-            where,note = event.split(':')
-            gain = .39 if float(where)%3==0 else .32
-            play(music,start+float(where)*beat,note,gain,.12,'celesta',1.6)
-        if i in (2,6,8,12,15):
-            play(music,start+5.06*beat,('D6','B5','F#6','B5','E6')[(2,6,8,12,15).index(i)],
-                 .16,-.48,'celesta',2)
-    mix = space(music,2.95)
-    weather(mix,True)
+    deck = holly * 2 + [
+        '0:E4 1.5:F#4 2:G4 3:E4',
+        '0:F#4 1.5:G4 2:A4 3:E4',
+        '0:F#4 .5:G#4 1:A4 2:B4 2.5:C#5 3:D5',
+        '0:C#5 1:B4 2:A4',
+        *holly[:2],
+        '0:B4 .5:B4 1:B4 1.5:B4 2:A4 3.5:G4',
+        '0:F#4 1:E4 2:D4',
+        '0:F#4 1:D4 2:B3 3:D4',
+        '0:E4 2:A3 2.5:C#4 3:E4 3.5:A4',
+    ]
+    bells = [
+        '0:F#4 1:F#4 2:F#4',
+        '0:F#4 1:F#4 2:F#4',
+        '0:F#4 1:A4 2:D4 3:E4',
+        '0:F#4',
+        '0:G4 1:G4 2:G4 3:G4',
+        '0:G4 1:F#4 2:F#4 3:F#4 3.5:F#4',
+    ]
+    jingle = bells + [
+        '0:F#4 1:E4 2:E4 3:F#4',
+        '0:E4 2:A4',
+    ] + bells + [
+        '0:A4 1:A4 2:G4 3:E4',
+        '0:D4',
+        '0:B3 1:D4 2:G4 3:B4',
+        '0:A4 1:E4 2:C#4',
+    ]
+    harmony = (
+        'D9 DF G6 DA D AC Em DA G6 D E A Bm DF G D9 Bm A '
+        'D DF D9 Bm G DF Em A D Bm DA D GB DA A D9 G A'
+    ).split()
+    tempo = [96, 98, 98, 92, 98, 98, 99, 95, 99, 99, 101, 94, 97, 98, 97, 87,
+             92, 104, 108, 109, 109, 108, 110, 110, 110, 106, 109, 111, 111, 110,
+             108, 105, 99, 87, 84, 84]
+    lengths = 240 / np.array(tempo)
+    starts = np.cumsum([0, *lengths])
+    music = np.zeros((round(starts[-1]*SR), 2), dtype=np.float32)
+    for i, melody in enumerate(deck + jingle):
+        start, beat = starts[i], lengths[i] / 4
+        tones = chords[harmony[i]].split()
+        flow = (.92, .86, 1.03, .92, .76, 1., 1.09, .84, .72)[i//4]
+        # Rolling piano in the first carol gives way to lilting offbeats.
+        if 18 <= i < 33:
+            pattern = [(0, 0, .238), (1, 2, .118), (1.03, 3, .092),
+                       (2, 1, .174), (3, 2, .103), (3.04, 4, .089)]
+        else:
+            pattern = [(0, 0, .238), (.69, 1, .126), (1.5, 2, .127),
+                       (2, 3, .109), (3, 4, .113), (3.5, 2, .084)]
+        for offset, j, gain in pattern:
+            play(music, start + offset*beat, tones[j], gain*flow,
+                 -.32 + .112*j, 'felt', (3.7 if not j else 1.94)*beat)
+        for j in (1, 2, 3):
+            if j == 3 and (i < 8 or 16 <= i < 26):
+                continue
+            play(music, start-.12, tones[j], (.091 if j < 3 else .068)*flow,
+                 (-.47, .52, -.28)[j-1], 'strings', 3.87*beat)
+        notes = [(float(x), note) for x, note in
+                 (item.split(':') for item in melody.split())]
+        piano_lead = 4 <= i < 12 or 18 <= i < 26 or i >= 34
+        for k, (offset, note) in enumerate(notes):
+            end = notes[k+1][0] if k+1 < len(notes) else 4
+            at = start + offset*beat
+            emphasis = 1 if offset == 0 else .91 if offset % 1 == 0 else .77
+            level = emphasis * flow
+            sustain = (end-offset)*beat*.91
+            play(music, at, note, (.316 if piano_lead else .196)*level,
+                 -.09, 'felt', sustain)
+            high = note[:-1] + str(int(note[-1])+1)
+            play(music, at + .009, high, (.176 if piano_lead else .415)*level,
+                 .16, 'celesta', sustain + .19)
+        # Little high answers in the spaces between phrases.
+        fills = {3: 'F#5 A5', 7: 'A5 F#5', 11: 'E6 C#6', 15: 'D5 A5',
+                 19: 'A5 D6', 21: 'D5 F#5 A5 B5', 25: 'E5 A5', 29: 'A5 F#5',
+                 33: 'F#5 A5 D6 A5', 35: 'E5'}
+        echo = fills.get(i, '').split()
+        for j, note in enumerate(echo):
+            play(music, start + (3.87-.5*(len(echo)-j))*beat, note,
+                 .163-.019*j, -.49, 'celesta', 1.34)
+        if i < 3 or 8 <= i < 15 or 17 <= i < 33:
+            for offset in (0, 1, 2, 3) if i >= 17 else (0, 2):
+                sleigh(music, start + offset*beat, .009 if offset%2 else .014, .39)
+    mix = space(music, 2.95)
+    weather(mix, True)
     return mix
 
 

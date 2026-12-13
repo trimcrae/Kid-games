@@ -20,6 +20,43 @@ const server=createServer((req,res)=>{
   } catch {res.statusCode=404;res.end();}
 });
 function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url());}
+async function checkParlorMotion(page,mode){
+  const changed=await page.evaluate(async()=>{
+    // The animation canvas covers (230,80)–(970,440) in the room artwork.
+    // Compare two painted frames of each area, never an empty loading frame.
+    const areas={snow:[790,210,86,108],fire:[552,364,96,54]};
+    const first={},moved={};
+    const start=performance.now();
+    while(performance.now()-start<12000){
+      await new Promise(resolve=>setTimeout(resolve,125));
+      const layer=document.querySelector('#stage canvas.room-motion[data-room="christmas"]');
+      if(!layer||!layer.clientWidth||getComputedStyle(layer).visibility!=='visible')continue;
+      const ctx=layer.getContext('2d'),sx=layer.width/740,sy=layer.height/360;
+      for(const [name,[x,y,w,h]] of Object.entries(areas)){
+        const pixels=ctx.getImageData((x-230)*sx,(y-80)*sy,w*sx,h*sy).data;
+        const prev=first[name];
+        if(!pixels.some((v,i)=>i%4===3&&v>120))continue;
+        if(prev?.layer!==layer||prev.pixels.length!==pixels.length){
+          moved[name]=false;
+          first[name]={layer,pixels};
+          continue;
+        }
+        // Flames change color even where the sprite stays opaque. Compare
+        // visible green intensity, which is bright in both flames and snow.
+        let changes=0;
+        for(let i=0;i<pixels.length;i+=4){
+          const delta=pixels[i+1]*pixels[i+3]-prev.pixels[i+1]*prev.pixels[i+3];
+          if(Math.abs(delta)>20*255)changes++;
+        }
+        if(changes>10)moved[name]=true;
+      }
+      if(moved.snow&&moved.fire)break;
+    }
+    return moved;
+  });
+  assert.ok(changed.snow,mode+' Christmas window snow stayed blank or frozen');
+  assert.ok(changed.fire,mode+' Christmas fireplace stayed blank or frozen');
+}
 async function proof(page,path){
   // An artifact is useful for visual review, but a screenshot waiting for a
   // canvas resize or viewport scroll must not interrupt the behavioral check.
@@ -71,7 +108,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src$="aurora.mjs?v=20261213-felt2"]').count())break;
+          if(await page.locator('script[src$="aurora.mjs?v=20261213-carols1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -91,6 +128,7 @@ async function proof(page,path){
       await page.locator('#stage').waitFor({state:'visible'});
       if(!overlay)await page.locator('#stage[data-webgl][data-look=christmas]').waitFor({state:'visible',timeout:15000});
       await page.locator('#stage canvas.room-motion[data-room="christmas"]').waitFor({state:'visible',timeout:15000});
+      if(mobile)await checkParlorMotion(page,mode);
       if(mode==='fallback')assert.equal(await page.locator('#scene').isVisible(),false);
       await page.locator('#settings-open').click();
       const roomPicker=page.locator('#room-choice'),skinLabel=page.locator('#skin-current');
@@ -282,6 +320,7 @@ async function proof(page,path){
     await legacy.locator('#roll').click();
     await legacy.locator('#stage[data-toss="full"]').waitFor({timeout:17000});
     await legacy.locator('#stage:not([data-toss])').waitFor({timeout:13500});
+    await checkParlorMotion(legacy,'reduced motion after rolling');
     console.log('The retired animation setting is absent and its saved value no longer shortens rolls.');
     await legacy.close();
   } finally {await browser.close();}
