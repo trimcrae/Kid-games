@@ -1,3 +1,4 @@
+import {roomMotion} from "./room-motion.mjs?v=20261213-living1";
 import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
@@ -20,13 +21,17 @@ if(state?.rolls===1){
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
 const sound=lodgeSound(), soundButton=by("sound"), stage=by("stage"), canvas=by("scene");
-let stageReady=false, startupTimer=null, flat=false, flatRoom=null, still=null;
+let stageReady=false, startupTimer=null, flat=false, flatRoom=null, still=null, stillMotion=null;
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
 const roomChoice=by("room-choice"),skinLabel=by("skin-current");
-const roomKey=slot+"-room";
+// Older builds saved Walnut even when the player never chose a room.
+// Carry other selections forward and remember future Walnut choices too.
+const roomKey=slot+"-chosen-room";
+const previousRoom=read(slot+"-room");
+const savedRoom=read(roomKey)??(previousRoom==="walnut"?null:previousRoom);
 const linkRoom=new URL(location.href).searchParams.get("room");
 const validRoom=id=>ROOM_OPTIONS.some(o=>o.id===id);
-let roomId=validRoom(linkRoom)?linkRoom:validRoom(read(roomKey))?read(roomKey):"walnut";
+let roomId=validRoom(linkRoom)?linkRoom:validRoom(savedRoom)?savedRoom:"christmas";
 let warmTimer;
 function warmLobby(){
   clearTimeout(warmTimer);
@@ -35,7 +40,7 @@ function warmLobby(){
     if(state||tray||document.hidden)return;
     prepareRoom(roomId);
     // Fetch and parse the renderer without starting a WebGL context.
-    import("./aurora-tray.mjs?v=20261213-winter1").catch(()=>{});
+    import("./aurora-tray.mjs?v=20261213-living1").catch(()=>{});
   },180);
 }
 let skinId=skinForRoom(roomId).id;
@@ -87,19 +92,9 @@ function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
   cheerTimer=setTimeout(clearCheer,1350);
 }
-const preference="mcrae-yahtzee-motion";
 const layer=by("flight-layer");
-const sheet=by("score-dialog"), settings=by("settings"), scoreOpen=by("score-open"), motionButton=by("motion"), settingsOpen=by("settings-open");
+const sheet=by("score-dialog"), settings=by("settings"), scoreOpen=by("score-open"), settingsOpen=by("settings-open");
 const composited=()=>!tray;
-const reduced=()=>read(preference)==="reduced";
-function syncMotion(){
-  motionButton.textContent=reduced()?"Animation: Reduced":"Animation: Full";
-  motionButton.setAttribute("aria-pressed",String(!reduced()));
-  stage.dataset.motion=reduced()?"reduced":"full";
-  document.body.dataset.motion=stage.dataset.motion;
-}
-syncMotion();
-motionButton.addEventListener("click",()=>{save(preference,reduced()?"full":"reduced");syncMotion();});
 scoreOpen.addEventListener("click",()=>{if(!shuffling)sheet.showModal();});
 by("end-score").addEventListener("click",()=>sheet.showModal());
 by("score-close").addEventListener("click",()=>sheet.close());
@@ -144,6 +139,7 @@ function releaseStage(){
 async function loadStill(id){
   if(flatRoom===id)return;
   flatRoom=id;
+  stillMotion?.dispose();stillMotion=null;
   still?.remove();
   still=null;
   delete stage.dataset.still;
@@ -166,7 +162,7 @@ function loadTray(){
   // Prefer a brief neutral loading state to showing the legacy tray and
   // replacing it on every cold reload. Slow or offline loads still fail open.
   startupTimer=setTimeout(flatMode,9000);
-  import("./aurora-tray.mjs?v=20261213-winter1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=20261213-living1").then(({makeTray})=>{
     if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
@@ -189,8 +185,11 @@ function drawTray(){
       still.className="room-still";still.alt="";
       stage.prepend(still);
       stage.dataset.still=flatRoom;
+      stillMotion=roomMotion(stage,flatRoom);
     }
-    still.style.width=1.8*focalLength(stage.clientWidth,stage.clientHeight)+"px";
+    const focal=focalLength(stage.clientWidth,stage.clientHeight);
+    still.style.width=1.8*focal+"px";
+    stillMotion?.resize(focal);
   }
   const overlay=composited();
   tray?.settle(state.dice,state.held,settledPose,overlay);
@@ -361,13 +360,8 @@ rollButton.addEventListener("click",async ()=>{
     settledPose=finalPoses(result,held,settledPose);
     persist();
     motion.waiting=false;render();
-    const scene=tray, easeMotion=reduced();
-    if(easeMotion){
-      stage.dataset.toss="reduced";
-      stage.dataset.presentation="reduced";
-      scene?.settle(state.dice,state.held,settledPose,composited());
-      await new Promise(r=>setTimeout(r,175));
-    }else if(composited()){
+    const scene=tray;
+    if(composited()){
       await animateCompositor({layer,stage,tray:scene,plan:result,held,impact:sound.impact});
     }else{
       stage.dataset.toss="full";

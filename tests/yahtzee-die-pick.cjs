@@ -36,11 +36,7 @@ const server=createServer((req,res)=>{
       const mobile=name==='phone',page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?3:1});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       const room=process.env.YAHTZEE_TEST_ROOM||'walnut';
-      await page.addInitScript(room=>{
-        localStorage.setItem('mcrae-yahtzee-motion','reduced');
-        localStorage.setItem('mcrae-arcade-yahtzee-v1-room',room);
-      },room);
-      await page.goto('http://127.0.0.1:'+server.address().port+'/games/yahtzee/');
+      await page.goto('http://127.0.0.1:'+server.address().port+'/games/yahtzee/?room='+encodeURIComponent(room));
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#scene').testDieCenters));
       await page.locator(`#stage[data-blender-room="${room}"]`).waitFor({timeout:60000});

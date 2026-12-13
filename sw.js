@@ -7,7 +7,7 @@
    local code and styles, with a small queue and no media crawl.
    =========================================================== */
 
-const VERSION = "v42";
+const VERSION = "v43";
 const SCOPE = new URL(self.registration.scope);
 // GitHub Pages projects share an origin, so each arcade scope owns
 // its cache names as well as its URLs.
@@ -35,18 +35,23 @@ const CORE = [
   "games/yahtzee/art/wordmark.svg",
   "games/yahtzee/art/wool.webp",
   "games/yahtzee/art/tables.webp?v=20261213-winter1",
-  "games/yahtzee/art/scenes/walnut.webp",
-  "games/yahtzee/art/rooms/walnut.room.gz?v=20261213-winter1",
-  "games/yahtzee/art/rooms/salon.webp?v=20261213-winter1",
-  "games/yahtzee/art/rooms/reflections.webp?v=20261213-winter1",
-  "games/yahtzee/aurora.css?v=20261213-winter1",
+  "games/yahtzee/art/scenes/christmas.webp",
+  "games/yahtzee/art/rooms/christmas.room.gz?v=20261213-winter1",
+  "games/yahtzee/art/rooms/parlor.webp?v=20261213-winter1",
+  "games/yahtzee/art/rooms/hearth-reflections.webp?v=20261213-winter1",
+  "games/yahtzee/aurora.css?v=20261213-living1",
   "games/yahtzee/themes.css?v=20261213-clear2",
-  "games/yahtzee/aurora.mjs?v=20261213-winter1",
+  "games/yahtzee/aurora.mjs?v=20261213-living1",
   "games/yahtzee/themes.mjs?v=20261213-winter1",
-  "games/yahtzee/aurora-tray.mjs?v=20261213-winter1",
-  "games/yahtzee/blender-room.mjs?v=20261213-winter1",
+  "games/yahtzee/aurora-tray.mjs?v=20261213-living1",
+  "games/yahtzee/blender-room.mjs?v=20261213-living1",
   "games/yahtzee/room-assets.mjs?v=20261213-winter1",
-  "games/yahtzee/parlor-motion.mjs?v=20261213-winter1",
+  "games/yahtzee/room-motion.mjs?v=20261213-living1",
+  "games/yahtzee/art/rooms/firelight.webp?v=20261213-living1",
+  "games/yahtzee/art/rooms/walker.webp?v=20261213-living1",
+  "games/yahtzee/art/rooms/cat.webp?v=20261213-living1",
+  "games/yahtzee/art/rooms/sleigh.webp?v=20261213-living1",
+  "games/yahtzee/art/rooms/reindeer.webp?v=20261213-living1",
   "games/yahtzee/stage-foundation.mjs?v=20261213-stages1",
   "games/yahtzee/ivory-mesh.mjs?v=20261213-winter1",
   "games/yahtzee/rigid-playback.mjs?v=20261213-winter1",

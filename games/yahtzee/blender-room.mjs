@@ -46,6 +46,9 @@ uniform float metalness;
 uniform bool walnut;
 #ifdef SALON
   uniform sampler2D salonMap;
+  uniform sampler2D motionMap;
+  uniform vec4 motionRect;
+  uniform bool throwing;
 #endif
 uniform vec3 roomLights[5];
 float grain(vec2 v) {
@@ -101,6 +104,15 @@ void main(){
     // Blender's horizontal aperture is 36 mm at 20 mm, with a 6:5 frame.
     vec2 uv=lens/vec2(1.8,1.5);
     vec3 surface=texture2D(salonMap,uv+.5).rgb;
+    // Airborne dice can pass in front of the hearth. During a throw the
+    // room itself carries the animation so the dice occlude it in depth.
+    if(throwing) {
+      vec2 xy=(uv+.5-motionRect.xy)/motionRect.zw;
+      if(all(greaterThanEqual(xy,vec2(0.)))&&all(lessThanEqual(xy,vec2(1.)))) {
+        vec4 moving=texture2D(motionMap,xy);
+        surface=mix(surface,moving.rgb,moving.a);
+      }
+    }
     // Preserve the fine fibers of the wool at the display resolution.
     if(abs(pt.y+.01)<.002&&border(pt.xz)>0.){
       float nap=grain(floor(pt.xz*164.))-.5;
@@ -240,6 +252,10 @@ export async function readBlenderRoom(id){
   if(map){
     group.userData.salonMap=texture(map);
     lighting.salonMap={value:group.userData.salonMap};
+    lighting.motionMap={value:null};
+    lighting.motionRect={value:new T.Vector4()};
+    lighting.throwing={value:false};
+    group.userData.lighting=lighting;
     const combined=new T.Mesh(batchRoom(header.meshes,buf,base),roomMaterial(header.meshes[0],lighting));
     combined.name="Cycles projection: "+id;
     group.add(combined);
@@ -263,7 +279,30 @@ export async function readBlenderRoom(id){
   group.add(plane);
   return group;
 }
+// Upload at most once per ambient frame. At rest the canvas composites
+// directly in the browser, with no texture uploads or WebGL redraws.
+export function projectMotion(group,motion){
+  const data=group.userData,lighting=data.lighting;
+  if(!lighting)return;
+  lighting.throwing.value=!!motion;
+  if(!motion||data.motionRevision===motion.revision)return;
+  const {layer}=motion;
+  let map=lighting.motionMap.value;
+  if(!map||data.motionWidth!==layer.width||data.motionHeight!==layer.height){
+    map?.dispose();
+    map=lighting.motionMap.value=new T.CanvasTexture(layer);
+    map.colorSpace=T.SRGBColorSpace;
+    map.generateMipmaps=false;
+    map.minFilter=T.LinearFilter;
+    data.motionWidth=layer.width;data.motionHeight=layer.height;
+    lighting.motionRect.value.fromArray(motion.uv);
+  }
+  data.motionRevision=motion.revision;
+  map.needsUpdate=true;
+}
+
 export function discardBlenderRoom(group){
+  group.userData.lighting?.motionMap.value?.dispose();
   group.userData.salonMap?.dispose();
   group.userData.probe?.dispose();
   for(const mesh of group.children){

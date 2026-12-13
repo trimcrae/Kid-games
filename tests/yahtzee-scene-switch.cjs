@@ -21,8 +21,40 @@ const server=createServer((req,res)=>{
   try{
     const p=await b.newPage({viewport:{width:1366,height:900}});
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
-    await p.addInitScript(()=>{if(!localStorage.getItem('mcrae-arcade-yahtzee-v1-room'))localStorage.setItem('mcrae-arcade-yahtzee-v1-room','christmas');});
+    // The previous build wrote its default even when nobody chose a room.
+    await p.addInitScript(()=>{if(!localStorage.getItem('mcrae-arcade-yahtzee-v1-room'))localStorage.setItem('mcrae-arcade-yahtzee-v1-room','walnut');});
     const stage=p.locator('#stage'),canvas=p.locator('#scene');
+    const assertMotion=async room=>{
+      const layer=stage.locator('canvas.room-motion');
+      assert.equal(await layer.count(),1,room+' must release the previous room’s animation layer');
+      assert.equal(await layer.getAttribute('data-room'),room);
+      assert.equal(await layer.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+      const changed=await layer.evaluate(async el=>{
+        // Compare small samples of the visible background. A new frame
+        // counter or a single static first paint would miss a frozen scene.
+        const sample=document.createElement('canvas');
+        sample.width=320;sample.height=100;
+        const ctx=sample.getContext('2d',{willReadFrequently:true});
+        const box=el.getBoundingClientRect();
+        const x=Math.max(box.left,0),y=Math.max(box.top,0);
+        const width=Math.min(innerWidth,box.right)-x,height=Math.min(innerHeight,box.bottom)-y;
+        if(width<=0||height<=0)return false;
+        let first;
+        for(let i=0;i<24;i++){
+          ctx.clearRect(0,0,sample.width,sample.height);
+          ctx.drawImage(el,(x-box.left)*el.width/box.width,(y-box.top)*el.height/box.height,
+            width*el.width/box.width,height*el.height/box.height,0,0,sample.width,sample.height);
+          const frame=ctx.getImageData(0,0,sample.width,sample.height).data;
+          if(frame.some(value=>value!==0)){
+            if(first&&frame.some((value,i)=>value!==first[i]))return true;
+            first=frame;
+          }
+          await new Promise(resolve=>setTimeout(resolve,125));
+        }
+        return false;
+      });
+      assert.ok(changed,room+' background stayed blank or frozen');
+    };
     const assertLook=async (room,skin,bounds)=>{
       assert.deepEqual(await stage.evaluate(el=>[el.dataset.blenderRoom,el.dataset.look,el.dataset.room,el.dataset.skin]),[room,room,room,skin]);
       assert.equal(await p.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
@@ -38,8 +70,7 @@ const server=createServer((req,res)=>{
     await p.locator('#stage[data-blender-room="christmas"]').waitFor({timeout:60000});
     const bounds=await canvas.boundingBox();
     await assertLook('christmas','holly',bounds);
-    assert.equal(await p.locator('.parlor-light').count(),1);
-    assert.equal(await p.locator('.parlor-light').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+    await assertMotion('christmas');
     assert.equal(await p.locator('#dice').isVisible(),false,'No empty hold rack before the first roll');
     const screenshot=process.env.YAHTZEE_VISUAL_PROOF;
     if(screenshot)await p.screenshot({path:screenshot,timeout:45000});
@@ -62,7 +93,7 @@ const server=createServer((req,res)=>{
     release();
     await p.locator('#stage[data-blender-room="tron"]').waitFor({timeout:60000});
     await assertLook('tron','obsidian',bounds);
-    assert.equal(await p.locator('.parlor-light').count(),0,'The old room must release its animation layer');
+    await assertMotion('tron');
     const frames=await p.evaluate(()=>window.sceneChanges);
     assert.ok(frames.length&&frames.every(f=>f.join(',')==='tron,obsidian,tron'),JSON.stringify(frames));
     // Reload a saved game while its modeled room is deliberately delayed.
@@ -112,13 +143,27 @@ const server=createServer((req,res)=>{
     const lateResponse=p.waitForResponse(r=>r.url().includes('/minecraft.room.gz'));
     releaseObsolete();await (await lateResponse).finished();
     await assertLook('pokemon','pikachu',bounds);
+    await assertMotion('pokemon');
+    for(const [room,skin] of [['minecraft','diamond'],['cyberpunk','plum'],['hogwarts','spellbound']]){
+      await choose(room);
+      await p.locator('#stage[data-blender-room="'+room+'"]').waitFor({timeout:60000});
+      await assertLook(room,skin,bounds);
+      await assertMotion(room);
+    }
     // The room geometry and live shading must work without either Cycles map.
     await p.route('**/art/rooms/*.webp*',r=>r.abort());
     await choose('walnut');
     await p.locator('#stage[data-blender-room="walnut"]').waitFor({timeout:60000});
     await assertLook('walnut','amber',bounds);
     assert.ok(await p.locator('#roll').isEnabled());
+    // An explicit Walnut choice still survives a reload.
+    await p.unroute('**/art/rooms/*.webp*');
+    await p.reload();
+    await p.locator('#stage[data-blender-room="walnut"]').waitFor({timeout:60000});
+    await assertLook('walnut','amber',bounds);
+    await assertMotion('walnut');
     assert.deepEqual(errors,[]);
+    console.log('All seven rooms animate while idle and leave the dice surface interactive.');
     console.log('Delayed and failed loads preserve the old room and dice; successful switches are atomic, and obsolete requests cannot replace newer choices.');
   }finally{await b.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

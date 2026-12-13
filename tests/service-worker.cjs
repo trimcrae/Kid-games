@@ -209,11 +209,9 @@ const server = http.createServer((req, res) => {
     await page.getByRole("button", { name: "Spin!" }).click();
     await page.getByRole("status").getByText(/^You spun [1-4]!$/).waitFor();
     await page.goto(base + "/kid-games/games/yahtzee/");
-    assert.match(await page.title(),/The Walnut Room/);
+    assert.match(await page.title(),/Christmas Parlor/);
     await page.getByRole("button",{name:"Enter the room"}).click();
-    await page.getByRole("button",{name:"Options",exact:true}).click();
-    await page.locator("#motion").click();
-    await page.getByRole("button",{name:"Close options"}).click();
+    await page.locator('#stage canvas.room-motion[data-room="christmas"]').waitFor();
     await page.locator("#roll").click();
     await page.getByText(/^Rolled [1-6], [1-6], [1-6], [1-6], [1-6]\./).waitFor();
     await page.goto(base + "/kid-games/games/fixture/");

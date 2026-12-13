@@ -71,7 +71,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('link[href*="winter1"]').count())break;
+          if(await page.locator('link[href*="20261213-living1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -80,8 +80,8 @@ async function proof(page,path){
       // The lobby loads the room art for intermission and fallback play.
       await page.locator('#lobby:not([hidden])').waitFor({state:'visible',timeout:15000});
       const backdrop=await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage);
-      assert.match(backdrop,/walnut\.webp/,mode+' expected the Walnut room scene');
-      assert.match(await page.title(),/The Walnut Room/);
+      assert.match(backdrop,/christmas\.webp/,mode+' expected the Christmas Parlor scene');
+      assert.match(await page.title(),/Christmas Parlor/);
       await page.locator('#count input[value="2"]').check();
       await page.locator('#edit').click();
       assert.equal(await page.locator('#names input').count(),2);
@@ -89,17 +89,18 @@ async function proof(page,path){
       await page.locator('#players button').click();
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.locator('#stage').waitFor({state:'visible'});
-      if(!overlay)await page.locator('#stage[data-webgl][data-look=walnut]').waitFor({state:'visible',timeout:15000});
+      if(!overlay)await page.locator('#stage[data-webgl][data-look=christmas]').waitFor({state:'visible',timeout:15000});
+      await page.locator('#stage canvas.room-motion[data-room="christmas"]').waitFor({state:'visible',timeout:15000});
       if(mode==='fallback')assert.equal(await page.locator('#scene').isVisible(),false);
       await page.locator('#settings-open').click();
       const roomPicker=page.locator('#room-choice'),skinLabel=page.locator('#skin-current');
       const trayStyle=page.locator('#stage');
-      assert.equal(await roomPicker.inputValue(),'walnut');
+      assert.equal(await roomPicker.inputValue(),'christmas');
       await page.locator('#previous-room').click();
-      assert.equal(await roomPicker.inputValue(),'hogwarts');
+      assert.equal(await roomPicker.inputValue(),'tron');
       await page.locator('#next-room').click();
-      assert.equal(await roomPicker.inputValue(),'walnut');
-      assert.equal(await skinLabel.textContent(),'Amber Resin');
+      assert.equal(await roomPicker.inputValue(),'christmas');
+      assert.equal(await skinLabel.textContent(),'Holly Resin');
       assert.equal(await roomPicker.locator('option').count(),7);
       assert.equal(await page.locator('#skin-choice').count(),0);
       // A room always supplies its matching set, even on reloaded games.
@@ -112,6 +113,7 @@ async function proof(page,path){
         assert.equal(await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       }
       await page.locator('#stage[data-skin="diamond"]').waitFor({timeout:60000});
+      await page.locator('#stage canvas.room-motion[data-room="minecraft"]').waitFor({state:'visible',timeout:15000});
       if(!modeled){
         const roomBackdrop=await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage);
         assert.notEqual(roomBackdrop,backdrop);
@@ -269,15 +271,18 @@ async function proof(page,path){
       console.log((webKit?'WebKit ':'Chromium ')+mode+': visible dock, changing rendered dice transforms, held reroll, scoring, handoff and restored save');
       await page.close();
     }
-    const reduced=await browser.newPage({reducedMotion:'reduce',viewport:{width:390,height:700},isMobile:true,hasTouch:true});
-    await reduced.goto(url);
-    await reduced.getByRole('button',{name:/Enter the room/}).click();
-    await reduced.getByRole('button',{name:'Options',exact:true}).click();
-    assert.equal(await reduced.locator('#motion').innerText(),'Animation: Full');
-    await reduced.locator('#motion').click();
-    assert.equal(await reduced.locator('#motion').innerText(),'Animation: Reduced');
-    await reduced.getByRole('button',{name:'Close options'}).click();
-    console.log('Full roll is the default; explicit in-game reduced motion verified.');
-    await reduced.close();
+    const legacy=await browser.newPage({reducedMotion:'reduce',viewport:{width:390,height:700},isMobile:true,hasTouch:true});
+    await legacy.addInitScript(()=>localStorage.setItem('mcrae-yahtzee-motion','reduced'));
+    await legacy.goto(url);
+    await legacy.getByRole('button',{name:/Enter the room/}).click();
+    await legacy.getByRole('button',{name:'Options',exact:true}).click();
+    assert.equal(await legacy.locator('#motion').count(),0);
+    assert.equal(await legacy.getByRole('button',{name:/animation/i}).count(),0);
+    await legacy.getByRole('button',{name:'Close options'}).click();
+    await legacy.locator('#roll').click();
+    await legacy.locator('#stage[data-toss="full"]').waitFor({timeout:17000});
+    await legacy.locator('#stage:not([data-toss])').waitFor({timeout:13500});
+    console.log('The retired animation setting is absent and its saved value no longer shortens rolls.');
+    await legacy.close();
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

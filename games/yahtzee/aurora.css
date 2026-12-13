@@ -83,7 +83,7 @@ button:disabled{cursor:default}
 .shine{width:100%;overflow:visible}
 .glints{opacity:.78}
 @media(prefers-reduced-motion:no-preference){
-  body:not([data-motion=reduced]) .glints{animation:twinkle 3.8s ease-in-out infinite}
+  .glints{animation:twinkle 3.8s ease-in-out infinite}
   @keyframes twinkle{0%,100%{opacity:.5}40%{opacity:1}60%{opacity:.2}}
 }
 .setup{width:min(374px,82vw);text-align:center}
@@ -204,7 +204,6 @@ button:disabled{cursor:default}
 
 .die[aria-pressed=true] .cube{animation:rack-arrive 170ms ease-out}
 @keyframes rack-arrive{from{opacity:.28;translate:0 -8px}to{opacity:1;translate:0 0}}
-body[data-motion="reduced"] .die .cube{animation:none!important}
 @media(prefers-reduced-motion:reduce){.die .cube{animation:none!important}}
  .cube{position:absolute;top:25%;left:50%;width:var(--s);height:var(--s);--s:clamp(22px,3vw,27px);transform-style:preserve-3d;transform:translate(-50%,-36%) rotateX(-19deg) rotateY(24deg)}
 .tile{position:absolute;inset:0;border-radius:15%;border:1px solid var(--skin-edge,#a88c67);background:linear-gradient(142deg,var(--skin-highlight,#fff9e5),var(--skin-face,#d8b685));display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10%;padding:17%;backface-visibility:hidden}
@@ -215,7 +214,6 @@ body[data-motion="reduced"] .die .cube{animation:none!important}
 .tile:nth-child(4){transform:rotateY(-90deg) translateZ(calc(var(--s) / 2))}
 .tile:nth-child(5){transform:rotateX(90deg) translateZ(calc(var(--s) / 2))}
 .tile:nth-child(6){transform:rotateX(-90deg) translateZ(calc(var(--s) / 2))}
-.stage[data-motion='reduced'] .cube{animation:none!important}
 .cheer{position:absolute;left:50%;top:15%;z-index:3;transform:translateX(-50%);white-space:nowrap;font:700 clamp(1.4rem,3.8vw,2.85rem)/1 var(--display);color:#fff2ac;text-shadow:0 2px 20px #f4ad49,0 2px 7px #111;padding:.4rem .6rem;pointer-events:none;animation:reveal .45s both}
 @keyframes reveal{from{opacity:0;translate:0 6px;scale:.9}to{opacity:1;translate:0 0;scale:1}}
 .dock{display:grid;grid-template-columns:1.05fr 1.5fr 1.25fr;align-items:center;gap:12px}
@@ -418,7 +416,8 @@ body:not(.at-entrance) .room{overflow:clip}
 body:has(.stage[data-still]) .table-backdrop{background-color:#0a1018;opacity:0}
 body:has(.stage[data-still]) .turnplate{z-index:2}
 /* The lens projection is shared by the room and the much smaller light pass. */
-.parlor-light{position:absolute;pointer-events:none;z-index:1;mix-blend-mode:screen}
+.room-motion{position:absolute;pointer-events:none;z-index:1}
+.stage[data-webgl][data-toss] .room-motion{visibility:hidden}
 body:not(.at-entrance){
   --frame:#dbac6178;
   --wash:linear-gradient(160deg,#132522f5,#061914eb);

@@ -2,7 +2,8 @@
 
 ## Table, dice and motion
 
-Each room pairs its table with a dice finish. Open `?room=christmas`,
+Christmas Parlor is the default. Each room pairs its table with a dice finish.
+Open `?room=christmas`,
 `?room=minecraft` or another ID from `themes.mjs` to select a room.
 This only changes the look of a game in progress. The same palette colors
 the faces on the table, in the hold rack and on the scorecard.
@@ -59,10 +60,21 @@ The Christmas Parlor includes the tree, carved stone chimney, candles, fire,
 lodge, snowy window, leather chairs, cocoa and biscuits. The six stockings
 use the same first names as the Arcade player selector, with raised
 lettering modeled into the scene. The glazing, wood
-and fabric are shaded with the same lights as the rug and the table. A
-small, transparent animation layer draws the flicker and drifting snow
-between rolls. It sleeps during a throw, in dialogs, in hidden tabs and
-when reduced motion is requested.
+and fabric are shaded with the same lights as the rug and the table.
+
+`room-motion.mjs` animates the part of each scene above the table. At rest
+a transparent canvas follows the same camera projection. During WebGL
+throws the room shader samples that canvas at a lower refresh rate so
+airborne dice occlude the effects. The canvas also works on a still room
+without WebGL. Hidden tabs, dialogs, and player handoffs pause the clock.
+The operating system’s reduced motion preference turns off the room effects.
+The dice always play the full recorded throw.
+
+The firebox is a 64-frame crop rendered from the same scene in Cycles.
+The snow and the sleigh pass behind the window bars. The walker and cat
+follow different paths around the hearth. Each room requests its own
+character sheets after its scenery loads. The service worker caches the
+Christmas Parlor assets for a first game offline.
 
 The lobby warms one selected room and the renderer module. An idle worker
 can prepare one opening throw on devices with four or more logical cores.
@@ -89,7 +101,7 @@ The current backdrop is a deliberately quiet matte gradient with a subtle warm f
 
 The runtime tray and dice are procedural Three.js geometry. Rolls use the vendored MIT-licensed cannon.js v0.6.2 engine (upstream Git blob `01a53bc6d0e69aa76d5609aef38d58f6741849df`, official [release source](https://github.com/schteppe/cannon.js/blob/v0.6.2/build/cannon.min.js)). `roll-physics.mjs` runs collisions, gravity, angular momentum, bounce, friction and rest detection in fixed steps; the top face of each resting body supplies the actual scoring result. The geometry has no face-dependent masses; independently uniform starting orientations make the face labels interchangeable. If dice remain cocked or leave the valid landing area, the simulation retries before playback and never reports an unsettled outcome. Held dice do not participate in rerolls.
 
-Phone and no-WebGL presentation replays the same simulated transforms with the Web Animations API, using pre-rendered, shaded faces projected from the simulated orientations. CSS keyframes and six-sided CSS dice provide fallbacks. Desktop WebGL plays back those transforms on dice meshes. Options can explicitly reduce motion for this game. The game keeps the original save schema; no external requests or telemetry are needed.
+Phone and no-WebGL presentation replays the same simulated transforms with the Web Animations API, using pre-rendered, shaded faces projected from the simulated orientations. CSS keyframes and six-sided CSS dice provide fallbacks. Desktop WebGL plays back those transforms on dice meshes. The game keeps the original save schema; no external requests or telemetry are needed.
 
 The phone uses a single hand-built, lit mesh for the entire game (idle, in flight, held, and landed), rather than swapping WebGL models at rest. Motion uses 2× sheets. When the dice come to rest, the same projected mesh, center, size, shading and pips are drawn as inline vectors so the edges stay sharp on high-density screens and at close zoom. The tray WebGL buffer tracks the screen density and zoom, subject to a three-megapixel cap. The desktop uses its own continuously rendered 3D meshes.
 

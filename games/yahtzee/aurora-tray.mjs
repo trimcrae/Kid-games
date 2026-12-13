@@ -1,6 +1,6 @@
-import {parlorMotion} from "./parlor-motion.mjs?v=20261213-winter1";
+import {roomMotion} from "./room-motion.mjs?v=20261213-living1";
 
-import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-winter1";
+import {readBlenderRoom,discardBlenderRoom,projectMotion} from "./blender-room.mjs?v=20261213-living1";
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
@@ -601,7 +601,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     fallback?.dispose();fallback=null;
     model=group;scene.add(model);
     ambience?.dispose();
-    ambience=id==="christmas"&&model.userData.salonMap?parlorMotion(stage):null;
+    ambience=model.userData.salonMap?roomMotion(stage,id):null;
     for(const d of cubes){
       d.shadow.position.y=.001;
       d.die.material.userData.roomProbe.value=model.userData.probe??null;
@@ -691,7 +691,11 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     if(redraw)draw();
   }
   // Avoid compiling the hidden fallback scene before the room has loaded.
-  function draw(){if(!dead&&(model||revealed))renderer.render(scene,cam);}
+  function draw(){
+    if(dead||(!model&&!revealed))return;
+    if(model)projectMotion(model,rolling?ambience:null);
+    renderer.render(scene,cam);
+  }
   const ro=new ResizeObserver(resize);ro.observe(stage);
   let resizeFrame=0;
   function queueResize(){
@@ -843,7 +847,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);ambience?.dispose();fallback?.dispose();if(model)discardBlenderRoom(model);if(queuedModel)discardBlenderRoom(queuedModel.group);delete document.body.dataset.blenderRoom;delete stage.dataset.blenderRoom;onFailure();
   },{once:true});
-  canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look='walnut';resize();
+  canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look=room.id;resize();
   setTheme(stage.dataset.room,stage.dataset.skin);
   return {settle,playPhysics,projectPose,hideMoving,setTheme,revealFallback,stop:finish};
 }
