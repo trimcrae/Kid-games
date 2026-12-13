@@ -16,7 +16,6 @@ function cheer(){
   clearCheer();const card=by("cheer");card.hidden=false;
   cheerTimer=setTimeout(clearCheer,1350);
 }
-let reduce=matchMedia("(prefers-reduced-motion: reduce)");
 function setSoundLabel(){
   soundButton.textContent=sound.enabled?"Sound on":"Sound off";
   soundButton.setAttribute("aria-pressed",String(sound.enabled));
@@ -153,12 +152,12 @@ rollButton.addEventListener("click",async ()=>{
   if(!roll(state))return;
   persist();
   const receipt=++rollGeneration, activeTray=tray;
-  if(activeTray&&!reduce.matches){
+  if(activeTray){
     motion={previous};shuffling=true;render();
-    try{await activeTray.toss(state.dice,state.held,{reduced:false});}catch{flatMode();}
+    try{await activeTray.toss(state.dice,state.held);}catch{flatMode();}
     if(receipt!==rollGeneration||!state)return;
     shuffling=false;motion=null;
-  }else if(!reduce.matches){
+  }else{
     sound.impact(.58);
     dice.forEach(({b},i)=>{
       if(state.held[i])return;

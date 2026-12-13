@@ -20,17 +20,12 @@ function savedLevel(channel,fallback){
   return fallback;
 }
 
-export function lodgeSound(onWaiting=()=>{}){
+export function lodgeSound(){
   let sfx=preference("sfx",true), music=preference("music",sfx), muted=preference("muted",false);
   const enabled=()=>!muted&&(sfx||music);
   const levels={sfx:savedLevel("sfx",75),music:savedLevel("music",60)};
   let ctx, effects, background, bank, loadingDice, track, pending, room;
-  let away=document.hidden, retryTimer, hintTimer;
-  function playbackStatus(){
-    clearTimeout(hintTimer);
-    if(!room||away||!enabled()||ctx?.state==="running")onWaiting(false);
-    else hintTimer=setTimeout(()=>onWaiting(true),800);
-  }
+  let away=document.hidden, retryTimer;
   function set(value){
     muted=!value;
     if(value&&!sfx&&!music)sfx=music=true;
@@ -51,7 +46,6 @@ export function lodgeSound(onWaiting=()=>{}){
     applyLevels();
     if(enabled())prepare();
     else syncTrack();
-    playbackStatus();
   }
   function applyLevels(){
     if(!ctx)return;
@@ -115,7 +109,6 @@ export function lodgeSound(onWaiting=()=>{}){
     if(room===id)return;
     room=id;
     syncTrack();
-    if(ctx)playbackStatus();
   }
   function prepare(){
     if(!enabled()||away)return;
@@ -124,8 +117,6 @@ export function lodgeSound(onWaiting=()=>{}){
         const Audio=window.AudioContext||window.webkitAudioContext;
         if(!Audio)return;
         ctx=new Audio({latencyHint:"interactive"});
-        ctx.onstatechange=playbackStatus;
-        playbackStatus();
         effects=ctx.createGain();effects.gain.value=0;effects.connect(ctx.destination);
         background=ctx.createGain();background.gain.value=0;background.connect(ctx.destination);
         applyLevels();
@@ -142,7 +133,6 @@ export function lodgeSound(onWaiting=()=>{}){
     away=hidden;
     if(away)ctx?.suspend().catch(()=>{});
     else if(room)prepare();
-    if(ctx)playbackStatus();
   }
   document.addEventListener("visibilitychange",()=>visibility(document.hidden));
   window.addEventListener("pagehide",()=>visibility(true));

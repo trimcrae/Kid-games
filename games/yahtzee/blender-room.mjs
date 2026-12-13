@@ -49,6 +49,7 @@ uniform bool walnut;
   uniform sampler2D motionMap;
   uniform vec4 motionRect;
   uniform bool throwing;
+  uniform bool recorded;
 #endif
 uniform vec3 roomLights[5];
 float grain(vec2 v) {
@@ -103,6 +104,17 @@ void main(){
     // stays fixed as the game resizes and sets asymmetric view offsets.
     // Blender's horizontal aperture is 36 mm at 20 mm, with a 6:5 frame.
     vec2 uv=lens/vec2(1.8,1.5);
+    float coverage=1.;
+    if(recorded){
+      // The hardware-decoded film sits behind this canvas. Cut only the
+      // upper room out of the projection, leaving the rail, shadows and
+      // airborne dice in the normal depth pass. Feather into the still.
+      vec2 xy=(uv+.5-motionRect.xy)/motionRect.zw;
+      vec2 edge=smoothstep(vec2(0.),vec2(.045,.04),xy)
+               *smoothstep(vec2(0.),vec2(.045,.16),1.-xy);
+      coverage-=edge.x*edge.y;
+      if(coverage<=0.){gl_FragColor=vec4(0.);return;}
+    }
     vec3 surface=texture2D(salonMap,uv+.5).rgb;
     // Airborne dice can pass in front of the hearth. During a throw the
     // room itself carries the animation so the dice occlude it in depth.
@@ -122,7 +134,7 @@ void main(){
     float edgeFade=smoothstep(.415,.50,max(abs(uv.x),abs(uv.y)));
     surface=mix(surface,vec3(.003,.005,.009),edgeFade);
     // Blender already applied its AgX display transform. Only encode sRGB.
-    gl_FragColor=vec4(surface,1.);
+    gl_FragColor=vec4(surface,coverage);
   #else
   vec3 n=normalize(vRoomN);
   float detail=1.;
@@ -185,6 +197,7 @@ void main(){
   #include <tonemapping_fragment>
   #endif
   #include <colorspace_fragment>
+  gl_FragColor.rgb*=gl_FragColor.a;
 }
 `;
 function roomMaterial(row,lighting){
@@ -255,6 +268,7 @@ export async function readBlenderRoom(id){
     lighting.motionMap={value:null};
     lighting.motionRect={value:new T.Vector4()};
     lighting.throwing={value:false};
+    lighting.recorded={value:false};
     group.userData.lighting=lighting;
     const combined=new T.Mesh(batchRoom(header.meshes,buf,base),roomMaterial(header.meshes[0],lighting));
     combined.name="Cycles projection: "+id;
@@ -281,11 +295,13 @@ export async function readBlenderRoom(id){
 }
 // Upload at most once per ambient frame. At rest the canvas composites
 // directly in the browser, with no texture uploads or WebGL redraws.
-export function projectMotion(group,motion){
+export function projectMotion(group,motion,rolling){
   const data=group.userData,lighting=data.lighting;
   if(!lighting)return;
-  lighting.throwing.value=!!motion;
-  if(!motion||data.motionRevision===motion.revision)return;
+  lighting.recorded.value=!!motion?.recorded;
+  lighting.throwing.value=!!motion&&rolling&&!motion.recorded;
+  if(motion)lighting.motionRect.value.fromArray(motion.uv);
+  if(!lighting.throwing.value||data.motionRevision===motion.revision)return;
   const {layer}=motion;
   let map=lighting.motionMap.value;
   if(!map||data.motionWidth!==layer.width||data.motionHeight!==layer.height){
@@ -295,7 +311,6 @@ export function projectMotion(group,motion){
     map.generateMipmaps=false;
     map.minFilter=T.LinearFilter;
     data.motionWidth=layer.width;data.motionHeight=layer.height;
-    lighting.motionRect.value.fromArray(motion.uv);
   }
   data.motionRevision=motion.revision;
   map.needsUpdate=true;

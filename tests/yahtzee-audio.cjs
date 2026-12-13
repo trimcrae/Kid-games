@@ -127,11 +127,14 @@ browserTest('Recorded impacts, room music on reload, independent switches and sa
   await switches(true,true,true);
   await levels(70,65);
   await page.waitForFunction(()=>Boolean(audioLog.output),null,{timeout:10000});
+  // Turn guidance must stay free of audio prompts even when autoplay is blocked.
+  assert.doesNotMatch(await page.locator('#tip').textContent(),/start (sound|audio)/i);
   try{
     // resume() can complete after the room and the audio context are ready.
     await page.waitForFunction(()=>audioLog.output.context.state==='running',null,{timeout:1500});
   }catch(error){
     if(error.name!=='TimeoutError')throw error;
+    assert.doesNotMatch(await page.locator('#tip').innerText(),/start (sound|audio)/i);
     // Some browsers require another gesture. Touch empty felt, never a die.
     const box=await page.locator('#stage').boundingBox();
     await page.touchscreen.tap(box.x+box.width/2,box.y+10);

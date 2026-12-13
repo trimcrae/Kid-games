@@ -9,53 +9,86 @@ const { resolve, sep, extname } = require('node:path');
 const assert = require('node:assert/strict');
 
 const root=resolve(__dirname,'..');
-const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml'};
+const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.mp4':'video/mp4'};
 const server=createServer((req,res)=>{
   try {
     const url=new URL(req.url,'http://localhost');
     const f=resolve(root,'.'+decodeURIComponent(url.pathname)+(url.pathname.endsWith('/')?'index.html':''));
     if(!f.startsWith(root+sep)||!statSync(f).isFile())throw Error('not found');
     res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream');
+    if(extname(f)==='.mp4'){
+      // WebKit probes the first two bytes before requesting the movie.
+      const {size}=statSync(f);
+      res.setHeader('Accept-Ranges','bytes');
+      const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
+      if(range){
+        const start=Number(range[1]),end=range[2]?Math.min(Number(range[2]),size-1):size-1;
+        if(start>end)return res.writeHead(416,{'Content-Range':'bytes */'+size}).end();
+        res.writeHead(206,{'Content-Range':`bytes ${start}-${end}/${size}`,'Content-Length':end-start+1});
+        return createReadStream(f,{start,end}).pipe(res);
+      }
+      res.setHeader('Content-Length',size);
+    }
     createReadStream(f).pipe(res);
   } catch {res.statusCode=404;res.end();}
 });
 function isProblem(a){return a.status()>=400 && /\/games\/yahtzee\//.test(a.url());}
 async function checkParlorMotion(page,mode){
   const changed=await page.evaluate(async()=>{
-    // The animation canvas covers (230,80)–(970,440) in the room artwork.
-    // Compare two painted frames of each area, never an empty loading frame.
+    // Both sources cover (230,80)–(970,440) in the original artwork.
+    const sample=document.createElement('canvas');
+    sample.width=740;sample.height=360;
+    const ctx=sample.getContext('2d',{willReadFrequently:true});
     const areas={snow:[790,210,86,108],fire:[552,364,96,54]};
-    const first={},moved={};
+    const visible=el=>el?.clientWidth&&el.clientHeight&&getComputedStyle(el).visibility==='visible'&&getComputedStyle(el).opacity==='1';
+    let source,first={},moved={},lastTime;
     const start=performance.now();
     while(performance.now()-start<12000){
       await new Promise(resolve=>setTimeout(resolve,125));
-      const layer=document.querySelector('#stage canvas.room-motion[data-room="christmas"]');
-      if(!layer||!layer.clientWidth||getComputedStyle(layer).visibility!=='visible')continue;
-      const ctx=layer.getContext('2d'),sx=layer.width/740,sy=layer.height/360;
+      const canvas=document.querySelector('#stage canvas.room-motion[data-room="christmas"]');
+      const film=document.querySelector('#stage video.room-film[data-room="christmas"]');
+      const playing=film&&!film.paused&&!film.ended&&!film.error&&film.readyState>=film.HAVE_FUTURE_DATA;
+      const layer=playing?film:canvas;
+      if(!visible(layer))continue;
+      if(playing){
+        if(!film.videoWidth||!film.videoHeight||getComputedStyle(canvas).opacity!=='0')continue;
+        if(film.playbackRate!==1||film.controls||!film.playsInline||!film.muted||!film.loop)
+          throw Error('Expected a silent, looping, inline Christmas film at normal speed without controls');
+      }else{
+        // Give an in-flight autoplay request time to replace the live canvas.
+        if(visible(film)||(film&&!film.error&&performance.now()-start<2000))continue;
+      }
+      // A handoff from the transparent animation to the opaque film is
+      // not motion. Both comparisons must use the same visible source.
+      if(layer!==source){
+        source=layer;first={};moved={};lastTime=undefined;
+      }
+      if(playing&&film.currentTime===lastTime)continue;
+      if(playing)lastTime=film.currentTime;
+      ctx.clearRect(0,0,740,360);
+      ctx.drawImage(layer,0,0,740,360);
       for(const [name,[x,y,w,h]] of Object.entries(areas)){
-        const pixels=ctx.getImageData((x-230)*sx,(y-80)*sy,w*sx,h*sy).data;
+        const pixels=ctx.getImageData(x-230,y-80,w,h).data;
         const prev=first[name];
-        if(!pixels.some((v,i)=>i%4===3&&v>120))continue;
-        if(prev?.layer!==layer||prev.pixels.length!==pixels.length){
-          moved[name]=false;
-          first[name]={layer,pixels};
-          continue;
-        }
+        // Some decoders return opaque black before the first actual frame.
+        if(!pixels.some((v,i)=>i%4===1&&v>65&&pixels[i+2]>120))continue;
+        if(!prev){first[name]=pixels;continue;}
         // Flames change color even where the sprite stays opaque. Compare
         // visible green intensity, which is bright in both flames and snow.
         let changes=0;
         for(let i=0;i<pixels.length;i+=4){
-          const delta=pixels[i+1]*pixels[i+3]-prev.pixels[i+1]*prev.pixels[i+3];
+          const delta=pixels[i+1]*pixels[i+3]-prev[i+1]*prev[i+3];
           if(Math.abs(delta)>20*255)changes++;
         }
         if(changes>10)moved[name]=true;
       }
       if(moved.snow&&moved.fire)break;
     }
-    return moved;
+    return {...moved,source:source?.tagName};
   });
   assert.ok(changed.snow,mode+' Christmas window snow stayed blank or frozen');
   assert.ok(changed.fire,mode+' Christmas fireplace stayed blank or frozen');
+  console.log(mode+' Christmas fire and snow moved on '+changed.source);
 }
 async function proof(page,path){
   // An artifact is useful for visual review, but a screenshot waiting for a
@@ -108,7 +141,7 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('script[src$="aurora.mjs?v=20261213-carols1"]').count())break;
+          if(await page.locator('script[src$="aurora.mjs?v=20261213-audio3"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
@@ -129,6 +162,7 @@ async function proof(page,path){
       if(!overlay)await page.locator('#stage[data-webgl][data-look=christmas]').waitFor({state:'visible',timeout:15000});
       await page.locator('#stage canvas.room-motion[data-room="christmas"]').waitFor({state:'visible',timeout:15000});
       if(mobile)await checkParlorMotion(page,mode);
+      else assert.equal(await page.locator('#stage video.room-film').count(),0,'Desktop should not load the phone recording');
       if(mode==='fallback')assert.equal(await page.locator('#scene').isVisible(),false);
       await page.locator('#settings-open').click();
       const roomPicker=page.locator('#room-choice'),skinLabel=page.locator('#skin-current');
