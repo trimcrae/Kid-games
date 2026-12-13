@@ -89,3 +89,36 @@ Source, export script, and the play-area coordinate contract are in
 `art/blender/`. Each `art/rooms/*.room.gz` is a lazy-loaded Blender mesh
 export; stream-decompressed at runtime, no other room payload is fetched
 until selected. See the authoring README for generating the editable .blend.
+
+### Game box and lamplit library (studio1)
+
+The lobby combines hand-lettered vector type, a tile of procedural wool,
+and five lacquered dice rendered on transparency in Blender Cycles.
+The checked-in render script is `art/blender/title_dice.py`. Its header
+includes the full-resolution render and WebP conversion commands. Nunito
+is bundled as a Latin variable-font subset under the SIL Open Font License
+in `art/Nunito-OFL.txt`.
+
+The Walnut Room now has an exterior view built in layers behind the sash,
+pleated lamps, brass inlay, curtains, books, plants, and a side table.
+Rebuild its geometry as described in `art/blender/README.md`, then run
+this from `art/blender` whenever the model, lights or camera aim change.
+
+```sh
+blender -b -t 2 --python bake_walnut.py -- ../rooms/walnut-light.webp
+```
+
+The lightmap records diffuse lighting from the gameplay camera with extra
+room for different aspect ratios. The shader samples it on the 3D objects
+and uses procedural lighting if unavailable. Felt, grain, reflections, the
+gold border and moving dice shadows are shaded at runtime. The same camera
+and collision geometry are used in flight and at rest.
+
+The options carousel uses `art/tables.webp`, seven frames captured directly
+from WebGL in room menu order. Regenerate it after reordering the rooms or
+changing their appearance. With the test dependencies installed and a local
+static server running from the repository root, run the following there.
+
+```sh
+CHROMIUM_PATH=/usr/bin/chromium node tools/yahtzee-previews.cjs http://localhost:3000/
+```

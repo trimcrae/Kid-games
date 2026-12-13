@@ -1,6 +1,6 @@
 import {categories,startGame,roll,choices,total,score,loadGame} from "./rules.mjs";
 import {lodgeSound} from "./sound.mjs?v=20261212-lodge1";
-import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-stages1";
+import {runDice,prewarm,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-studio1";
 
 import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
 
@@ -30,7 +30,10 @@ function showLook(id,skin){
 }
 function syncLook(repaint=true){
   const skin=skinForRoom(roomId);
-  roomChoice.value=roomId;skinId=skin.id;skinLabel.textContent=skin.label;
+  roomChoice.value=roomId;
+  by("chosen-room").textContent=roomChoice.selectedOptions[0].text;
+  by("preview").style.backgroundPositionY=(100*roomChoice.selectedIndex/(roomChoice.length-1))+"%";
+  skinId=skin.id;skinLabel.textContent=skin.label;
   if(!tray){
     showLook(roomId,skinId);
     if(repaint&&!game.hidden)drawTray();
@@ -42,6 +45,13 @@ function keepRoom(id){
 }
 
 fillLooks(roomChoice,ROOM_OPTIONS);
+function stepRoom(direction){
+  if(roomChoice.disabled)return;
+  roomChoice.selectedIndex=(roomChoice.selectedIndex+direction+roomChoice.length)%roomChoice.length;
+  roomChoice.dispatchEvent(new Event("change"));
+}
+by("previous-room").addEventListener("click",()=>stepRoom(-1));
+by("next-room").addEventListener("click",()=>stepRoom(1));
 roomChoice.addEventListener("change",()=>{if(shuffling){roomChoice.value=roomId;return;} roomId=roomChoice.value;save(roomKey,roomId);syncLook(!settings.open);});
 function clearCheer(){clearTimeout(cheerTimer);by("cheer").hidden=true;}
 function cheer(){
@@ -57,7 +67,7 @@ function syncMotion(){
   motionButton.textContent=reduced()?"Animation: Reduced":"Animation: Full";
   motionButton.setAttribute("aria-pressed",String(!reduced()));
   stage.dataset.motion=reduced()?"reduced":"full";
-  by("rolling").dataset.motion=stage.dataset.motion;
+  document.body.dataset.motion=stage.dataset.motion;
 }
 syncMotion();
 motionButton.addEventListener("click",()=>{save(preference,reduced()?"full":"reduced");syncMotion();});
@@ -65,9 +75,15 @@ scoreOpen.addEventListener("click",()=>{if(!shuffling)sheet.showModal();});
 by("end-score").addEventListener("click",()=>sheet.showModal());
 by("score-close").addEventListener("click",()=>sheet.close());
 settingsOpen.addEventListener("click",()=>settings.showModal());
+by("select-room").addEventListener("click",()=>{
+  settings.showModal();
+  roomChoice.focus();
+});
+by("edit").addEventListener("click",()=>by("players").showModal());
+by("help").addEventListener("click",()=>by("instructions").showModal());
 by("settings-close").addEventListener("click",()=>settings.close());
 settings.addEventListener("close",()=>tray?.setTheme(roomId,skinId));
-for(const dialog of [sheet,settings]){
+for(const dialog of document.querySelectorAll("dialog")){
   dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
 }
 function diceTile(cube){
@@ -77,11 +93,16 @@ function diceTile(cube){
     [...cube.children[i].children].forEach((pip,n)=>pip.classList.toggle("on",patterns[number].includes(n+1)));
   };
 }
+const previewFaces=diceTile(by("score-dice"));
 function setSoundLabel(){
+  const quick=by("quick-sound");
+  quick.setAttribute("aria-pressed", String(sound.enabled));
+  quick.title=sound.enabled?"Mute sound":"Enable sound";
   soundButton.textContent=sound.enabled?"Sound on":"Sound off";
   soundButton.setAttribute("aria-pressed",String(sound.enabled));
 }
 setSoundLabel();soundButton.addEventListener("click",()=>{sound.set(!sound.enabled);setSoundLabel();sound.lock(true);});
+by("quick-sound").addEventListener("click",()=>soundButton.click());
 function releaseStage(){
   if(stageReady)return;
   stageReady=true;
@@ -89,12 +110,12 @@ function releaseStage(){
   delete document.body.dataset.roomLoading;
   stage.setAttribute("aria-busy","false");
   render();
+  if(state&&document.activeElement===document.body&&!rollButton.disabled)rollButton.focus({preventScroll:true});
 }
 function flatMode(){
   tray=null;canvas.hidden=true;delete stage.dataset.webgl;
   showLook(roomId,skinId);
-  releaseStage();
-  drawTray();
+  if(stageReady)drawTray();else releaseStage();
 }
 function loadTray(){
   if(trayLoading||tray)return;
@@ -102,22 +123,25 @@ function loadTray(){
   if(typeof ResizeObserver!=="function"){flatMode();return;}
   // Prefer a brief neutral loading state to showing the legacy tray and
   // replacing it on every cold reload. Slow or offline loads still fail open.
-  startupTimer=setTimeout(()=>{if(tray)tray.revealFallback();else flatMode();},9000);
-  import("./aurora-tray.mjs?v=20261213-clear1").then(({makeTray})=>{
+  startupTimer=setTimeout(flatMode,9000);
+  import("./aurora-tray.mjs?v=20261213-studio1").then(({makeTray})=>{
     if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
       try{
         tray=makeTray({canvas,stage,onHold:hold,onImpact:sound.impact,onFailure:flatMode,onLook:showLook,onRoomError:keepRoom,onReady:releaseStage});
+        // The renderer may take time to initialize on software GPUs. Give
+        // the room download its own deadline once the request is in flight.
+        clearTimeout(startupTimer);
+        startupTimer=setTimeout(()=>tray?.revealFallback(),9000);
         tray.setTheme(roomId,skinId);
-        if(state&&!shuffling)drawTray();
       }catch{flatMode();}
     };
     if(!shuffling)mountTray();
   }).catch(flatMode);
 }
 function drawTray(){
-  if(!state||state.handoff||done()||by("rolling").hidden||shuffling)return;
+  if(!state||!stageReady||state.handoff||done()||by("rolling").hidden||shuffling)return;
   const overlay=composited();
   tray?.settle(state.dice,state.held,settledPose,overlay);
   if(overlay)renderPhoneRest({layer,stage,tray,values:state.dice,held:state.held,final:settledPose});
@@ -150,7 +174,6 @@ for(let i=0;i<5;i++){
   b.type="button";b.className="die";b.dataset.slot=String(i);face.className="cube";label.className="held-label";
   face.setAttribute("aria-hidden","true");
   b.style.setProperty("--i",String(i));const paint=diceTile(face);
-  [i+1,3,6,4,2,5].forEach(paint);
   b.append(face,label);by("dice").append(b);dice.push({b,paint,label});
   b.addEventListener("click",()=>hold(i));
 }
@@ -178,7 +201,8 @@ for(const [key,name,detail] of categories){
 function names(){
   const target=by("names"), kept=[...target.querySelectorAll("input")].map(x=>x.value);
   target.replaceChildren();
-  const n=Number(by("count").value);
+  const n=Number(setup.elements.players.value);
+  by("edit").querySelector("span").textContent=n===1?"Player name":"Player names";
   for(let i=0;i<n;i++){
     const label=document.createElement("label"),input=document.createElement("input");
     label.textContent="Player "+(i+1)+" name"; input.maxLength=24; input.autocomplete="off";
@@ -189,6 +213,7 @@ function names(){
 function done(){return state.turns===13*state.players.length;}
 function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
+  document.body.classList.toggle("at-entrance",!state);
   by("lobby").hidden=Boolean(state); game.hidden=!state;
   by("restart").hidden=!state;
   if(!state){layer.replaceChildren();delete stage.dataset.phoneDice;return;}
@@ -203,26 +228,37 @@ function render(message=""){
   by("round").textContent=end?"13 rounds complete":"Round "+round+" of 13";
   by("turn").textContent=end?(outcome.length===1?"Final score: "+high:winners.length>1?"Tie: "+winners.join(", "):winners[0]+" wins!"):wait?"Pass to "+player.name:player.name==="You"?"Your turn":player.name+"'s turn";
   by("rolling").hidden=wait||end;by("intermission").hidden=!wait&&!end;pass.hidden=!wait||end;by("again").hidden=!end;by("end-score").hidden=!end;
-  by("intermission-title").textContent=end?"Round complete · "+high+" points":"Pass & play";
+  by("intermission-title").textContent=end
+    ?outcome.length===1?"Personal best · "+best+" points":"Top score · "+high+" points"
+    :"Pass & play";
   rollButton.disabled=!stageReady||end||wait||shuffling||state.rolls===3||state.held.every(Boolean);
   rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
-  scoreOpen.disabled=shuffling;roomChoice.disabled=shuffling;
+  scoreOpen.disabled=shuffling;
+  roomChoice.disabled=by("next-room").disabled=by("previous-room").disabled=shuffling;
   const scoreNow=ready&&(state.rolls>=3||state.held.every(Boolean));
   scoreOpen.classList.toggle("primed",scoreNow);
-  scoreOpen.textContent=scoreNow?"Score this roll ↗":"Scorecard ↗";
+  scoreOpen.textContent=scoreNow?"Score this roll":"Scorecard";
   rounds.forEach((bar,i)=>{
     bar.classList.toggle("done",end||i<round-1);
     bar.classList.toggle("current",!end&&i===round-1);
   });
   const left=3-state.rolls;
-  by("score-hint").textContent=shuffling?"Dice are rolling":ready?"Choose a score to end your turn":"Roll to preview points";
+  by("score-player").textContent=player.name+" · Round "+round+" of 13";
+  by("score-dice").hidden=!ready;
+  if(ready){
+    state.dice.forEach(previewFaces);
+    by("score-dice").setAttribute("aria-label","Rolled "+state.dice.join(", "));
+  }
+  by("score-hint").textContent=end?"Final standings below":ready?"Choose a score to end your turn":"Roll to preview points";
   by("dice-info").textContent=shuffling?(motion?.waiting?"Setting up the roll":"Dice in motion"):state.held.filter(Boolean).length+" held · "+left+" "+(left===1?"roll":"rolls")+" left";
   by("live-total").textContent=end?high:total(player).total;
   by("restart").disabled=shuffling;
   if(wait||end)layer.replaceChildren();else if(!shuffling)drawTray();
   dice.forEach(({b,paint,label},i)=>{
     const n=(shuffling&&motion?motion.previous:state.dice)[i], held=state.held[i];
-    b.dataset.face=String(n);[n||i+1,n%6+1,(n+1)%6+1,6,5,3].forEach(paint);label.textContent=held?"Release "+n:!n||shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold "+n;
+    b.dataset.face=String(n);
+    paint(n,0);
+    label.textContent=held?(state.rolls===3?"Held":"Release"):!n||shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold";
     b.disabled=!ready||state.rolls>=3;
     b.setAttribute("aria-pressed",String(held));
     b.setAttribute("aria-label","Die "+(i+1)+": "+(n||"not rolled")+(held?", held":""));
@@ -235,7 +271,8 @@ function render(message=""){
     b.setAttribute("aria-label",name+(filled?", scored "+value.textContent:legal?", score "+value.textContent:""));
   }
   const subtotal=total(player);
-  by("upper-status").textContent="Number subtotal: "+subtotal.upper+" / 63 · 35-point bonus "+(subtotal.upperBonus?"earned":"at 63");
+  by("bonus").value=subtotal.upper;
+  by("upper-status").textContent=subtotal.upper+" / 63 · "+(subtotal.upperBonus?"35-point bonus earned!":"Earn 35 bonus points at 63");
   by("extra-status").textContent="Extra Yahtzee bonus: "+player.extras+" points.";
   by("totals").replaceChildren(...outcome.map((p,i)=>{
     const li=document.createElement("li"), who=document.createElement("span"), points=document.createElement("strong");
@@ -253,7 +290,7 @@ setup.addEventListener("submit",e=>{
   e.preventDefault();
   const fields=[...by("names").querySelectorAll("input")];
   settledPose=null;state=startGame(fields.map(input=>input.value.trim()||input.placeholder));
-  sound.prepare(); persist();render();loadTray();rollButton.focus();
+  sound.prepare(); persist();render();loadTray();if(stageReady)rollButton.focus();
 });
 by("count").addEventListener("change",names);
 rollButton.addEventListener("click",async ()=>{
@@ -300,10 +337,12 @@ pass.addEventListener("click",()=>{if(state.handoff){state.handoff=false;persist
 function beginAgain(){
   if(!state||shuffling)return;
   if(!done()&&state.turns+state.rolls>0&&!window.confirm("Start over? The game in progress will be cleared."))return;
-  by("count").value=String(state.players.length);
+  setup.elements.players.value=String(state.players.length);
   names(); [...by("names").querySelectorAll("input")].forEach((e,i)=>{e.value=state.players[i].name;});
   if(settings.open)settings.close();
-  rollGeneration++;settledPose=null;state=null;drop(slot);render();by("count").focus();
+  rollGeneration++;settledPose=null;state=null;drop(slot);render();setup.querySelector(":checked").focus();
 }
 by("restart").addEventListener("click",beginAgain);by("again").addEventListener("click",beginAgain);
-names();syncLook();render();loadTray();prewarm();
+names();syncLook();render();
+if(state)loadTray();
+prewarm();

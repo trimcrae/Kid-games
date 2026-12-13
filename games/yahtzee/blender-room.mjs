@@ -1,26 +1,12 @@
 import * as T from "../../house-test/vendor/three.module.min.js";
 
-const kinds={wood:1,stone:2,cloth:3,metal:4};
+const kinds={wood:1,stone:2,cloth:3,metal:4,glass:5};
 const roomIds=new Set(["walnut","pokemon","minecraft","cyberpunk","tron","christmas","hogwarts"]);
-const materialNoise=`
-float roomHash(vec3 p) {
-  p=fract(p*.3183099+vec3(.137,.421,.683));
-  p*=17.;
-  return fract(p.x*p.y*p.z*(p.x+p.y+p.z));
-}
-float roomNoise(vec3 p) {
-  vec3 n=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(mix(roomHash(n),roomHash(n+vec3(1,0,0)),f.x),
-    mix(roomHash(n+vec3(0,1,0)),roomHash(n+vec3(1,1,0)),f.x),f.y),
-    mix(mix(roomHash(n+vec3(0,0,1)),roomHash(n+vec3(1,0,1)),f.x),
-    mix(roomHash(n+vec3(0,1,1)),roomHash(n+vec3(1,1,1)),f.x),f.y),f.z);
-}
-`;
 const vertex=`
 varying vec3 vRoomP;
 varying vec3 vRoomN;
 varying vec3 vRoomLight;
-varying float vRoomDepth;
+varying vec3 vRoomView;
 uniform vec3 roomLights[5];
 uniform vec3 roomPower[5];
 uniform vec3 keyTint;
@@ -38,7 +24,7 @@ void main(){
   }
   vRoomLight=color;
   vec4 mv=modelViewMatrix*vec4(p,1.);
-  vRoomDepth=-mv.z;
+  vRoomView=mv.xyz;
   gl_Position=projectionMatrix*mv;
 }
 `;
@@ -46,45 +32,160 @@ const fragment=`
 varying vec3 vRoomP;
 varying vec3 vRoomN;
 varying vec3 vRoomLight;
-varying float vRoomDepth;
+varying vec3 vRoomView;
 uniform vec3 roomColor;
 uniform vec3 hazeColor;
 uniform float roomEmission;
 uniform float roomKind;
-${materialNoise}
+uniform float metalness;
+uniform bool walnut;
+#ifdef LIGHTMAP
+  uniform sampler2D diffuseMap;
+#endif
+uniform vec3 roomLights[5];
+float grain(vec2 v) {
+  vec3 p=fract(v.xyx*vec3(.1031,.1030,.0973));
+  p+=dot(p,p.yzx+33.33);
+  return fract((p.x+p.y)*p.z);
+}
+float roomNoise(vec3 p){
+  vec2 uv=p.xz+p.y*vec2(.55,1.);
+  vec2 n=floor(uv),f=fract(uv);
+  f=f*f*(3.-2.*f);
+  return mix(mix(grain(n),grain(n+vec2(1,0)),f.x),
+             mix(grain(n+vec2(0,1)),grain(n+vec2(1,1)),f.x),f.y);
+}
+
+// Distance from the elliptical-cornered play boundary, in world units.
+float border(vec2 p) {
+  vec2 q=(abs(p)-vec2(5.2326,2.11575))/vec2(.8892,1.209);
+  return 1.-(length(max(q,0.))+min(max(q.x,q.y),0.));
+}
+float gilt(float dist,float width,float aa){
+  return 1.-smoothstep(width-aa,width+aa,abs(dist));
+}
+vec3 playingBed(vec2 p,float edge){
+  // Velvet nap, with a brighter pile under the overhead softbox.
+  float fiber=grain(floor(p*183.));
+  float fleck=roomNoise(vec3(p*4.,0.));
+  vec2 pool=p/vec2(5.55,3.95);
+  float brightness=.36+.91*exp(-dot(pool,pool));
+  float shadow=.29+.71*smoothstep(0.,.42,edge);
+  vec3 wool=roomColor*(.82+.22*fiber+.14*fleck)*brightness*shadow;
+  if(!walnut)return wool;
+  // Twin rules, interrupted by lozenges at each midpoint.
+  float along=abs(p.x)>5.1?abs(p.y)*.83:abs(p.x);
+  // Bring the front stripe forward in the composition, clearing the rail.
+  float d=abs(border(vec2(p.x,p.y*1.05+.145))-.32);
+  float aa=max(.004,.58*fwidth(edge));
+  float lines=gilt(d-.047,.012,aa)*smoothstep(.27,.34,along);
+  float diamond=d+along*.57;
+  float leaf=max(gilt(diamond-.148,.018,aa),gilt(diamond,.068,aa));
+  float dotMark=gilt(length(vec2(along-.36,d)),.039,aa);
+  return mix(wool,vec3(.49,.30,.084)*shadow,max(max(lines,dotMark),leaf)*.83);
+}
+
 void main(){
   vec3 pt=vRoomP;
+  vec3 n=normalize(vRoomN);
+  float depth=-vRoomView.z;
+  vec2 lens=vRoomView.xy/depth;
   float detail=1.;
   float fade=1.-smoothstep(.017,.075,max(length(dFdx(pt)),length(dFdy(pt))));
-  if(roomKind>.5&&roomKind<1.5){
+  if(roomKind==1.){
     vec3 q=pt*vec3(.80,9.0,9.8);
     float flow=roomNoise(q);
     float line=roomNoise((pt+vec3(0.,flow*.095,flow*.125))*vec3(2.,23.,42.));
-    detail=.78+flow*.34+(line-.5)*.19*fade;
-  }else if(roomKind>1.5&&roomKind<2.5){
+    detail=.68+flow*.52+(line-.5)*.42*fade;
+  }else if(roomKind==2.){
     detail=.84+roomNoise(pt*3.0)*.34;
-  }else if(roomKind>2.5&&roomKind<3.5){
+  }else if(roomKind==3.){
     detail=.95+.09*roomNoise(pt*.96)+sin(pt.x*147.)*sin((pt.z+pt.y)*172.)*.037*fade;
-  }else if(roomKind>3.5){
+  }else if(roomKind==4.){
     detail=.86+.27*roomNoise(pt*vec3(1.,19.,12.));
   }
-  vec3 local=roomColor*detail*(vRoomLight+vec3(roomEmission));
-  float f=smoothstep(12.,56.,vRoomDepth);
-  gl_FragColor=vec4(mix(local,hazeColor,f*.38),1.);
+  vec3 light=vRoomLight*(walnut?.48:.79);
+  #ifdef LIGHTMAP
+    // Same angle as the bake, irrespective of the current asymmetric
+    // projection, roll overscan or aspect ratio. Fade at overscan edges.
+    vec2 uv=lens/vec2(1.8,1.2);
+    float offAxis=smoothstep(.45,.50,max(abs(uv.x),abs(uv.y)));
+    vec3 bake=texture2D(diffuseMap,uv+.5).rgb;
+    light=mix(bake*2.85+.095*vRoomLight,light*.22,offAxis);
+  #endif
+  float edge=border(pt.xz);
+  bool bed=abs(pt.y+.01)<.002&&edge>-.08;
+  vec3 base=bed?playingBed(pt.xz,edge):roomColor*detail;
+  vec3 local=base*(light+vec3(roomEmission));
+  if(walnut){
+    if(roomKind==5.){
+      local=base*(1.+roomEmission);
+      if(pt.z<-10.2){
+        vec2 moon=pt.xy-vec2(1.12,2.52);
+        local+=vec3(.10,.23,.44)*exp(-1.3*dot(moon,moon));
+      }else{
+        // Soft falloff between the pleats and across the lamp shade.
+        local*=.28+.68*max(0.,n.z);
+      }
+    }
+    // Camera-facing optical glow centered on the four lamp shades.
+    if(depth>19.&&lens.y>-.015){
+      // Left and right lamp pairs are mirror images about x=0.
+      vec2 halfRoom=vec2(-abs(lens.x),lens.y);
+      for(int i=0;i<2;i++){
+        vec3 lamp=(viewMatrix*vec4(roomLights[i],1.)).xyz;
+        vec2 delta=halfRoom*(-lamp.z)-lamp.xy;
+        float distance2=dot(delta,delta);
+        local+=vec3(.43,.15,.032)*exp(-1.25*distance2);
+        local+=vec3(.061,.021,.003)*exp(-.23*distance2);
+      }
+      if(lens.y>.33){
+        vec3 lamp=(viewMatrix*vec4(0.,8.5,-3.,1.)).xyz;
+        vec2 delta=lens*(-lamp.z)-lamp.xy;
+        local+=vec3(.18,.074,.013)*exp(-.29*dot(delta,delta));
+      }
+    }
+  }
+  if(!bed&&(metalness>0.||roomKind==1.)){
+    vec3 ref=reflect(normalize(pt-cameraPosition),n);
+    float key=pow(max(0.,dot(ref,normalize(vec3(-.27,.65,-.72)))),18.);
+    float edgeLight=pow(max(0.,1.-abs(dot(n,normalize(pt-cameraPosition)))),4.);
+    vec3 finish=mix(vec3(.045,.032,.019),roomColor*2.6,metalness);
+    local+=finish*(key+.42*edgeLight)*min(1.,light.r);
+  }
+  float f=smoothstep(17.,48.,depth);
+  gl_FragColor=vec4(mix(local,hazeColor,f*.23),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `;
 function roomMaterial(row,lighting){
   return new T.ShaderMaterial({
+    defines:lighting.diffuseMap?{LIGHTMAP:1}:{},
     vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
     uniforms:{...lighting,roomColor:{value:new T.Color(row.color)},roomKind:{value:kinds[row.kind]??0},
-      roomEmission:{value:row.emission}}
+      metalness:{value:row.metalness},roomEmission:{value:row.emission}}
   });
+}
+async function loadLightmap(){
+  const path=new URL("art/rooms/walnut-light.webp?v=20261213-studio1",import.meta.url);
+  const texture=new T.TextureLoader().loadAsync(path.href);
+  let timeout;
+  try{
+    const map=await Promise.race([texture,new Promise(resolve=>{
+      timeout=setTimeout(()=>resolve(null),2600);
+    })]);
+    if(map)map.colorSpace=T.SRGBColorSpace;
+    return map;
+  }catch{return null;}
+  finally{clearTimeout(timeout);}
 }
 export async function readBlenderRoom(id){
   if(!roomIds.has(id)||typeof DecompressionStream!=="function")throw Error("Blender room format unavailable.");
-  const response=await fetch(new URL(`art/rooms/${id}.room.gz?v=20261213-blender1`,import.meta.url),{credentials:"same-origin"});
+  // The optional bake decodes in parallel with the mesh. Missing or slow
+  // artwork keeps the procedural room lighting and does not stall a roll.
+  const bake=id==="walnut"?loadLightmap():null;
+  const response=await fetch(new URL(`art/rooms/${id}.room.gz?v=20261213-studio1`,import.meta.url),{credentials:"same-origin"});
   if(!response.ok||!response.body)throw Error("Blender room could not load.");
   const buf=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   const size=new DataView(buf).getUint32(0,true),base=4+size;
@@ -102,6 +203,14 @@ export async function readBlenderRoom(id){
   const lighting={roomLights:{value:roomLights},roomPower:{value:roomPower},
     keyTint:{value:new T.Color(id==="tron"?0xa1ddff:id==="cyberpunk"?0xffc1a1:0xffdbaf)},
     hazeColor:{value:new T.Color(id==="tron"?0x141c36:id==="hogwarts"?0x222a43:0x232130)}};
+  lighting.walnut={value:id==="walnut"};
+  if(bake){
+    const map=await bake;
+    if(map){
+      lighting.diffuseMap={value:map};
+      group.userData.lightmap=map;
+    }
+  }
   for(const row of header.meshes){
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.BufferAttribute(new Float32Array(buf,base+row.p,row.vertices*3),3));
@@ -109,6 +218,8 @@ export async function readBlenderRoom(id){
     geo.setIndex(new T.BufferAttribute(new Uint16Array(buf,base+row.i,row.indices),1));
     geo.computeBoundingSphere();
     const mesh=new T.Mesh(geo,roomMaterial(row,lighting));mesh.name=row.name;
+    // Fill the depth buffer from the front before drawing the room beyond.
+    if(geo.boundingSphere.radius<8&&Math.abs(geo.boundingSphere.center.y)<.45)mesh.renderOrder=-1;
     group.add(mesh);
   }
   // Same Blender floor coordinates and the same live directional light that
@@ -121,6 +232,7 @@ export async function readBlenderRoom(id){
   return group;
 }
 export function discardBlenderRoom(group){
+  group.userData.lightmap?.dispose();
   for(const mesh of group.children){
     mesh.geometry?.dispose();mesh.material?.dispose();
   }

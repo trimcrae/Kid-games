@@ -1,5 +1,5 @@
 import {stations as parked,trayDimensions,holdZ} from "./roll-physics.mjs?v=20261212-felt1";
-import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261213-stages1";
+import {makeSprite,makeVector} from "./phone-dice.mjs?v=20261213-studio1";
 
 let worker=null, mainSolver=null, pending=null, serial=0;
 const workerURL=new URL("./physics-worker.js?v=20261212-felt1",import.meta.url);

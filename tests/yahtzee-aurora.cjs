@@ -71,18 +71,22 @@ async function proof(page,path){
       }else await page.goto(url);
       if(live){
         for(let attempt=0;attempt<7;attempt++){
-          if(await page.locator('link[href*="clear2"]').count())break;
+          if(await page.locator('link[href*="studio1"]').count())break;
           if(attempt===6)throw Error('Expected live build is not visible.');
           await new Promise(r=>setTimeout(r,5500));await page.reload();
         }
       }
       // The saved-game gate intentionally paints a neutral first frame.
-      // A fresh lobby should still have its illustrated Walnut backdrop.
+      // The lobby loads the room art for intermission and fallback play.
       await page.locator('#lobby:not([hidden])').waitFor({state:'visible',timeout:15000});
       const backdrop=await page.locator('.table-backdrop').evaluate(el=>getComputedStyle(el).backgroundImage);
       assert.match(backdrop,/walnut\.webp/,mode+' expected the Walnut room scene');
       assert.match(await page.title(),/The Walnut Room/);
-      await page.locator('#count').selectOption('2');
+      await page.locator('#count input[value="2"]').check();
+      await page.locator('#edit').click();
+      assert.equal(await page.locator('#names input').count(),2);
+      await page.locator('#names input').first().fill('Alex');
+      await page.locator('#players button').click();
       await page.getByRole('button',{name:/Enter the room/}).click();
       await page.locator('#stage').waitFor({state:'visible'});
       if(!overlay)await page.locator('#stage[data-webgl][data-look=walnut]').waitFor({state:'visible',timeout:15000});
@@ -90,6 +94,10 @@ async function proof(page,path){
       await page.locator('#settings-open').click();
       const roomPicker=page.locator('#room-choice'),skinLabel=page.locator('#skin-current');
       const trayStyle=page.locator('#stage');
+      assert.equal(await roomPicker.inputValue(),'walnut');
+      await page.locator('#previous-room').click();
+      assert.equal(await roomPicker.inputValue(),'hogwarts');
+      await page.locator('#next-room').click();
       assert.equal(await roomPicker.inputValue(),'walnut');
       assert.equal(await skinLabel.textContent(),'Amber Resin');
       assert.equal(await roomPicker.locator('option').count(),7);
@@ -242,6 +250,11 @@ async function proof(page,path){
       assert.equal(await die.getAttribute('aria-pressed'),'false');
       await page.locator('#score-open').click();
       await page.getByRole('dialog',{name:'Scorecard'}).waitFor({state:'visible'});
+      assert.match(await page.locator('#score-player').textContent(),/^Alex/);
+      const cardFaces=await page.locator('#score-dice .tile').evaluateAll(tiles=>
+        tiles.map(t=>t.querySelectorAll('.on').length));
+      assert.deepEqual(cardFaces,await page.locator('#dice button').evaluateAll(dice=>
+        dice.map(d=>Number(d.dataset.face))));
       const chance=page.getByRole('button',{name:/^Chance, score/});
       assert.ok(Number((await chance.getAttribute('aria-label')).match(/\d+$/)[0])>=5);
       if(mode==='phone')await proof(page,'/tmp/yahtzee-aurora-phone-score.png');

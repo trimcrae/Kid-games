@@ -3,31 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101a27">
+<meta name="theme-color" content="#073a33">
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
+<link rel="icon" href="art/dice.webp">
 <title>Yahtzee • The Walnut Room</title>
-<link rel="stylesheet" href="aurora.css?v=20261213-stages1">
+<link rel="stylesheet" href="aurora.css?v=20261213-studio1">
 <link rel="stylesheet" href="themes.css?v=20261213-clear2">
-<script type="module" src="aurora.mjs?v=20261213-clear1"></script>
+<script type="module" src="aurora.mjs?v=20261213-studio1"></script>
 </head>
 <body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
 <div class="table-backdrop" aria-hidden="true"></div>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.4-2.5 1.4-2.4-.5-2 3.5L4 10.6v2.8l-1.6 1.8 2 3.5 2.4-.5 2.5 1.4L10 22h4l.7-2.4 2.5-1.4 2.4.5 2-3.5-1.6-1.8v-2.8l1.6-1.8-2-3.5-2.4.5-2.5-1.4L14 2Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/></symbol>
+  <symbol id="room-icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.15"/><path d="m3 18 5-5 3 3 5-6 6 7"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M4 15 16 3q1-1 2 0l3 3q1 1 0 2L9 20l-6 1Zm10-10 5 5"/></symbol>
+  <symbol id="star" viewBox="0 0 40 40"><path d="M20 0C23 16 23 17 40 20 23 23 23 24 20 40 17 24 17 23 0 20 17 17 17 16 20 0Z"/></symbol>
+  <symbol id="corner" viewBox="0 0 100 100">
+    <path d="M1 100V31L31 1H100M8 100V43L43 8H100M26 26V1H1V26H26V16H16V26Z" fill="none"/>
+    <path d="M7 13l6-6 6 6-6 6Zm-2 60 3-11 3 11-3 11ZM73 5l11 3-11 3-11-3Z" stroke="none"/>
+  </symbol>
+</svg>
+<div class="frame" aria-hidden="true">
+  <svg><use href="#corner"/></svg><svg><use href="#corner"/></svg>
+  <svg><use href="#corner"/></svg><svg><use href="#corner"/></svg>
+</div>
 <div class="room">
 <header class="mast">
-  <a class="back" href="../../" aria-label="Back to McRae Arcade"><span aria-hidden="true">‹</span> Arcade</a>
-  <a class="wordmark" href="./" aria-label="Yahtzee"><span>✦</span> YAHTZEE <span>✦</span></a>
-  <button class="icon-btn" id="settings-open" type="button" aria-label="Options" aria-haspopup="dialog" title="Stages &amp; options"><span aria-hidden="true">⚙</span><span class="customize-label" aria-hidden="true">Customize</span></button>
+  <a class="back" href="../../" aria-label="Back to McRae Arcade"><svg class="icon" aria-hidden="true"><use href="#back"/></svg> Arcade</a>
+  <button id="select-room" type="button" aria-haspopup="dialog" title="Change room">
+    <svg class="icon" aria-hidden="true"><use href="#room-icon"/></svg>
+    <span data-room-title>Walnut Room</span>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  <div class="tools">
+    <button id="quick-sound" type="button" aria-label="Sound" aria-pressed="false">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#speaker"/><path class="muted" d="m16 10 5 5m-5 0 5-5"/><path class="audible" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+    </button>
+    <button id="settings-open" type="button" aria-label="Options" aria-haspopup="dialog" title="Options"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg></button>
+  </div>
 </header>
 <main id="play">
 <noscript><p class="notice">Enable JavaScript to play Yahtzee.</p></noscript>
 <section class="entrance" id="lobby" hidden aria-labelledby="welcome">
-  <div class="invite"><p class="eyebrow"><span>✧</span> <span data-room-title>The Walnut Room</span> <span>✧</span></p>
-  <h1 id="welcome">YAHTZEE</h1><div class="ornament" aria-hidden="true"><span></span> ◇ <span></span></div>
-  <p class="tagline">Five dice. Thirteen rounds. One perfect roll.</p></div>
+  <div class="cover">
+    <h1 id="welcome"><img src="art/wordmark.svg" width="892" height="218" alt="Yahtzee"></h1>
+    <img class="toss" src="art/dice.webp" width="2100" height="680" alt="" fetchpriority="high">
+    <svg class="shine" viewBox="0 0 1000 500" fill="#ffdc85" aria-hidden="true">
+      <g id="rays">
+        <use href="#star" x="17" y="182" width="50" height="68"/>
+        <use href="#star" x="75" y="236" width="19" height="25"/>
+        <use href="#star" x="125" y="405" width="31" height="41"/>
+        <use href="#star" x="321" y="195" width="29" height="38"/>
+        <path transform="translate(-46 -16)" d="m92 286 56 29-4 6ZM75 330l64 11-2 6Zm27 38 41-8 1 4Z"/>
+        <circle cx="210" cy="462" r="4"/><circle cx="199" cy="234" r="4"/>
+        <circle cx="46" cy="125" r="3"/><circle cx="290" cy="440" r="2"/>
+      </g>
+      <use href="#rays" transform="translate(1000 0) scale(-1 1)"/>
+      <g fill="#fffde7" class="glints">
+        <use href="#star" x="202" y="10" width="44" height="60"/>
+        <use href="#star" x="778" y="136" width="35" height="48"/>
+        <use href="#star" x="422" y="269" width="33" height="41"/>
+      </g>
+    </svg>
+  </div>
   <form class="setup" id="setup">
-    <label class="players" for="count">Players <select id="count"><option value="1">Solo</option><option value="2">2 Players</option><option value="3">3 Players</option><option value="4">4 Players</option><option value="5">5 Players</option><option value="6">6 Players</option></select></label>
-    <div id="names"></div><button class="gold" type="submit">Enter the room <span aria-hidden="true">→</span></button>
+    <fieldset id="count">
+      <legend>Players</legend>
+      <div class="numbers">
+        <label><input type="radio" name="players" value="1" checked><span>1</span></label>
+        <label><input type="radio" name="players" value="2"><span>2</span></label>
+        <label><input type="radio" name="players" value="3"><span>3</span></label>
+        <label><input type="radio" name="players" value="4"><span>4</span></label>
+        <label><input type="radio" name="players" value="5"><span>5</span></label>
+        <label><input type="radio" name="players" value="6"><span>6</span></label>
+      </div>
+    </fieldset>
+    <button class="gold enter" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4Q6 2 8 3l13 8q2 1 0 2L8 21q-2 1-2-1Z"/></svg>Enter the room</button>
+    <div class="links">
+      <button id="edit" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#pencil"/></svg><span>Player names</span></button>
+      <button id="help" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>How to play</button>
+    </div>
   </form>
 </section>
 <section class="game" id="game" hidden aria-label="Yahtzee table">
@@ -44,40 +103,63 @@
       <div class="flat-table" aria-hidden="true"><span>✦</span></div>
       <div class="cheer" id="cheer" aria-hidden="true" hidden>✦ &nbsp; Five alike! &nbsp; ✦</div>
     </div>
-    <div class="hold-rack">
-      <div class="rack-caption" aria-hidden="true"><span>Keep</span><span>Held dice</span></div>
-      <div class="dice-controls" id="dice" role="group" aria-label="Held dice rack"></div>
-    </div>
-    <div class="dock">
-      <span id="dice-info" class="dice-info"></span>
-      <button class="gold" id="roll" type="button">Roll dice</button>
-      <button class="ghost" id="score-open" type="button" aria-haspopup="dialog">Scorecard <span aria-hidden="true">↗</span></button>
+    <div class="console">
+      <div class="dice-controls" id="dice" role="group" aria-label="Hold or release dice"></div>
+      <div class="dock">
+        <span id="dice-info" class="dice-info"></span>
+        <button class="gold" id="roll" type="button">Roll dice</button>
+        <button class="ghost" id="score-open" type="button" aria-haspopup="dialog">Scorecard</button>
+      </div>
     </div>
   </div>
   <section class="intermission" id="intermission" hidden aria-label="Turn break">
     <p class="eyebrow" id="intermission-title">Pass &amp; play</p>
     <button class="gold" id="pass" type="button">Ready to roll <span aria-hidden="true">→</span></button>
     <button class="ghost" id="end-score" type="button" hidden>Final scorecard</button>
-    <button class="ghost" id="again" type="button" hidden>Play again</button>
+    <button class="gold" id="again" type="button" hidden>Play again</button>
   </section>
   <p id="tip" role="status" aria-live="polite"></p>
 </section>
 </main>
 <dialog id="score-dialog" aria-labelledby="card-title">
   <div class="sheet" id="scorecard">
-  <header class="sheet-head"><div><p class="eyebrow" data-room-title>The Walnut Room</p><h2 id="card-title">Scorecard</h2></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
+  <header class="sheet-head"><div><p class="eyebrow" id="score-player"></p><h2 id="card-title">Scorecard</h2></div>
+    <div id="score-dice" role="img"></div><button class="close-sheet" id="score-close" type="button" aria-label="Close scorecard">×</button></header>
   <p id="score-hint"></p>
   <div class="score-cols">
-    <section><h3>Numbers</h3><div id="upper"></div><p class="mini" id="upper-status"></p></section>
+    <section><h3>Numbers</h3><div id="upper"></div><progress id="bonus" aria-label="Points toward numbers bonus" max="63"></progress><p class="mini" id="upper-status"></p></section>
     <section><h3>Combinations</h3><div id="lower"></div><p class="mini" id="extra-status"></p></section>
   </div>
   <section class="table-scores"><h3>At the table</h3><ol id="totals"></ol><p id="best"></p></section>
   </div>
 </dialog>
+<dialog id="players" aria-labelledby="names-title">
+  <form class="sheet" method="dialog">
+    <h2 id="names-title">Player names</h2>
+    <div id="names"></div>
+    <button class="gold">Done</button>
+  </form>
+</dialog>
+<dialog id="instructions" aria-labelledby="rules-title">
+  <form class="sheet" method="dialog">
+    <header class="sheet-head"><h2 id="rules-title">How to play</h2><button class="close-sheet" aria-label="Close instructions">×</button></header>
+    <p>Play 13 rounds. Aim for the highest score on your own or pass the device between players.</p>
+    <ol>
+      <li><strong>Roll</strong> all five dice.</li>
+      <li><strong>Keep</strong> dice by tapping them. Tap again in the rack to release. You can roll up to three times each turn.</li>
+      <li><strong>Score</strong> by choosing a category on the scorecard. Each one can only be used once, even if you score zero.</li>
+    </ol>
+    <p>Five matching dice make a <strong>Yahtzee</strong> worth 50 points. Reach 63 in Numbers for a 35-point bonus.</p>
+  </form>
+</dialog>
 <dialog id="settings" aria-labelledby="settings-title">
-  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow" data-room-title>The Walnut Room</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
+  <div class="sheet settings-sheet"><header class="sheet-head"><div><p class="eyebrow" id="chosen-room" aria-live="polite">Walnut Room</p><h2 id="settings-title">Options</h2></div><button class="close-sheet" id="settings-close" type="button" aria-label="Close options">×</button></header>
   <fieldset class="look-picker">
-    <legend>Stage</legend>
+    <legend>Choose a room</legend>
+    <div id="preview">
+      <button type="button" id="previous-room" aria-label="Previous room"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button type="button" id="next-room" aria-label="Next room"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
     <label>Room <select id="room-choice"></select></label>
     <div class="paired-dice"><small>Matching dice</small><output id="skin-current" for="room-choice">Amber Resin</output></div>
   </fieldset>
