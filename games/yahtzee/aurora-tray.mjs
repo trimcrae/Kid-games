@@ -1,4 +1,4 @@
-import {roomMotion} from "./room-motion.mjs?v=20261213-cat1";
+import {roomMotion} from "./room-motion.mjs?v=20261213-glass1";
 
 import {readBlenderRoom,discardBlenderRoom,projectMotion} from "./blender-room.mjs?v=20261213-film1";
 import * as T from '../../house-test/vendor/three.module.min.js';
