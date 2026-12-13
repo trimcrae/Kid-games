@@ -1,9 +1,10 @@
+import {parlorMotion} from "./parlor-motion.mjs?v=20261213-winter1";
 
-import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-salon1";
+import {readBlenderRoom,discardBlenderRoom} from "./blender-room.mjs?v=20261213-winter1";
 import * as T from '../../house-test/vendor/three.module.min.js';
-import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-stages1";
+import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
-import {ivoryMesh} from './ivory-mesh.mjs?v=20261213-clear1';
+import {ivoryMesh} from './ivory-mesh.mjs?v=20261213-winter1';
 
 import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261212-felt1';
 const {widthScale:W,depthScale:D,dieEdge:size}=trayDimensions;
@@ -38,17 +39,20 @@ function resin(){
     color:0xc99357,roughness:.25,ior:1.49,clearcoat:.91,clearcoatRoughness:.14,
     envMapIntensity:1.15,sheen:.18,sheenColor:new T.Color(0xffd69b),sheenRoughness:.50,
   });
-  // Amber casting has faint subsurface variations and hairline polish, not a flat solid fill.
+  // Follow a shallow refracted ray into the resin without a scene color pass.
   const skinStyle={value:0};
   m.userData.skinStyle=skinStyle;
   m.userData.roomProbe={value:null};
   m.onBeforeCompile=shader=>{
     shader.uniforms.skinStyle=skinStyle;
     shader.uniforms.roomProbe=m.userData.roomProbe;
-    const varyings='varying vec3 vResin; varying float vHeight;\n';
+    const varyings='varying vec3 vResin, vInlay, vOffset; varying float vHeight;\n';
     shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vResin=position;
+      vec3 localEye=(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix);
+      vInlay=position+.19*refract(normalize(-localEye),normal,.67);
+      vOffset=mat3(modelMatrix)*position;
       vHeight=(modelMatrix*vec4(position,1.)).y;
     `);
     shader.fragmentShader=varyings+'uniform float skinStyle; uniform sampler2D roomProbe;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -56,70 +60,103 @@ function resin(){
       float grain = sin(vResin.x*46.0+sin(vResin.y*21.0+vResin.z*17.0)*1.4)*sin(vResin.z*43.0+vResin.y*31.0);
       float clouds = sin(vResin.x*7.0+sin(vResin.y*6.0)*1.2+vResin.z*9.0)*sin(vResin.y*5.0-vResin.z*4.0);
       vec3 p=vResin;
+      // Folded mineral pigment suspended below the polished surface.
+      vec3 q=vInlay+vec3(.15,.29,.18)*sin(dot(vInlay,vec3(4.3,-6.1,2.4)));
+      float fold=dot(q,vec3(7.,4.6,-7.8))+1.5*sin(dot(q,vec3(5.,-3.,6.)));
+      float silk=.5+.5*sin(fold+.35*sin(3.4*fold));
+      float thread=smoothstep(.65,1.,silk);
+      float mica=.4+.6*silk;
       diffuseColor.rgb *= vec3(1.0+clouds*.03,1.0+clouds*.055,1.0+clouds*.10)+grain*.012;
       vec3 a=abs(p);
       float center=max(min(a.x,a.y),max(min(a.x,a.z),min(a.y,a.z)));
-      if(skinStyle==1.0){
-        float side=max(a.x,a.z);
-        float cheek=(1.0-smoothstep(.105,.135,length(vec2(min(abs(a.x-.34),abs(a.z-.34)),p.y-.01))))*smoothstep(.51,.55,side);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.064,.041),cheek*.92);
+      if(skinStyle==0.0){
+        diffuseColor.rgb*=mix(vec3(.75,.57,.41),vec3(1.22,1.11,1.06),mica);
+        diffuseColor.rgb+=vec3(.09,.050,.015)*thread;
+      }else if(skinStyle==1.0){
+        // Clear yellow enamel on the face. Keep the colour accents on
+        // the rounded bevel, away from the dark recessed counting pips.
+        float lip=smoothstep(.335,.505,center);
+        diffuseColor.rgb=mix(vec3(1.,.48,.002),vec3(.85,.14,.001),lip*.87);
       }else if(skinStyle==2.0){
-        vec3 grid=floor((p+.028)*8.);
-        float mineral=fract(sin(dot(grid,vec3(17.17,48.89,73.09)))*43758.54);
-        diffuseColor.rgb=mix(diffuseColor.rgb*.76,diffuseColor.rgb*1.18,mineral);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.015,.57,.48),step(.82,mineral)*.78);
+        // Interlocking facets in two depths of the crystal. The bright seam
+        // follows the voxel grid in object space as the die turns.
+        vec3 facets=floor(p*9.+.5);
+        vec3 inclusions=floor(vInlay*7.+.5);
+        float vein=fract(dot(facets,vec3(.113,.125,.098))+.43);
+        float prism=fract(dot(inclusions,vec3(.294,.573,.812)));
+        float glint=smoothstep(.62,.82,vein)*(1.-smoothstep(.83,.99,vein));
+        diffuseColor.rgb=mix(vec3(.002,.13,.23),vec3(.006,.8,.61),prism*.64+vein*.27);
+        diffuseColor.rgb+=vec3(.19,.63,.76)*glint;
       }else if(skinStyle==3.0){
         float ribbon=.5+.5*sin((p.x+p.y*.83-p.z*.21)*32.+sin(p.z*21.+p.y*13.)*.72);
-        diffuseColor.rgb*=1.0+pow(ribbon,8.)*.2+clouds*.15;
+        diffuseColor.rgb*=.56+.65*mica+pow(ribbon,8.)*.25+clouds*.15;
       }else if(skinStyle==6.0){
         // Warm inlaid filigree over a dark polished violet stone.
-        float fine=smoothstep(.412,.425,center)*(1.0-smoothstep(.437,.451,center));
-        float inner=smoothstep(.360,.366,center)*(1.0-smoothstep(.371,.378,center));
+        float fine=smoothstep(.375,.391,center)*(1.0-smoothstep(.398,.410,center));
+        float inner=smoothstep(.343,.351,center)*(1.0-smoothstep(.356,.361,center));
         float stipple=.6+.4*sin(p.x*118.+p.y*118.+p.z*118.);
         diffuseColor.rgb*=1.0+clouds*.18;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.235,.05),fine*.66+inner*stipple*.34);
       }else if(skinStyle==5.0){
-        // A lacquered holly-red casting with gold leaf flecks just below the bevel.
-        // The face centers stay uniformly red so the ivory wells remain easy to read.
-        float bevel=smoothstep(.409,.465,center)*(1.0-smoothstep(.496,.52,center));
-        vec3 cell=floor((p+vec3(.026,.014,.075))*112.);
-        float flecks=fract(sin(dot(cell,vec3(23.17,49.31,63.81)))*17325.441);
-        diffuseColor.rgb*=.96+.13*clouds;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.37,.079),bevel*(.09+.62*step(.87,flecks)));
+        // A cranberry core, vermilion swirls, gold leaf caught under the edge.
+        diffuseColor.rgb*=vec3(.54+.65*silk,.095+.14*silk,.28+.31*silk);
+        diffuseColor.rgb+=vec3(.078,.002,.004)*thread;
+        vec3 cell=floor(vInlay*39.);
+        float flake=fract(sin(dot(cell,vec3(23.17,49.31,63.81)))*17325.441);
+        diffuseColor.rgb+=vec3(.74,.33,.05)*smoothstep(.29,.47,center)*step(.972,flake);
       }else if(skinStyle==4.0){
-        float strip=smoothstep(.412,.425,center)*(1.0-smoothstep(.456,.475,center));
+        float strip=smoothstep(.372,.386,center)*(1.0-smoothstep(.415,.43,center));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.53,.63),strip*.95);
       }
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+grain*.018+clouds*.025,.12,.46);
     `).replace('#include <opaque_fragment>',`
-      // Retain strong reflections on the bevel only. Give the satin panels
-      // a diffuse floor so pips stay legible even in shadow or mid-spin.
+      // The die has a shallow crown. Deflect the reflection just enough
+      // for the polished panels to pick up the window and ceiling lights.
       vec3 n=inverseTransformDirection(normal,viewMatrix);
-      float panel=1.0-smoothstep(.448,.509,center);
-      float key=max(0.,dot(n,normalize(vec3(-.48,.85,.16))));
+      vec3 eye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+      vec3 gloss=normalize(n+.24*vOffset);
+      vec3 r=reflect(-eye,gloss);
+      vec2 st=vec2(atan(r.x,-r.z),2.*asin(clamp(r.y,-1.,1.)))/6.2831853+.5;
+      vec3 room=texture2D(roomProbe,st,-.5).rgb;
+      float fresnel=pow(1.-max(dot(eye,gloss),0.),4.);
+      float edge=smoothstep(.375,.50,center);
+      float key=max(0.,dot(n,normalize(vec3(-.55,.85,.12))));
       float top=smoothstep(.5,1.,n.y);
-      vec3 satin=diffuseColor.rgb*(.43 + .73*key + .16*top);
+      float side=smoothstep(.55,1.,abs(n.x));
+      vec3 resin=diffuseColor.rgb*(.39+.73*key+.18*top-.145*side);
+      // Edge refraction and the bright internal caustic where it meets the core.
+      float rim=smoothstep(.235,.485,center);
+      float line=smoothstep(.34,.395,center)*(1.-smoothstep(.395,.43,center));
+      float polish=.38+.62*clearcoat;
       if(skinStyle==0.0){
-        // Amber scatters light near thin edges, with a whiter reflection
-        // on the face aimed at the overhead softbox.
-        satin *= mix(vec3(1.16,.88,.66),vec3(1.34,1.47,1.75),top);
-        satin += vec3(.12,.067,.024)*(.52*smoothstep(.24,.46,center)+top);
+        resin*=mix(vec3(.94,.78,.43),vec3(1.27,1.24,1.17),top);
+        resin+=vec3(.30,.128,.014)*(rim+.50*line+.23*top);
+      }else if(skinStyle==5.0){
+        resin+=vec3(.36,.003,.005)*rim*(.58+.64*silk);
+        resin+=vec3(.25,.015,.004)*line*mica;
       }
-      outgoingLight=mix(outgoingLight,satin+min(outgoingLight,vec3(.85))*.15,panel);
-      if(skinStyle==0.0){
-        // Cycles panorama taken from die height. The polished edge catches
-        // much brighter highlights than the flat, easy-to-read top panel.
-        vec3 eye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
-        vec3 r=reflect(-eye,n);
-        vec2 st=vec2(atan(r.x,-r.z),2.*asin(clamp(r.y,-1.,1.)))/6.2831853+.5;
-        vec3 room=texture2D(roomProbe,st,.65).rgb;
-        float fresnel=pow(1.-max(dot(eye,n),0.),4.);
-        outgoingLight+=room*(.23+.48*(1.-panel)+.66*fresnel);
+      // Broad warm softbox and the narrow, cooler light along the opposite
+      // edge. Roundovers stay specular while face values retain contrast.
+      float boxLight=smoothstep(.80,.96,-r.z)*smoothstep(.59,.75,r.y);
+      float strip=smoothstep(.72,.87,r.x)*(1.-smoothstep(.035,.18,abs(r.y-.36)));
+      float crest=(1.-smoothstep(.004,.099,abs(r.y-.965)))*(1.-smoothstep(.018,.206,abs(r.x+.097)));
+      vec3 bright=vec3(1.,.90,.75)*(.52*crest+.53*boxLight)+vec3(.70,.86,1.)*1.73*strip;
+      outgoingLight=resin*(1.-.36*edge)+min(outgoingLight,vec3(1.2))*(.082+.125*edge);
+      outgoingLight+=polish*(bright*(.25+edge)+room*(.13+.97*edge+1.19*fresnel));
+      outgoingLight+=vec3(1.,.86,.61)*fresnel*.18;
+      if(skinStyle==2.0){
+        float luminous=smoothstep(.34,.46,center);
+        float core=1.-smoothstep(.08,.45,length(vOffset.xz));
+        outgoingLight*=vec3(.36,.75,.79);
+        outgoingLight+=vec3(.002,.17,.16)*(.43+.51*core)+vec3(.026,.87,1.26)*(luminous+.34*line);
+      }else if(skinStyle==1.0){
+        outgoingLight*=vec3(1.,.99,.21)+edge*vec3(.0,.0,.36);
+        outgoingLight+=vec3(.19,.079,.001)*(.55+.8*silk)+vec3(.20,.12,.02)*line;
       }
       // Soft contact occlusion and green felt bounce die away on lift.
-      outgoingLight*=mix(vec3(.49,.57,.51),vec3(1.),smoothstep(.0,.51,vHeight));
+      outgoingLight*=mix(vec3(.32,.43,.36),vec3(1.),smoothstep(.0,.43,vHeight));
       #include <opaque_fragment>
     `);
   };
@@ -129,16 +166,21 @@ const enamel=new T.MeshBasicMaterial({color:0x161414,toneMapped:false});
 // Actual concave pip normals carry a small satin glint. Bound its intensity
 // so neither black ink nor pale enamel can disappear into the resin.
 enamel.onBeforeCompile=shader=>{
-  const varying='varying vec3 vBowl;\n';
+  const varying='varying vec3 vBowl; varying float vDepth;\n';
   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     vBowl=normalMatrix*normal;
+    vec3 a=abs(position);
+    vDepth=.575-max(a.x,max(a.y,a.z));
   `);
   shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 n=normalize(vBowl);
     float light=max(0.,dot(n,normalize(vec3(-.44,.53,.72))));
-    outgoingLight*=.56+.44*light;
-    outgoingLight+=vec3(.09,.067,.045)*pow(light,16.);
+    // Shade from the actual profile of the bore for a recessed, ivory
+    // enamel centre and a darker seat where it meets the lacquer.
+    float well=smoothstep(.003,.019,vDepth);
+    outgoingLight*=(.68+.61*light)*(.26+.74*well);
+    outgoingLight+=vec3(.19,.15,.09)*pow(light,19.)*(.39+.61*diffuseColor.g);
     #include <opaque_fragment>
   `);
 };
@@ -149,34 +191,17 @@ function solidDice(){
   group.add(die,pips);group.scale.setScalar(size/1.15);
   return {group,die,pips,finish:'idle'};
 }
-function roomReflections(renderer){
-  const w=192,h=96,pixels=new Uint16Array(w*h*4),pack=T.DataUtils.toHalfFloat;
-  const cards=[
-    {heading:2.25,tilt:.56,wide:.33,tall:.20,color:[7.2,5.1,3.5]},
-    {heading:-1.23,tilt:.79,wide:.47,tall:.26,color:[2.5,5.2,7.4]},
-    {heading:.8,tilt:.05,wide:.24,tall:.46,color:[1.5,2.6,3.6]},
-  ];
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const az=(x+.5)/w*2*Math.PI-Math.PI,el=(y+.5)/h*Math.PI-Math.PI/2;
-    const rgb=[.095+.22*Math.max(0,Math.sin(el)),.14+.21*Math.max(0,Math.sin(el)),.16+.23*Math.max(0,Math.sin(el))];
-    for(const a of cards){
-      const dx=Math.atan2(Math.sin(az-a.heading),Math.cos(az-a.heading))/a.wide;
-      const dy=(el-a.tilt)/a.tall,mask=Math.exp(-1.5*(dx**4+dy**4));
-      for(let c=0;c<3;c++)rgb[c]+=a.color[c]*mask;
-    }
-    pixels.set([...rgb.map(pack),pack(1)],(y*w+x)*4);
-  }
-  const map=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.HalfFloatType);
-  map.mapping=T.EquirectangularReflectionMapping;map.needsUpdate=true;
-  const convolution=new T.PMREMGenerator(renderer);
-  try{return convolution.fromEquirectangular(map);}finally{map.dispose();convolution.dispose();}
-}
 // Continuous walnut grain, dyed wool, and material roughness. No tiled photo UV seams.
 function makeTexture(kind){
-  const c=document.createElement('canvas');c.width=c.height=kind==='shade'?128:512;
+  const c=document.createElement('canvas');c.width=c.height=kind==='glow'?64:kind==='shade'?128:512;
   const x=c.getContext('2d');if(!x)throw new Error('Canvas context missing');
   const w=c.width,h=c.height;
-  if(kind==='shade'){
+  if(kind==='glow'){
+    const g=x.createRadialGradient(32,32,0,32,32,31);
+    g.addColorStop(0,'#ffffff00');g.addColorStop(.32,'#ffffff00');
+    g.addColorStop(.43,'#ffffffa0');g.addColorStop(.65,'#ffffff35');g.addColorStop(1,'#ffffff00');
+    x.fillStyle=g;x.fillRect(0,0,w,h);
+  }else if(kind==='shade'){
     const g=x.createRadialGradient(64,64,0,64,64,63);
     g.addColorStop(0,'#070903e7');g.addColorStop(.47,'#0b100a8a');g.addColorStop(1,'#080b0500');
     x.fillStyle=g;x.fillRect(0,0,w,h);
@@ -249,37 +274,22 @@ function themeTexture(id){
   }
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;return tex;
 }
-export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomError,onReady}){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
-  renderer.transmissionResolutionScale=.62;
-  renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-  const scene=new T.Scene();
-  const legacy=new T.Group();scene.add(legacy);
-  let reflections=null;
-  try{reflections=roomReflections(renderer);scene.environment=reflections.texture;}catch{/* Direct lighting still works. */}
-  const cam=new T.PerspectiveCamera(35,1,.1,90);
-  cam.position.set(0,10.9,11.6);cam.lookAt(0,-.53,.83);
-  const hemi=new T.HemisphereLight(0xe0ebf6,0x234436,.84);scene.add(hemi);
-  const lamp=new T.DirectionalLight(0xffd4a0,2.86);lamp.position.set(-4.2,10.3,3.0);scene.add(lamp);
-  lamp.castShadow=true;
-  lamp.shadow.mapSize.set(768,768);lamp.shadow.intensity=.66;
-  Object.assign(lamp.shadow.camera,{left:-9,right:9,top:6,bottom:-6,near:1,far:21});
-  lamp.shadow.normalBias=.018;lamp.shadow.bias=-.0003;lamp.shadow.radius=4.0;
-  const fill=new T.DirectionalLight(0xc9e7f4,.76);fill.position.set(0,5,6);scene.add(fill);
-  const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
-  const woodTex=makeTexture('walnut'),feltTex=makeTexture('felt'),shadowTex=makeTexture('shade');
+// The fully modeled rooms only need a shared contact shadow. Defer the
+// alternate tray geometry and generated fabrics until a room fails to load.
+function fallbackTray(scene,shadowTex){
+  const legacy=new T.Group();
+  const woodTex=makeTexture('walnut'),feltTex=makeTexture('felt');
   const foundation=stageFoundation(legacy,shadowTex);
-  foundation("walnut");
   const warmTimber=woodTex.clone();
   warmTimber.needsUpdate=true;
-  const roomSurfaces=new Map([
-    ['walnut',feltTex],
-    ...['pokemon','minecraft','cyberpunk','tron','christmas','hogwarts'].map(id=>[id,themeTexture(id)])
-  ]);
-  for(const [id,map] of roomSurfaces)if(id!=="walnut"){
-    map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(.19,.29);
+  const roomSurfaces=new Map([['walnut',feltTex]]);
+  function surface(id){
+    if(!roomSurfaces.has(id)){
+      const map=themeTexture(id);
+      map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(.19,.29);
+      roomSurfaces.set(id,map);
+    }
+    return roomSurfaces.get(id);
   }
   for(const [map,x,y] of [[woodTex,.32,.47],[warmTimber,.32,.47],[feltTex,.47,.50]]){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(x,y);
@@ -488,6 +498,54 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     plate(accents.tron,.85,.016,.017,sign*3.73,-.240,front,aqua);
   }
 
+  scene.add(legacy);
+  return {
+    apply(room){
+      foundation(room.id);
+      wood.color.setHex(room.rail);wood.roughness=room.roughness;wood.clearcoat=room.coat;
+      wood.map=room.id==='walnut'?woodTex:room.id==='minecraft'?warmTimber:null;
+      wood.needsUpdate=true;
+      felt.color.setHex(room.felt);felt.map=surface(room.id);
+      felt.sheenColor.setHex(room.id==='walnut'?0x43a893:room.felt);felt.needsUpdate=true;
+      brass.color.setHex(room.trim);brass.metalness=room.id==='walnut'||room.id==='minecraft'?.76:.3;
+      brass.emissive.setHex(room.glow);brass.emissiveIntensity=room.glowLevel;
+      leather.color.setHex(room.edge);darkMetal.color.setHex(room.base);
+      threadMat.color.setHex(room.stitch);footMat.color.setHex(room.fastener);
+      stamp.visible=room.id==='walnut';
+      for(const [id,group] of Object.entries(accents))group.visible=id===room.id;
+    },
+    dispose(){
+      scene.remove(legacy);
+      const resources=new Set([woodTex,warmTimber,...roomSurfaces.values()]);
+      legacy.traverse(node=>{
+        if(!node.isMesh)return;
+        if(node.isInstancedMesh)resources.add(node);
+        resources.add(node.geometry);
+        resources.add(node.material);
+      });
+      for(const resource of resources)resource.dispose();
+    }
+  };
+}
+export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomError,onReady}){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.transmissionResolutionScale=.62;
+  renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+  const scene=new T.Scene();
+  let fallback=null;
+  const cam=new T.PerspectiveCamera(35,1,.1,90);
+  cam.position.set(0,10.9,11.6);cam.lookAt(0,-.53,.83);
+  const hemi=new T.HemisphereLight(0xe0ebf6,0x234436,.84);scene.add(hemi);
+  const lamp=new T.DirectionalLight(0xffd4a0,2.86);lamp.position.set(-4.2,10.3,3.0);scene.add(lamp);
+  lamp.castShadow=true;
+  lamp.shadow.mapSize.set(768,768);lamp.shadow.intensity=.66;
+  Object.assign(lamp.shadow.camera,{left:-9,right:9,top:6,bottom:-6,near:1,far:21});
+  lamp.shadow.normalBias=.018;lamp.shadow.bias=-.0003;lamp.shadow.radius=4.0;
+  const fill=new T.DirectionalLight(0xc9e7f4,.76);fill.position.set(0,5,6);scene.add(fill);
+  const rim=new T.DirectionalLight(0x8ddbde,1.85);rim.position.set(4.8,4.2,-5.8);scene.add(rim);
+  const shadowTex=makeTexture('shade');
   const cubes=positions.map((x,i)=>{
     const d=solidDice();d.group.userData.dieIndex=i;scene.add(d.group);
     const sm=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.48});
@@ -499,6 +557,20 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
   });
   let raf=0,dead=false,resolve=null,generation=0,cssW=0,cssH=0,dpr=0,rolling=false;
   let padLeft=0,padTop=0,flightScale=1;
+  // A small, additive light halo follows each luminous ore die.
+  // No full-screen bloom pass and no extra draw calls in unlit rooms.
+  let oreGlow=null;
+  function glowFor(cube,enabled){
+    if(enabled&&!cube.glow){
+      oreGlow??=new T.SpriteMaterial({map:makeTexture('glow'),color:0x23eeee,opacity:.48,
+        blending:T.AdditiveBlending,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+      cube.glow=new T.Sprite(oreGlow);
+      cube.glow.scale.setScalar(3.22);
+      cube.group.add(cube.glow);
+    }
+    if(cube.glow)cube.glow.visible=enabled;
+  }
+  let ambience=null;
   let model=null, queuedModel=null, modelRequest=0, requestedId=null, revealed=false;
   let room=roomFor(null),skin=skinFor(null);
   function paintDie(cube,finish){
@@ -526,7 +598,10 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
   function enterScenery(group,id,skinId){
     const previous=model;
     if(previous)scene.remove(previous);
-    model=group;scene.add(model);legacy.visible=false;
+    fallback?.dispose();fallback=null;
+    model=group;scene.add(model);
+    ambience?.dispose();
+    ambience=id==="christmas"&&model.userData.salonMap?parlorMotion(stage):null;
     for(const d of cubes){
       d.shadow.position.y=.001;
       d.die.material.userData.roomProbe.value=model.userData.probe??null;
@@ -551,6 +626,15 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     if(revealed||dead)return;
     ++modelRequest;
     if(queuedModel){discardBlenderRoom(queuedModel.group);queuedModel=null;}
+    try{
+      fallback=fallbackTray(scene,shadowTex);
+      fallback.apply(room);
+    }catch{
+      // Canvas allocation can fail on memory-limited devices.
+      fallback?.dispose();fallback=null;dead=true;
+      onFailure();
+      return;
+    }
     reveal();
   }
   function applyLook(roomId,skinId){
@@ -558,19 +642,8 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     if(room!==next.room){
       room=next.room;
       stage.dataset.look=room.id;
-      foundation(room.id);
-      wood.color.setHex(room.rail);wood.roughness=room.roughness;wood.clearcoat=room.coat;
-      wood.map=room.id==='walnut'?woodTex:room.id==='minecraft'?warmTimber:null;
-      wood.needsUpdate=true;
-      felt.color.setHex(room.felt);felt.map=roomSurfaces.get(room.id);
-      felt.sheenColor.setHex(room.id==='walnut'?0x43a893:room.felt);felt.needsUpdate=true;
-      brass.color.setHex(room.trim);brass.metalness=room.id==='walnut'||room.id==='minecraft'?.76:.3;
-      brass.emissive.setHex(room.glow);brass.emissiveIntensity=room.glowLevel;
-      leather.color.setHex(room.edge);darkMetal.color.setHex(room.base);
-      threadMat.color.setHex(room.stitch);footMat.color.setHex(room.fastener);
       lamp.color.setHex(room.key);rim.color.setHex(room.rim);
-      stamp.visible=room.id==='walnut';
-      for(const [id,group] of Object.entries(accents))group.visible=id===room.id;
+      fallback?.apply(room);
     }
     if(skin!==next.skin){
       skin=next.skin;
@@ -580,6 +653,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
         body.roughness=skin.roughness;body.clearcoat=skin.coat;body.metalness=skin.metalness;
         body.sheenColor.setHex(skin.highlight);
         pip.color.setHex(skin.pip);
+        glowFor(cube,skin.id==='diamond');
         paintDie(cube,cube.finish);
       }
     }
@@ -597,6 +671,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     const padBottom=model?Math.max(0,Math.round(document.documentElement.clientHeight-topInLayout-h)):0;
     const ww=w+padLeft+padRight,hh=h+padTop+padBottom;
     const framedSpan=model?Math.max(8.1,3.92*ratio):span;
+    ambience?.resize(w*cam.position.length()/(2*framedSpan));
     cam.aspect=ratio;cam.fov=T.MathUtils.radToDeg(2*Math.atan((framedSpan/ratio)/cam.position.length()));
     // Open more of the same camera's frame above the rim during flight.
     // The original frame keeps the same origin and scale inside the larger
@@ -766,7 +841,7 @@ export function makeTray({canvas,stage,onHold,onImpact,onFailure,onLook,onRoomEr
     if(i!==null){canvas.style.cursor="";onHold(i);}
   });
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);reflections?.dispose();if(model)discardBlenderRoom(model);if(queuedModel)discardBlenderRoom(queuedModel.group);delete document.body.dataset.blenderRoom;delete stage.dataset.blenderRoom;onFailure();
+    e.preventDefault();dead=true;finish();ro.disconnect();window.visualViewport?.removeEventListener("resize",queueResize);window.removeEventListener("resize",queueResize);if(resizeFrame)cancelAnimationFrame(resizeFrame);ambience?.dispose();fallback?.dispose();if(model)discardBlenderRoom(model);if(queuedModel)discardBlenderRoom(queuedModel.group);delete document.body.dataset.blenderRoom;delete stage.dataset.blenderRoom;onFailure();
   },{once:true});
   canvas.hidden=false;stage.dataset.webgl='true';stage.dataset.look='walnut';resize();
   setTheme(stage.dataset.room,stage.dataset.skin);

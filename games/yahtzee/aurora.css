@@ -200,7 +200,7 @@ button:disabled{cursor:default}
   border:2px dashed #c7ddc55e;border-radius:7px;
 }
 .die .cube{top:32%;transform:translate(-50%,-50%);--s:30px}
-.die .tile{transform:none;box-shadow:0 3px 0 var(--skin-edge),0 4px 4px #001913}
+.die .tile{transform:none}
 
 .die[aria-pressed=true] .cube{animation:rack-arrive 170ms ease-out}
 @keyframes rack-arrive{from{opacity:.28;translate:0 -8px}to{opacity:1;translate:0 0}}
@@ -261,7 +261,6 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 #score-dice{display:flex;align-self:center;gap:7px}
 #score-dice .tile{
   position:relative;transform:none;display:grid;width:35px;height:35px;padding:5px;gap:2px;
-  background:linear-gradient(#fff8d5,#ffd67f);box-shadow:0 2px 0 #bf8848;
 }
 .slot.filled strong{color:#655d4b}
 .slot.filled strong::before{content:"✓";margin-right:3px}
@@ -280,7 +279,7 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 #preview{
   grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
   border-radius:12px;aspect-ratio:720/306;width:100%;
-  background:#1a332e url(art/tables.webp) top center / 100% 700% no-repeat;
+  background:#1a332e url(art/tables.webp?v=20261213-winter1) top center / 100% 700% no-repeat;
 }
 #preview button{
   display:grid;place-items:center;width:44px;height:52px;color:#fff3d4;
@@ -410,3 +409,84 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 .paired-dice{align-self:end;display:grid;align-content:center;min-height:42px;padding:.14rem .6rem;border-left:1px solid #c3ae8a;color:#273a3d}
 .paired-dice small{font-size:.60rem;letter-spacing:.08em;text-transform:uppercase;font-weight:740}
 .paired-dice output{font-weight:780;font-size:.84rem}
+
+/* Clip overscan here so wide offstage effects cannot enlarge the iOS viewport. */
+body:not(.at-entrance) .room{overflow:clip}
+.stage[data-still] .flat-table,.stage[data-still] .pool{display:none}
+.room-still{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:none;pointer-events:none;
+  mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent)}
+body:has(.stage[data-still]) .table-backdrop{background-color:#0a1018;opacity:0}
+body:has(.stage[data-still]) .turnplate{z-index:2}
+/* The lens projection is shared by the room and the much smaller light pass. */
+.parlor-light{position:absolute;pointer-events:none;z-index:1;mix-blend-mode:screen}
+body:not(.at-entrance){
+  --frame:#dbac6178;
+  --wash:linear-gradient(160deg,#132522f5,#061914eb);
+}
+body[data-yahtzee-room=christmas]{--wash:linear-gradient(165deg,#431d1cee,#22100ce8)}
+body[data-yahtzee-room=hogwarts]{--wash:linear-gradient(155deg,#2d1e32ee,#170e21f2)}
+body[data-yahtzee-room=pokemon]{--wash:linear-gradient(155deg,#233749f7,#111b2bef)}
+body[data-yahtzee-room=minecraft]{--wash:linear-gradient(155deg,#352015f7,#1e140dee)}
+body[data-yahtzee-room=tron],body[data-yahtzee-room=cyberpunk]{--wash:linear-gradient(155deg,#161c37f5,#0b1022ed);--frame:#86d8f98c}
+body:not(.at-entrance) #select-room,body:not(.at-entrance) :is(.tools button,.console){
+  border-color:var(--frame);background:var(--wash);
+  box-shadow:inset 0 1px 0 #fff4cb21,0 6px 18px #0a050641;
+}
+body:not(.at-entrance) .back{
+  text-shadow:0 2px 6px #100901,0 0 14px #100901,0 0 7px #100901;
+}
+body:not(.at-entrance) .tools button:not(:disabled):hover,body:not(.at-entrance) #select-room:hover{
+  border-color:#ffe4ad;filter:brightness(1.22)
+}
+#game .round-info,#game .live-total{border-radius:14px}
+#game .round-info{background:radial-gradient(ellipse at left,#100904bd,transparent 74%);padding-left:9px;border-color:transparent;box-shadow:none}
+.round-info,.live-total{color:#fff7da;text-shadow:0 1px 3px #080704,0 0 13px #030203,0 0 7px #030203}
+.round-bars{filter:drop-shadow(0 1px 2px #0a0403)}
+.round-bars i{background:#fcf1cf87}
+.round-bars i.current{background:#ffda71;box-shadow:0 0 8px #ffbf50}
+#game .live-total{background:linear-gradient(270deg,#0b07068a,#0b070655,transparent);border-color:transparent;box-shadow:none}
+.live-total strong{color:#ffdc8a}
+.game .console:has(.die){border-radius:20px}
+.console .die{background:#0b080b57;border-color:#f4d7974d;box-shadow:inset 0 2px 7px #100a0870}
+.console .die:not(:disabled):hover{background:#ffffff18;border-color:#fff1c4}
+.console .die[aria-pressed=true]{color:#ffe595;background:#ffb94622;border-color:#ffc36a;box-shadow:0 0 0 1px #ffc36a,inset 0 0 12px #ffaa4929}
+.dock #score-open:not(.primed){color:#ffefcf;background:#150d0c40;border:1px solid #efca8ab5;box-shadow:inset 0 1px 1px #ffe0bc24}
+.dock #score-open:not(:disabled):hover{filter:brightness(1.14);border-color:#ffecab}
+.dock button{display:flex;align-items:center;justify-content:center;gap:8px}
+.dock button::before{
+  content:"";display:block;width:1.22em;height:1.22em;background:currentColor;
+  mask:var(--symbol) center/contain no-repeat;flex:none;
+}
+#roll{--symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round'%3E%3Cg transform='rotate(-12 12 12)'%3E%3Crect x='3' y='3' width='18' height='18' rx='4'/%3E%3Cpath stroke-linecap='round' stroke-width='3' d='M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01'/%3E%3C/g%3E%3C/svg%3E")}
+#score-open{--symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='18' rx='3'/%3E%3Cpath d='M8 2v4m8-4v4m-7 5h6m-6 5h6'/%3E%3C/svg%3E")}
+.game.opening .dice-controls{visibility:hidden}
+body:not(.at-entrance) .game.opening .console{background:none;box-shadow:none;border-color:transparent}
+.game.opening #score-open:not(.primed){background:var(--wash);box-shadow:0 4px 14px #09040479}
+.game.opening .dice-info{color:#fff3d8;text-shadow:0 1px 3px #140900,0 0 7px #100600,0 0 15px #090201}
+.game.opening .dock{position:relative}
+.game.opening .dock::before{
+  content:"";position:absolute;z-index:-1;inset:-30px -5px -21px;
+  background:radial-gradient(ellipse closest-side,#1608009c,transparent);pointer-events:none;
+}
+.game.opening .dice-info::before{
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 23px 2px 10px;
+  background:#ffe2a3;box-shadow:-10px 0 #ffe2a3,10px 0 #ffe2a3;filter:drop-shadow(0 1px 3px #130600);
+}
+.game:not(.opening) #tip{color:#fff5da;text-shadow:0 1px 3px #030102,0 0 8px #060403,0 0 17px #060403}
+@media(max-width:680px) and (min-height:541px){
+  .game.opening .console{transform:translateY(18px)}
+  .stage:is([data-blender-room],[data-still]){top:clamp(2px,calc(25vw - 62px),37px)}
+  #game .round-info{padding:7px}
+  #game .live-total{padding:6px 9px}
+  .game.opening .dock{gap:12px 10px}
+  .dock button{gap:6px}
+  #roll:disabled::before,#score-open.primed::before{display:none}
+}
+@media(max-width:360px),(max-height:540px){.dock button::before{display:none}}
+@media(min-width:1520px){
+  body:not(.at-entrance) .room{width:100%;padding-inline:calc(50% - 698px)}
+}
+
+.die .tile,#score-dice .tile{border-radius:23%;box-shadow:0 2px 0 var(--skin-edge),0 5px 7px #0007,inset 1px 1px 2px #fff8,inset -2px -2px 3px #29100032}
+.die .tile i.on,#score-dice .tile i.on{box-shadow:inset 0 1px 1px #2110057a,0 1px 0 #fff6}
+body[data-yahtzee-room=minecraft] .die .tile{box-shadow:0 0 9px #61ffeb85,inset 0 0 3px #dafffa,0 2px 0 var(--skin-edge)}
