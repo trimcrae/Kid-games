@@ -2,7 +2,7 @@ import {recordTable,showLeaderboard} from "./leaderboard.mjs?v=20261213-players1
 import {roomMotion} from "./room-motion.mjs?v=20261213-players1";
 import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
 import {categories,startGame,roll,choices,total,claimBonus,score,loadGame} from "./rules.mjs?v=20261213-bonus2";
-import {lodgeSound} from "./sound.mjs?v=20261213-players1";
+import {lodgeSound} from "./sound.mjs?v=20261213-felt2";
 import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-players1";
 
 import {ROOM_OPTIONS,skinForRoom,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
@@ -56,7 +56,8 @@ if(state?.rolls===1){
 }
 const setup=by("setup"), game=by("game"), rollButton=by("roll"), pass=by("pass");
 const dice=[], entries=new Map();
-const sound=lodgeSound(), stage=by("stage"), canvas=by("scene");
+const sound=lodgeSound(waiting=>{by("audio-hint").hidden=!waiting;});
+const stage=by("stage"), canvas=by("scene");
 let stageReady=false, startupTimer=null, flat=false, flatRoom=null, still=null, stillMotion=null;
 let motion=null, shuffling=false, tray=null, trayLoading=false, mountTray=null, rollGeneration=0, cheerTimer=0, settledPose=null;
 const roomChoice=by("room-choice"),skinLabel=by("skin-current");
@@ -106,7 +107,7 @@ function syncLook(repaint=true){
 }
 function keepRoom(id){
   roomId=id;save(roomKey,id);syncLook(false);
-  by("tip").textContent="That room couldn’t load. Kept the current room.";
+  by("turn-hint").textContent="That room couldn’t load. Kept the current room.";
 }
 
 fillLooks(roomChoice,ROOM_OPTIONS);
@@ -165,15 +166,21 @@ const quick=by("quick-sound");
 function setSoundLabel(){
   quick.setAttribute("aria-pressed",String(sound.enabled));
   quick.title=sound.enabled?"Mute sound":"Enable sound";
-  by("sound").setAttribute("aria-pressed",String(sound.sfx));
-  by("music").setAttribute("aria-pressed",String(sound.music));
+  for(const [button,channel] of [["sound","sfx"],["music","music"]]){
+    by(button).setAttribute("aria-pressed",String(sound[channel]));
+    by(channel+"-volume").disabled=!sound[channel];
+  }
 }
 setSoundLabel();
 quick.addEventListener("click",()=>{sound.set(!sound.enabled);setSoundLabel();});
 by("sound").addEventListener("click",()=>{sound.toggle("sfx");setSoundLabel();sound.lock(true);});
 by("music").addEventListener("click",()=>{sound.toggle("music");setSoundLabel();});
-// A resumed table may open before the browser allows any audio.
-document.addEventListener("click",()=>{if(state)sound.prepare();});
+for(const channel of ["sfx","music"]){
+  const slider=by(channel+"-volume");
+  slider.value=sound.level(channel);
+  slider.addEventListener("input",()=>sound.volume(channel,slider.valueAsNumber));
+}
+by("sfx-volume").addEventListener("change",()=>sound.lock(true));
 
 const full=by("fullscreen"),fullOption=by("fullscreen-option");
 if(document.fullscreenEnabled||document.webkitFullscreenEnabled){
@@ -466,7 +473,7 @@ function render(message=""){
   }));
   by("best").textContent=best?"Best solo game on this device: "+best:"";
   const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"":next.joker?(next.bonus?(state.bonusClaimed?"100 banked! Choose a category to finish your turn.":"Choose Bonus Yahtzee for 100 points!"):"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
-  by("tip").textContent=(message?message+" ":"")+tip;
+  by("turn-hint").textContent=(message?message+" ":"")+tip;
 }
 setup.addEventListener("submit",e=>{
   e.preventDefault();
@@ -536,5 +543,5 @@ if(state&&done()){
   persist();
 }
 showRoster();syncLook();render();
-if(state)loadTray();
+if(state){sound.prepare();loadTray();}
 prewarm(!state);

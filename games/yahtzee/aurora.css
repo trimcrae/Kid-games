@@ -354,10 +354,16 @@ dialog::backdrop{background:#061321c7;backdrop-filter:blur(5px)}
 }
 .mix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .mix button{
-  display:flex;align-items:center;justify-content:space-between;gap:5px;
+  display:flex;width:100%;align-items:center;justify-content:space-between;gap:5px;
   padding:6px clamp(6px,2.6vw,14px);border-radius:10px;border:1px solid #b9a783;
   background:#f8efd9;color:#3a4544;font-size:clamp(.75rem,3.5vw,.93rem);font-weight:850;
 }
+.mix input[type="range"]{
+  display:block;min-width:0;width:calc(100% - 12px);margin:0 auto;min-height:36px;
+  color-scheme:light;accent-color:#155746;cursor:pointer;
+}
+.mix input:disabled{opacity:.45;cursor:default}
+.mix+.settings-controls{margin-top:2px}
 .mix button::after{
   content:"";width:34px;height:20px;flex:none;border-radius:16px;
   background:radial-gradient(circle at 10px center,#fff8dd 6px,transparent 7px),#796d5b;
