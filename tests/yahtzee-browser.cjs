@@ -4,7 +4,7 @@ const {createServer}=require('node:http');
 const {createReadStream,statSync}=require('node:fs');
 const {resolve,sep,extname}=require('node:path');
 const root=resolve(__dirname,'..');
-const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav'};
+const mime={'.svg':'image/svg+xml','.woff2':'font/woff2','.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav'};
 
 function serve(req,res){
   try{

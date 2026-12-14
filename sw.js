@@ -41,10 +41,10 @@ const CORE = [
   "games/yahtzee/art/rooms/christmas.room.gz?v=20261213-winter1",
   "games/yahtzee/art/rooms/parlor.webp?v=20261213-winter1",
   "games/yahtzee/art/rooms/hearth-reflections.webp?v=20261213-winter1",
-  "games/yahtzee/aurora.css?v=20261213-newgame1",
+  "games/yahtzee/aurora.css?v=20261214-cpu1",
   "games/yahtzee/themes.css?v=20261213-players1",
-  "games/yahtzee/aurora.mjs?v=20261213-newgame1",
-  "games/yahtzee/leaderboard.mjs?v=20261213-players1",
+  "games/yahtzee/aurora.mjs?v=20261214-cpu1",
+  "games/yahtzee/leaderboard.mjs?v=20261214-cpu1",
   "games/yahtzee/themes.mjs?v=20261213-winter1",
   "games/yahtzee/aurora-tray.mjs?v=20261213-glass1",
   "games/yahtzee/blender-room.mjs?v=20261213-film1",
@@ -65,7 +65,8 @@ const CORE = [
   "games/yahtzee/sound.mjs?v=20261213-audio3",
   "house-test/vendor/three.module.min.js",
   "house-test/vendor/three.core.min.js",
-  "games/yahtzee/rules.mjs?v=20261213-bonus2",
+  "games/yahtzee/computer.mjs?v=20261214-cpu1",
+  "games/yahtzee/rules.mjs?v=20261214-cpu1",
 ];
 const MAX_WARM_PAGES = 64;
 const MAX_WARM_RESOURCES = 384;

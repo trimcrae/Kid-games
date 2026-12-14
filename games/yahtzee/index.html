@@ -7,9 +7,9 @@
 <meta name="description" content="Roll five dice at the game table. Play solo or pass the table to family and friends.">
 <link rel="icon" href="art/dice.webp">
 <title>Yahtzee • Christmas Parlor</title>
-<link rel="stylesheet" href="aurora.css?v=20261213-newgame1">
+<link rel="stylesheet" href="aurora.css?v=20261214-cpu1">
 <link rel="stylesheet" href="themes.css?v=20261213-players1">
-<script type="module" src="aurora.mjs?v=20261213-newgame1"></script>
+<script type="module" src="aurora.mjs?v=20261214-cpu1"></script>
 </head>
 <body data-room-loading>
 <a class="skip" href="#play">Skip to game</a>
@@ -84,7 +84,7 @@
   </div>
   <form class="setup" id="setup">
     <fieldset id="count">
-      <legend>Players</legend>
+      <legend>People</legend>
       <div class="numbers">
         <label><input type="radio" name="players" value="1" checked><span>1</span></label>
         <label><input type="radio" name="players" value="2"><span>2</span></label>
@@ -99,6 +99,16 @@
       <span id="roster"></span>
       <svg class="icon" aria-hidden="true"><use href="#pencil"/></svg><span id="edit-label">Edit name</span>
     </button>
+    <fieldset id="opponent">
+      <legend>Computer opponent</legend>
+      <div class="numbers">
+        <label><input type="radio" name="difficulty" value="" checked><span>Off</span></label>
+        <label><input type="radio" name="difficulty" value="Easy"><span>Easy</span></label>
+        <label><input type="radio" name="difficulty" value="Medium"><span>Medium</span></label>
+        <label><input type="radio" name="difficulty" value="Hard"><span>Hard</span></label>
+      </div>
+      <p id="opponent-note">Same dice. Only the strategy changes.</p>
+    </fieldset>
     <button class="gold enter" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4Q6 2 8 3l13 8q2 1 0 2L8 21q-2 1-2-1Z"/></svg>Enter the room</button>
     <button id="resume-shared" type="button" hidden>Resume shared game</button>
     <div class="links">
@@ -192,6 +202,7 @@
 <dialog id="instructions" aria-labelledby="rules-title">
   <form class="sheet" method="dialog">
     <header class="sheet-head"><h2 id="rules-title">How to play</h2><button class="close-sheet" aria-label="Close instructions">×</button></header>
+    <p><strong>Play the computer.</strong> Choose one to five people and a difficulty before entering the room. Easy keeps matching dice, Medium looks one roll ahead, and Hard plans through both rerolls and weighs the upper bonus. Everyone rolls the same dice. Only people appear on the leaderboard.</p>
     <p>Play 13 rounds. Aim for the highest score on your own or pass the device between players.</p>
     <ol>
       <li><strong>Roll</strong> all five dice.</li>

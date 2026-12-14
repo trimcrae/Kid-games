@@ -55,7 +55,7 @@ function score(state,key){
   state.dice=Array(5).fill(0);
   state.held=Array(5).fill(false);
   state.rolls=0;
-  state.handoff=state.players.length>1&&state.turns<13*state.players.length;
+  state.handoff=state.players.filter(p=>!p.computer).length>1&&!state.players[state.active].computer&&state.turns<13*state.players.length;
   return {name:player.name,points,bonus:next.bonus};
 }
 
@@ -65,6 +65,7 @@ function loadGame(raw){
     if(!s||s.v!==1||!Array.isArray(s.players)||s.players.length<1||s.players.length>6||!Number.isInteger(s.turns)||s.turns<0||s.turns>s.players.length*13||s.active!==s.turns%s.players.length||!Number.isInteger(s.rolls)||s.rolls<0||s.rolls>3||typeof s.handoff!=="boolean"||!Array.isArray(s.dice)||s.dice.length!==5||!Array.isArray(s.held)||s.held.length!==5||s.held.some(x=>typeof x!=="boolean"))return null;
     if(s.dice.some(d=>!Number.isInteger(d)||(s.rolls?(d<1||d>6):d!==0))||((s.handoff||s.turns===s.players.length*13)&&(s.rolls||s.held.some(Boolean))))return null;
     if(s.players.some((p,i)=>!p||typeof p.name!=="string"||p.name.length<1||p.name.length>24||!p.scores||Array.isArray(p.scores)||typeof p.scores!=="object"||Object.keys(p.scores).length!==Math.floor(s.turns/s.players.length)+(i<s.active?1:0)||Object.keys(p.scores).some(k=>!keys.includes(k)||!Number.isInteger(p.scores[k])||p.scores[k]<0||p.scores[k]>50)||!Number.isInteger(p.extras)||p.extras<0||p.extras%100!==0||p.extras>1200))return null;
+    if(s.players.some((p,i)=>p.computer!==undefined&&(!i||i!==s.players.length-1||!["Easy","Medium","Hard"].includes(p.computer))))return null;
     if(s.bonusClaimed!==undefined){
       const player=s.players[s.active];
       if(s.bonusClaimed!==true||!s.rolls||player.extras<100||!choices(s.dice,player.scores).bonus)return null;

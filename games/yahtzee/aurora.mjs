@@ -1,7 +1,8 @@
-import {recordTable,showLeaderboard} from "./leaderboard.mjs?v=20261213-players1";
+import {decide} from "./computer.mjs?v=20261214-cpu1";
+import {recordTable,showLeaderboard} from "./leaderboard.mjs?v=20261214-cpu1";
 import {roomMotion} from "./room-motion.mjs?v=20261213-glass1";
 import {prepareRoom,roomStill,focalLength} from "./room-assets.mjs?v=20261213-winter1";
-import {categories,startGame,roll,choices,total,claimBonus,score,loadGame} from "./rules.mjs?v=20261213-bonus2";
+import {categories,startGame,roll,choices,total,claimBonus,score,loadGame} from "./rules.mjs?v=20261214-cpu1";
 import {lodgeSound} from "./sound.mjs?v=20261213-audio3";
 import {runDice,prewarm,openingOrder,openingPlayback,animateCompositor,playbackMs,finalPoses,renderPhoneRest,releasePose} from "./rigid-playback.mjs?v=20261213-players1";
 
@@ -286,7 +287,7 @@ layer.addEventListener("click",e=>{
   if(Number.isInteger(i)&&i>=0&&i<5)hold(i);
 });
 function hold(i){
-  if(shuffling||!state?.rolls||state.bonusClaimed||state.rolls===3||state.handoff||done())return;
+  if(computerTurn()||shuffling||!state?.rolls||state.bonusClaimed||state.rolls===3||state.handoff||done())return;
   sound.prepare();state.held[i]=!state.held[i];
   if(!state.held[i]){
     const restored=releasePose(state.dice,state.held,settledPose,i);
@@ -311,23 +312,56 @@ for(const [key,name,detail] of categories){
   b.type="button"; b.className="slot"; caption.textContent=name; helper.textContent=detail;
   caption.append(helper); b.append(caption,value); by(key.startsWith("u")?"upper":"lower").append(b);
   entries.set(key,{b,value,name});
-  b.addEventListener("click",()=>{
-    if(shuffling)return;
-    clearCheer();sound.prepare();
-    const result=score(state,key);
-    if(!result)return;
-    settledPose=null;
-    sound.score(result.bonus>0 || (key==="yahtzee"&&result.points===50));
-    if(done())recordTable(state);
-    if(done()&&state.players.length===1){
-      best=Math.max(best,total(state.players[0]).total);
-      save(bestSlot,String(best));
-    }
-    if(sheet.open)sheet.close();
-    persist(); render(result.name+" scored "+result.points+" in "+name+(result.bonus?" + 100 Yahtzee bonus = "+(result.points+result.bonus)+" points!":"."));
-    (done()?by("again"):state.handoff?pass:rollButton).focus({preventScroll:true});
-  });
+  b.addEventListener("click",()=>{if(!computerTurn())bankScore(key);});
 }
+function bankScore(key){
+  if(!state||shuffling)return;
+  const {name}=entries.get(key);
+  clearCheer();sound.prepare();
+  const result=score(state,key);
+  if(!result)return;
+  settledPose=null;
+  sound.score(result.bonus>0 || (key==="yahtzee"&&result.points===50));
+  if(done())recordTable(state);
+  if(done()&&state.players.length===1){
+    best=Math.max(best,total(state.players[0]).total);
+    save(bestSlot,String(best));
+  }
+  if(sheet.open)sheet.close();
+  persist(); render(result.name+" scored "+result.points+" in "+name+(result.bonus?" + 100 Yahtzee bonus = "+(result.points+result.bonus)+" points!":"."));
+  (done()?by("again"):state.handoff?pass:rollButton).focus({preventScroll:true});
+}
+
+function computerTurn(){
+  return state&&!done()&&state.players[state.active].computer;
+}
+let computerTimer;
+function scheduleComputer(){
+  clearTimeout(computerTimer);
+  if(!stageReady||shuffling||!computerTurn()||document.hidden||document.querySelector("dialog[open]"))return;
+  computerTimer=setTimeout(()=>{
+    if(!computerTurn()||shuffling||document.hidden||document.querySelector("dialog[open]"))return;
+    if(!state.rolls)return throwDice();
+    const plan=decide(state.dice,state.rolls,state.players[state.active]);
+    if(plan.category)return bankScore(plan.category);
+    if(plan.held.every((v,i)=>v===state.held[i]))return throwDice();
+    for(let i=0;i<5;i++){
+      if(state.held[i]&&!plan.held[i]){
+        state.held[i]=false;
+        const restored=releasePose(state.dice,state.held,settledPose,i);
+        settledPose=settledPose?.slice()??Array(5).fill(null);
+        settledPose[i]=restored;
+      }
+    }
+    state.held=plan.held;
+    const kept=state.dice.filter((_,i)=>plan.held[i]);
+    sound.lock(kept.length>0);persist();
+    render(kept.length?"Computer keeps "+kept.join(", ")+".":"Computer rerolls all five.");
+  },state.rolls?900:1200);
+}
+document.addEventListener("visibilitychange",scheduleComputer);
+document.addEventListener("close",scheduleComputer,true);
+
 const players=by("players"), nameFields=by("names");
 let lobbyNames=[profile];
 function defaultName(i,n){
@@ -340,13 +374,16 @@ function roster(){
 }
 function showRoster(){
   const names=roster();
+  const full=names.length===6;
+  by("opponent").disabled=full;
+  by("opponent-note").textContent=full?"Choose up to five people to add a computer.":"Same dice. Only the strategy changes.";
   by("roster").textContent=names.join(" · ");
   by("edit-label").textContent=names.length===1?"Edit name":"Edit names";
 }
 function editNames(){
   if(shuffling)return;
   if(settings.open)settings.close();
-  const names=state?state.players.map(p=>p.name):roster();
+  const names=state?state.players.filter(p=>!p.computer).map(p=>p.name):roster();
   by("names-title").textContent=names.length===1?"Player name":"Player names";
   nameFields.replaceChildren(...names.map((name,i)=>{
     const label=document.createElement("label"),input=document.createElement("input");
@@ -354,7 +391,7 @@ function editNames(){
     input.maxLength=24;input.autocomplete="off";
     input.placeholder=defaultName(i,names.length);
     input.value=state?name:lobbyNames[i]??"";
-    input.autofocus=i===(state?.active??0);
+    input.autofocus=i===(computerTurn()?0:state?.active??0);
     label.append(input);
     return label;
   }));
@@ -378,7 +415,7 @@ by("name-form").addEventListener("submit",event=>{
 });
 entries.get("yahtzee").b.after(by("bonus-score"));
 by("bonus-score").addEventListener("click",()=>{
-  if(!state||shuffling||!claimBonus(state))return;
+  if(computerTurn()||!state||shuffling||!claimBonus(state))return;
   persist();render();
   sound.prepare();sound.score(true);
   by("score-hint").scrollIntoView({block:"nearest"});
@@ -388,6 +425,8 @@ function persist(){save(slot,JSON.stringify(state));}
 function render(message=""){
   document.body.classList.toggle("at-entrance",!state);
   by("lobby").hidden=Boolean(state); game.hidden=!state;
+  scheduleComputer();
+  const cpu=computerTurn();
   const end=state&&done();
   by("restart").hidden=!state||end;
   by("edit-settings").disabled=by("edit-turn").disabled=shuffling;
@@ -395,7 +434,7 @@ function render(message=""){
   const wait=state.handoff, player=state.players[state.active];
   const round=Math.min(13,1+Math.floor(state.turns/state.players.length));
   const ready=state.rolls>0&&!wait&&!end&&!shuffling;
-  stage.dataset.canHold=String(ready&&!state.bonusClaimed&&state.rolls<3);
+  stage.dataset.canHold=String(!cpu&&ready&&!state.bonusClaimed&&state.rolls<3);
   game.classList.toggle("opening",state.rolls===0||Boolean(shuffling&&motion?.previous.every(n=>!n)));
   const next=ready?choices(state.dice,player.scores):null;
   const outcome=[...state.players].map(p=>({name:p.name,...total(p)}));
@@ -409,13 +448,13 @@ function render(message=""){
   by("intermission-title").textContent=end
     ?outcome.length===1?"Personal best · "+best+" points":"Top score · "+high+" points"
     :"Pass & play";
-  rollButton.disabled=!stageReady||end||wait||shuffling||state.bonusClaimed||state.rolls===3||state.held.every(Boolean);
-  rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
+  rollButton.disabled=!!cpu||!stageReady||end||wait||shuffling||state.bonusClaimed||state.rolls===3||state.held.every(Boolean);
+  rollButton.textContent=shuffling?(motion?.waiting?"Shaking dice…":"Rolling…"):cpu?"Thinking…":state.rolls===3?"All rolls used":state.rolls?"Reroll dice":"Roll dice";
   scoreOpen.disabled=shuffling;
   roomChoice.disabled=by("next-room").disabled=by("previous-room").disabled=shuffling;
-  const scoreNow=ready&&(next.bonus||state.rolls>=3||state.held.every(Boolean));
+  const scoreNow=!cpu&&ready&&(next.bonus||state.rolls>=3||state.held.every(Boolean));
   scoreOpen.classList.toggle("primed",scoreNow);
-  scoreOpen.textContent=next?.bonus&&!state.bonusClaimed?"Score +100":scoreNow?"Score this roll":"Scorecard";
+  scoreOpen.textContent=cpu?"Scorecard":next?.bonus&&!state.bonusClaimed?"Score +100":scoreNow?"Score this roll":"Scorecard";
   rounds.forEach((bar,i)=>{
     bar.classList.toggle("done",end||i<round-1);
     bar.classList.toggle("current",!end&&i===round-1);
@@ -430,10 +469,10 @@ function render(message=""){
   by("score-hint").textContent=end?"Final standings below":ready?"Choose a score to end your turn":"Roll to preview points";
   const award=by("bonus-score"), hint=by("score-hint");
   const canClaim=next?.bonus&&!state.bonusClaimed;
-  award.disabled=!canClaim;
+  award.disabled=!!cpu||!canClaim;
   award.classList.toggle("positive",Boolean(canClaim));
   by("bonus-value").textContent=canClaim?"+100":player.extras||"—";
-  by("bonus-detail").textContent=canClaim?"Tap to bank 100":state.bonusClaimed?"100 banked this turn":"100 per extra Yahtzee";
+  by("bonus-detail").textContent=cpu&&canClaim?"100 bonus points":canClaim?"Tap to bank 100":state.bonusClaimed?"100 banked this turn":"100 per extra Yahtzee";
   hint.classList.toggle("has-bonus",Boolean(next?.bonus));
   if(next?.bonus){
     const keys=Object.keys(next.points);
@@ -448,15 +487,15 @@ function render(message=""){
     const n=(shuffling&&motion?motion.previous:state.dice)[i], held=state.held[i];
     b.dataset.face=String(n);
     paint(n,0);
-    label.textContent=held?(state.rolls===3?"Held":"Release"):!n||shuffling?"Die "+(i+1):state.rolls===3?String(n):"Hold";
-    b.disabled=!ready||!!state.bonusClaimed||state.rolls>=3;
+    label.textContent=held?(cpu||state.rolls===3?"Held":"Release"):!n||shuffling?"Die "+(i+1):cpu||state.rolls===3?String(n):"Hold";
+    b.disabled=!!cpu||!ready||!!state.bonusClaimed||state.rolls>=3;
     b.setAttribute("aria-pressed",String(held));
     b.setAttribute("aria-label","Die "+(i+1)+": "+(n||"not rolled")+(held?", held":""));
   });
   for(const [key,{b,value,name}] of entries){
     const filled=Object.hasOwn(player.scores,key);
     const legal=next&&Object.hasOwn(next.points,key);
-    b.disabled=filled||!legal; b.classList.toggle("filled",filled); b.classList.toggle("positive",Boolean(legal&&(next.points[key]>0||next.bonus)));
+    b.disabled=!!cpu||filled||!legal; b.classList.toggle("filled",filled); b.classList.toggle("positive",Boolean(legal&&(next.points[key]>0||next.bonus)));
     value.textContent=filled?String(player.scores[key]):legal?String(next.points[key]):"—";
     b.setAttribute("aria-label",name+(filled?", scored "+value.textContent:legal?", score "+value.textContent:""));
   }
@@ -473,17 +512,28 @@ function render(message=""){
     return li;
   }));
   by("best").textContent=best?"Best solo game on this device: "+best:"";
+  if(cpu){
+    by("round").textContent="Round "+round+" · "+cpu;
+    by("score-hint").textContent="Computer · "+cpu;
+    by("tip").textContent=message||("Computer · "+cpu+(shuffling?" is rolling…":" is thinking…"));
+    return;
+  }
   const tip=shuffling?(motion?.waiting?"The dice are ready to throw.":"The unheld dice are in motion."):end?"Start a new game to play again.":wait?"Tap Ready to roll when the next player has the device.":!ready?"":next.joker?(next.bonus?(state.bonusClaimed?"100 banked! Choose a category to finish your turn.":"Choose Bonus Yahtzee for 100 points!"):"Five alike! Choose one of the highlighted joker boxes."):state.rolls===3?"Open Score this roll to finish your turn.":state.held.every(Boolean)?"Choose a score or release at least one die to reroll.":"Tap dice to keep them, or choose a score now.";
   by("tip").textContent=(message?message+" ":"")+tip;
 }
 setup.addEventListener("submit",e=>{
   e.preventDefault();
   save(roomKey,roomId);
-  settledPose=null;state=startGame(roster());
+  const names=roster(),level=setup.elements.difficulty.value;
+  const addComputer=level&&names.length<6;
+  if(addComputer)names.push("Computer");
+  settledPose=null;state=startGame(names);
+  if(addComputer)state.players.at(-1).computer=level;
   sound.setRoom(roomId);sound.prepare();persist();render();loadTray();if(stageReady)rollButton.focus();
 });
 by("count").addEventListener("change",showRoster);
-rollButton.addEventListener("click",async ()=>{
+rollButton.addEventListener("click",()=>{if(!computerTurn())throwDice();});
+async function throwDice(){
   if(!state||!stageReady||shuffling||state.handoff||done()||state.bonusClaimed||state.rolls>=3||state.held.every(Boolean))return;
   sound.prepare();clearCheer();
   const previous=[...state.dice], held=[...state.held], receipt=++rollGeneration;
@@ -518,13 +568,14 @@ rollButton.addEventListener("click",async ()=>{
   delete stage.dataset.toss;shuffling=false;motion=null;mountTray?.();
   render(result?"Rolled "+state.dice.join(", ")+".":failed||"The dice couldn’t roll. Try again.");
   if(result&&state.dice.every(d=>d===state.dice[0]))cheer();
-  (rollButton.disabled?scoreOpen:rollButton).focus({preventScroll:true});
-});
+  if(!computerTurn())(rollButton.disabled?scoreOpen:rollButton).focus({preventScroll:true});
+}
 pass.addEventListener("click",()=>{if(state.handoff){state.handoff=false;persist();render();rollButton.focus();}});
 function beginAgain(){
   if(!state||shuffling)return;
   if(!done()&&state.turns+state.rolls>0&&!window.confirm("Start over? The game in progress will be cleared."))return;
-  setup.elements.players.value=String(state.players.length);
+  setup.elements.players.value=String(state.players.filter(p=>!p.computer).length);
+  setup.elements.difficulty.value=state.players.at(-1).computer||"";
   lobbyNames=[profile];showRoster();
   sound.setRoom(null);
   rollGeneration++;settledPose=null;state=null;drop(slot);

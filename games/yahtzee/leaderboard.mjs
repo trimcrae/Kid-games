@@ -1,4 +1,4 @@
-import {total} from "./rules.mjs?v=20261213-bonus2";
+import {total} from "./rules.mjs?v=20261214-cpu1";
 
 const key="mcrae-yahtzee-leaderboard-v1";
 const limit=10;
@@ -32,6 +32,7 @@ export function recordTable(state,restored=false){
   const {id,time}=state.finish;
   const list=read().filter(entry=>entry.game!==id);
   for(const player of state.players){
+    if(player.computer)continue;
     list.push({game:id,time,name:player.name,points:total(player).total,players:state.players.length});
   }
   list.sort((a,b)=>b.points-a.points||b.time-a.time);
