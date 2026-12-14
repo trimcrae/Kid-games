@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict');
+const browserTest=require('./yahtzee-browser.cjs');
+
+browserTest('Computer setup, automatic turns, resume and leaderboard',async({page,visit,saved,seed})=>{
+  await visit('all');
+  const level=page.locator('#opponent input[value="Hard"]');
+  await level.check();
+  await page.locator('#count input[value="6"]').check();
+  assert.ok(await level.isDisabled());
+  await page.locator('#count input[value="1"]').check();
+  await page.locator('.enter').click();
+  await page.locator('#roll').click();
+  await page.locator('#score-open').click();
+  await page.getByRole('button',{name:/^Chance, score/}).click();
+  assert.equal((await saved()).players[1].computer,'Hard');
+  assert.ok(await page.locator('#roll').isDisabled());
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mcrae-arcade-yahtzee-v1')).rolls>0);
+  await page.reload();
+  await page.locator('#roll:enabled').waitFor({timeout:45000});
+  const game=await saved();
+  assert.equal(game.turns,2);
+  assert.equal(game.active,0);
+  assert.equal(Object.keys(game.players[1].scores).length,1);
+  const scores={u1:3,u2:6,u3:9,u4:12,u5:15,three:21,four:23,house:25,small:30,large:40,yahtzee:50,chance:20};
+  game.players[0].scores={...scores,u6:18};
+  game.players[1].scores=scores;
+  await seed({...game,active:1,turns:25,rolls:1,dice:Array(5).fill(6)});
+  await page.reload();
+  await page.locator('#again').waitFor();
+  const cpu=(await saved()).players[1];
+  assert.equal(cpu.extras,100);
+  assert.equal(cpu.scores.u6,30);
+  await page.locator('#end-leaders').click();
+  assert.equal(await page.locator('#rankings li').count(),1);
+});
