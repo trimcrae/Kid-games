@@ -1,24 +1,29 @@
 import * as THREE from './vendor/three.module.min.js';
+import {dressSeating} from './cushions.mjs';
+import {createHearth} from './hearth.mjs';
+import {fillShelves,showValley} from './playroom.mjs';
+import {christmasWeek,onChristmasEnd} from './christmas-week.mjs';
+import {hangChristmasLights} from './christmas.mjs';
 import {WalkingWorld,Body} from './physics.mjs?v=20260925-motion';
-import {createHouseLife} from './house-life.mjs?v=20261129-grandma-detail';
+import {createHouseLife} from './house-life.mjs?v=20261222-valley';
 import {rooms} from './rooms.mjs?v=20261129-grandma-detail';
 import {createHouseMaterial} from './materials.mjs?v=20260916-light';
 import {createHouseLighting} from './lighting.mjs?v=20261113-rochester';
-import {createJungle} from './jungle.mjs?v=20261129-grandma-detail';
+import {createJungle} from './jungle.mjs?v=20261222-valley';
 import {createContactShadows} from './contact-shadows.mjs';
 import {createGpuTimer} from './gpu-timer.mjs';
 import {installPostPass} from './post-aa.mjs?v=20260916-use3';
 import {installDepthPrepass} from './depth-prepass.mjs';
 import {loadHouseOcclusion} from './ambient-occlusion.mjs?v=20260916-light';
 import {loadBakedLight,UNBAKED} from './baked-light.mjs?v=20260916-light';
-import {warmupCast} from './creatures.mjs?v=20261001-visuals';
+import {warmupCast} from './creatures.mjs?v=20261222-valley';
 import {createCameraGuard,guardGroups,nearPlaneReach,createFollowRig,arrivalHeading} from './camera-guard.mjs?v=20261103-studio-life';
 import {glazingBoxes} from './glazing.mjs';
 import {createMonitor} from './monitor.mjs?v=20260916-use3';
 import {createMaraudersMap} from './marauders-map.mjs?v=20261129-grandma-detail';
 import {grandmaBoxes} from './grandma-layout.mjs?v=20261129-grandma-detail';
 import {loadGrandmaHouse,createGrandmaHouse} from './grandma-house.mjs?v=20261129-grandma-entry';
-import {createInteractions} from './interactions.mjs?v=20261129-grandma-detail';
+import {createInteractions} from './interactions.mjs?v=20261222-valley';
 import {grandmaEntryBenchBox,withoutGrandmaEntryBench} from './grandma-entry-bench.mjs?v=20261129-grandma-entry';
 import {grandmaCurioWalkBoxes} from './grandma-curio.mjs?v=20261129-grandma-entry';
 import {grandmaFurnishingBoxes} from './grandma-furnishings.mjs?v=20261129-grandma-entry';
@@ -379,6 +384,7 @@ let cameraBoom=0;
 function placeCamera(dt){
   return followRig.place({x:player.x,y:focusY,z:player.z},yaw,pitch,dt,world,guard,cameraClearance);
 }
+let holidayTick,hearthTick;
 let lastRender=performance.now();
 function render(){
   // A room probe renders six views. It must not hold up the activity iframe
@@ -388,6 +394,8 @@ function render(){
   const view=placeCamera(dt);
   camera.position.set(view.position.x,view.position.y,view.position.z);camera.lookAt(view.target.x,view.target.y,view.target.z);
   precipitation.tick(camera.position,dt);
+  hearthTick?.(now);
+  holidayTick?.(now,camera.position,player);
   cameraBoom=Math.hypot(view.position.x-view.target.x,view.position.y-view.target.y,view.position.z-view.target.z);
   // Close in, the lens widens and the view tips up past the pet (eased
   // together). Only the aim turns: the camera stays where the guard put it, so
@@ -658,6 +666,17 @@ async function load(){
     // the 'Monitor screen' box in build.py: on the desk in the front-window
     // corner, facing +x into the room.
     monitor=createMonitor(scene,renderer,{x:.352,y:1.05,z:-.66,w:.56,h:.32,facing:[1,0,0]});
+    dressSeating(scene);
+    fillShelves(scene);
+    showValley(scene);
+    hearthTick=createHearth(scene,reducedMotion);
+    if(christmasWeek){
+      const decorations=new THREE.Group();
+      decorations.name='Christmas week';
+      scene.add(decorations);
+      holidayTick=hangChristmasLights(decorations,reducedMotion);
+      onChristmasEnd(()=>{scene.remove(decorations);holidayTick=null;});
+    }
     const contact=createContactShadows(scene,data.colliders||[]);
     const kimContact=createContactShadows(scene,kimBoxes);
     if(kimContact)kimContact.mesh.position.y=.022; // above the thin carpet finish

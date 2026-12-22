@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 250">
+  <defs>
+    <linearGradient id="pine" x1=".08" x2=".72" y2=".95">
+      <stop stop-color="#dee94c"/><stop offset=".42" stop-color="#58bf53"/><stop offset=".78" stop-color="#198141"/><stop offset="1" stop-color="#00544a"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".8" y2="1">
+      <stop stop-color="#ffffa4"/><stop offset=".48" stop-color="#ffdf40"/><stop offset="1" stop-color="#f58914"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fff89e" stop-opacity=".96"/><stop offset=".56" stop-color="#ffe947" stop-opacity=".37"/><stop offset="1" stop-color="#ffc800" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ruby" cx=".37" cy=".25" r=".78">
+      <stop stop-color="#ffab6e"/><stop offset=".47" stop-color="#ff3a28"/><stop offset="1" stop-color="#ae0041"/>
+    </radialGradient>
+    <g id="tier">
+      <path fill="#064344" d="M-82 -3Q-43 26 0 18Q57 26 83 -4L0 -61Z"/>
+      <path fill="url(#pine)" d="M0 -113Q-40 -36-95 -4Q-80 5-50 -1L-61 11Q-35 11-15 4L-22 15Q12 18 36 5L31 12Q56 14 70 9L60 -2Q80 4 95 -4Q36 -40 0 -113"/>
+      <path fill="#c4e970" opacity=".56" d="M-84 -5Q-59 -12-32 -45L-44 -22L-20 -36Q-46 -4-84 -5M-9 6Q28 9 47 -15Q23 0-9 6"/>
+      <path d="M-67 -27Q-27 -4 1 -37Q32 -14 67 -33" fill="none" stroke="#ffd868" stroke-width="4"/>
+    </g>
+    <g id="light"><circle r="18" fill="url(#halo)"/><circle r="4" fill="#fffcc1"/></g>
+    <g id="ornament">
+      <ellipse ry="10" rx="11" cy="2" fill="#0e4339" opacity=".5"/>
+      <circle r="10"/>
+      <circle r="3" cx="-3" cy="-4" fill="#fffdda"/>
+    </g>
+    <g id="gift">
+      <path d="M0 0H52V38H0Z"/>
+      <path d="M0 0L-10 -7H42L52 0Z" fill="#ffe180"/>
+      <path d="M0 0L-10 -7V30L0 38Z" fill="#6b2059" opacity=".4"/>
+      <path d="M-2 9H53V14H-2Z" fill="#7d234f" opacity=".3"/>
+      <path d="M22 0H32V38H22Z" fill="url(#gold)"/>
+      <path fill="none" stroke="#ffb92f" stroke-width="6" d="M26 0C6 -28 1 -6 26 0C48 1 47 -24 26 0Z"/>
+    </g>
+  </defs>
+  <ellipse cx="100" cy="230" rx="94" ry="16" fill="#49182b" opacity=".26"/>
+  <rect x="81" y="176" width="39" height="49" rx="8" fill="#7b4124"/>
+  <use xlink:href="#tier" transform="translate(100 183)"/>
+  <use xlink:href="#tier" transform="translate(100 136) scale(.81)"/>
+  <use xlink:href="#tier" transform="translate(100 92) scale(.57)"/>
+  <g fill="url(#ruby)">
+    <use xlink:href="#ornament" x="108" y="73"/>
+    <use xlink:href="#ornament" x="61" y="112"/>
+    <use xlink:href="#ornament" x="142" y="129"/>
+    <use xlink:href="#ornament" x="36" y="169"/>
+    <use xlink:href="#ornament" x="94" y="163"/>
+  </g>
+  <g fill="url(#gold)">
+    <use xlink:href="#ornament" x="97" y="121"/>
+    <use xlink:href="#ornament" x="58" y="181"/>
+    <use xlink:href="#ornament" x="156" y="166"/>
+  </g>
+  <g fill="#39dbea">
+    <use xlink:href="#ornament" x="123" y="102"/>
+    <use xlink:href="#ornament" x="68" y="151"/>
+    <use xlink:href="#ornament" x="125" y="176"/>
+  </g>
+  <use xlink:href="#light" x="85" y="68"/>
+  <use xlink:href="#light" x="119" y="56"/>
+  <use xlink:href="#light" x="142" y="87"/>
+  <use xlink:href="#light" x="77" y="96"/>
+  <use xlink:href="#light" x="48" y="129"/>
+  <use xlink:href="#light" x="120" y="126"/>
+  <use xlink:href="#light" x="82" y="134"/>
+  <use xlink:href="#light" x="47" y="154"/>
+  <use xlink:href="#light" x="111" y="153"/>
+  <use xlink:href="#light" x="169" y="176"/>
+  <use xlink:href="#light" x="76" y="181"/>
+  <use xlink:href="#gift" transform="translate(26 189) rotate(-4) scale(1.14)" fill="#e92e3a"/>
+  <use xlink:href="#gift" transform="translate(131 194) rotate(4)" fill="#21c1ae"/>
+  <use xlink:href="#gift" transform="translate(85 213) scale(.84)" fill="#a679ed"/>
+  <circle cx="100" cy="28" r="59" fill="url(#halo)"/>
+  <path d="M100 3L108 20L127 22L113 36L117 54L100 45L82 54L86 36L72 22L92 20Z" fill="url(#gold)" stroke="#e9871c" stroke-width="2.5"/>
+  <path d="M100 6L100 30L77 23L94 22Z" fill="#fffde2"/>
+</svg>

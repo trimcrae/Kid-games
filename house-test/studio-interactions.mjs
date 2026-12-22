@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import {creature,labelSprite,PET_SCALE} from './creatures.mjs?v=20261001-visuals';
+import {creature,labelSprite,PET_SCALE} from './creatures.mjs?v=20261222-valley';
 import {BELTS,readStudio,saveStudio,dobokParts,uniformFor} from './taekwondo-uniform.mjs?v=20261103-studio-life';
 import {inKim} from './master-kim-layout.mjs?v=20261103-studio-life';
 export function studioInteractions(ctx){

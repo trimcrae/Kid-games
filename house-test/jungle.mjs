@@ -69,13 +69,13 @@ const ball=(r,sy=1)=>{const g=new THREE.SphereGeometry(r,8,6);if(sy!==1)g.scale(
 // cluster of small folded blades with an uneven outline and glimpses through
 // to the next tree. The local seed leaves the planting layout and bird perches
 // unchanged, and all blades still merge into the existing foliage draw call.
-function leafyCrown(radius,sy=1){
+function leafyCrown(radius,sy=1,count=100){
   const r=rng(Math.round(radius*10007+sy*7919)),pos=[];
   const rotation=new THREE.Quaternion(),center=new THREE.Vector3();
   const lobes=Array.from({length:5},(_,i)=>{
     const a=i*2.39996;return new THREE.Vector3(Math.cos(a)*.46,(r()-.5)*.5,Math.sin(a)*.46);
   });
-  for(let i=0;i<112;i++){
+  for(let i=0;i<count;i++){
     const lobe=lobes[i%5],a=r()*Math.PI*2,y=r()*2-1,spread=Math.sqrt(1-y*y);
     center.set(lobe.x+Math.cos(a)*spread*.62,lobe.y+y*.66,lobe.z+Math.sin(a)*spread*.62);
     center.multiplyScalar(radius);center.y*=sy;
@@ -98,9 +98,9 @@ function palmFrond(length,width,droop){
 }
 
 // Merge parts into one geometry: position, normal, colour and sway per vertex.
-// shade: [dark,light] tints a part by how much each vertex faces up (a cheap
-// canopy self-shadow: bright tops, dark undersides).
-function merge(parts){
+// Shade a crown by relative height and surface direction, preserving
+// the per-vertex colours on detailed flower patches.
+export function mergePlantParts(parts){
   const baked=[];let count=0;
   for(const p of parts){const g=p.geo.index?p.geo.toNonIndexed():p.geo;if(g!==p.geo)p.geo.dispose();g.applyMatrix4(p.matrix);count+=g.attributes.position.count;baked.push({g,p});}
   const pos=new Float32Array(count*3),nor=new Float32Array(count*3),col=new Float32Array(count*3),sway=new Float32Array(count);
@@ -108,9 +108,26 @@ function merge(parts){
   for(const {g,p} of baked){
     const n=g.attributes.position.count,na=g.attributes.normal.array;
     pos.set(g.attributes.position.array,o*3);nor.set(na,o*3);
-    if(p.shade){dark.set(p.shade[0]);light.set(p.shade[1]);}else c.set(p.color);
+    if(g.attributes.color){
+      col.set(g.attributes.color.array,o*3);
+      sway.fill(p.sway,o,o+n);
+      o+=n;g.dispose();continue;
+    }
+    // Canopy occlusion follows the height within this crown. Folded
+    // leaves tilt in every direction, so a normal alone is a poor guide.
+    let low,invHeight;
+    if(p.shade){
+      dark.set(p.shade[0]);light.set(p.shade[1]);
+      g.computeBoundingBox();low=g.boundingBox.min.y;
+      invHeight=1/Math.max(.01,g.boundingBox.max.y-low);
+    }else c.set(p.color);
     for(let i=0;i<n;i++){
-      if(p.shade){const f=THREE.MathUtils.clamp(na[i*3+1]*.6+.5,0,1);c.copy(dark).lerp(light,f);}
+      if(p.shade){
+        const h=(g.attributes.position.array[i*3+1]-low)*invHeight;
+        const f=THREE.MathUtils.clamp(.92*h+.14*na[i*3+1],0,1);
+        c.copy(dark).lerp(light,f);
+        c.r*=.82+.48*h;c.g*=.94+.16*h;c.b*=1.2-.33*h;
+      }
       col[(o+i)*3]=c.r;col[(o+i)*3+1]=c.g;col[(o+i)*3+2]=c.b;sway[o+i]=p.sway;
     }
     o+=n;g.dispose();
@@ -119,6 +136,63 @@ function merge(parts){
   geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
   geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.setAttribute('sway',new THREE.BufferAttribute(sway,1));
   geo.computeBoundingSphere();geo.computeBoundingBox();return geo;
+}
+
+// A border of lupine leaves and cup-shaped flowers. A whole patch writes
+// straight into one buffer, even the stems, centres and folded petal tips.
+// Both the cottage beds and the jungle edge use this same geometry.
+export function flowerPatch(x,y,z,width,depth,height,count,seed,palette=FLOWERS){
+  const random=rng(seed),positions=[],colors=[],pigment=new THREE.Color();
+  const vec=(x,y,z)=>new THREE.Vector3(x,y,z);
+  function tri(a,b,c,shade=1){
+    positions.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);
+    for(let i=0;i<3;i++)colors.push(pigment.r*shade,pigment.g*shade,pigment.b*shade);
+  }
+  for(let i=0;i<count;i++){
+    const h=height*(.58+.5*random()),radius=Math.min(.105,height*.27)*(.76+.45*random());
+    const base=vec(width*((i+random())/count-.5),0,(random()-.5)*depth);
+    const centre=base.clone().add(vec((random()-.5)*h*.43,h,(random()-.5)*h*.43));
+    pigment.set('#447431');
+    tri(base,base.clone().add(vec(.014,0,.007)),centre);
+    tri(base,base.clone().add(vec(-.007,0,.014)),centre);
+    for(let j=0;j<6;j++){
+      const a=random()*6.28,d=h*(.3+.32*random()),dx=d*Math.cos(a),dz=d*Math.sin(a);
+      const root=base.clone().lerp(centre,random()*.38);
+      const tip=root.clone().add(vec(dx,h*(.33+.3*random()),dz));
+      const mid=root.clone().lerp(tip,.5);mid.y+=.12*h;
+      const l=mid.clone().add(vec(-dz*.23,0,dx*.23)),r=mid.clone().add(vec(dz*.23,0,-dx*.23));
+      pigment.set(['#497d38','#7fb63a','#386e42','#82ab4a'][j%4]);
+      tri(root,l,tip,.68);tri(root,tip,r,1.1);
+    }
+    // Tilt the flowers toward different parts of the sky. Keep enough
+    // facing the street to read as open blossoms from the pet's low view.
+    const normal=vec(random()-.5,.37+random(),random()-.95).normalize();
+    const right=vec(1,0,0).cross(normal).normalize(),up=normal.clone().cross(right);
+    const point=(angle,r,lift)=>centre.clone().addScaledVector(right,radius*r*Math.cos(angle))
+      .addScaledVector(up,radius*r*Math.sin(angle)).addScaledVector(normal,radius*lift);
+    const petals=5+i%2,tint=palette[Math.floor(random()*palette.length)],a0=random()*6.28;
+    const pollen=point(0,0,.37);
+    for(let k=0;k<petals;k++){
+      const a=a0+k*2*Math.PI/petals,half=Math.PI/petals;
+      const l=point(a-half,.64,.15),r=point(a+half,.64,.15);
+      const t=point(a-.3,1,.37),b=point(a+.3,1,.37);
+      pigment.set(tint);
+      tri(centre,l,t,.85);tri(centre,t,b,1.1);tri(centre,b,r);
+      pigment.set('#ffc21b');
+      tri(point(a-half,.38,.12),point(a+half,.38,.12),pollen);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  return part(geo,x,y,z,null,{sway:.12});
+}
+
+// Small shrubs and the cottage trees use just a few sprays of leaves
+// over a dense centre, with the same shaded crowns as the jungle.
+export function gardenShrub(x,y,z,radius,color,sy=.8){
+  return part(leafyCrown(radius,sy,42),x,y,z,color,{shade:['#1f4c32',color],sway:.16});
 }
 
 // --- Plants --------------------------------------------------------------
@@ -202,7 +276,7 @@ function flowerBush(x,z,r){
   leaf.push(part(leafyCrown(s*.6,.8),x-s*.55,GROUND+s*.4,z-(r()-.5)*s,g,{sway:.3,shade:['#2c5e2f',g]}));
   const blooms=5+Math.floor(r()*5);
   for(let k=0;k<blooms;k++){const a=r()*Math.PI*2,d=s*(.5+r()*.6),y=GROUND+s*(.5+r()*.7);
-    solid.push(part(new THREE.SphereGeometry(.09,6,4),x+Math.cos(a)*d,y,z+Math.sin(a)*d,flower));}
+    leaf.push(flowerPatch(x+Math.cos(a)*d,y-.2,z+Math.sin(a)*d,.16,.15,.27,2,k*97,[flower]));}
   return {solid,leaf};
 }
 // A parrot on a perch: body, head, beak, tail and folded wings. Storybook
@@ -281,6 +355,40 @@ export function createJungle(scene,{reducedMotion=false}={}){
   const step=Math.max(1,Math.floor(seats.length/5));
   for(let i=0,k=0;i<seats.length&&k<5;i+=step,k++)add(parrot(seats[i],Math.PI+j(1.2),PARROTS[k%PARROTS.length]));
 
+  // Layer an understory behind the garden. This has its own seed, so the
+  // original trees, clearings, parrot perches and hills keep their positions.
+  const edge=rng(65476);
+  for(let i=0;i<66;i++){
+    const x=i<30?-22+2*i:i%2?-12:25;
+    const z=i<30?-33-edge()*3:-28+Math.floor((i-30)/2)*2;
+    if(kimClearing(x,z,3)||grandmaClearing(x,z,3))continue;
+    const size=1.3+edge()*1.3;
+    leaf.push(gardenShrub(x,GROUND+size*.65,z,size,DEEP[i%3],.93));
+    if(i%3===0)leaf.push(gardenShrub(x+.7,GROUND+size,z,size*.8,GREENS[i%6],1.3));
+  }
+  for(let i=0;i<18;i++){
+    const x=-9+i*1.8,z=-28.7-edge()*.32;
+    if(!kimClearing(x,z,2)&&!grandmaClearing(x,z,2)){
+      leaf.push(flowerPatch(x,GROUND,z,1.45,.48,.42+edge()*.32,7,211+i));
+    }
+  }
+  // The existing mulch beds, saplings and grass by the front walk.
+  // Flowers share the jungle's wind and draw call, and stop at the pavers.
+  const border=['#fff8d7','#ff5057','#ffac3b','#db73d4'];
+  for(let i=0;i<6;i++){
+    leaf.push(flowerPatch(4.41,-.777,4.45+i*.48,1.8,.37,.29,9,223+i,border));
+    leaf.push(flowerPatch(7.79,-.777,2.99+i*.23,1.3,.21,.34,7,231+i,border));
+  }
+  for(const [x,z] of [[6.42,7.15],[12.92,4.35]]){
+    for(let i=0;i<10;i++){
+      const angle=i*Math.PI*.2;
+      leaf.push(flowerPatch(x+.49*Math.cos(angle),GROUND,z+.49*Math.sin(angle),.26,.24,.22,3,278+i,border));
+    }
+  }
+  for(let i=0;i<35;i++){
+    const x=-.2+edge()*20,z=7.3+edge()*6.7;
+    leaf.push(flowerPatch(x,GROUND,z,.65,.46,.125,3,296+i,['#fffcea','#ffdb50']));
+  }
   // Materials: vertex colours; leaves are two-sided and sway; both follow the
   // house's exterior dim (moonlit garden seen from a lit room) and the leaves
   // take the same after-dark fill as the yard's own trees.
@@ -314,7 +422,7 @@ export function createJungle(scene,{reducedMotion=false}={}){
     if(layer1)m.layers.enable(1);group.add(m);return m;
   }
   const solidMaterial=jungleMaterial(false);
-  const solidMesh=mesh(merge(solid),solidMaterial),leafMesh=mesh(merge(leaf),jungleMaterial(true));
+  const solidMesh=mesh(mergePlantParts(solid),solidMaterial),leafMesh=mesh(mergePlantParts(leaf),jungleMaterial(true));
   // The clock for the sway (one uniform, no per-frame work otherwise).
   leafMesh.onBeforeRender=()=>{if(!reducedMotion)time.value=(performance.now()*.001)%10000;};
 
@@ -344,7 +452,7 @@ export function createJungle(scene,{reducedMotion=false}={}){
     const p=part(g,cx,GROUND-ry*.3,cz,k%2?'#4a7a55':'#41704e',{yaw:r()*Math.PI,shade:['#3d6647',k%2?'#5a8a5e':'#527f58']});
     if(kimClearing(cx,cz,Math.max(rx,rz))||grandmaClearing(cx,cz,Math.max(rx,rz)))g.dispose();else hills.push(p);
   }
-  const hillMesh=mesh(merge(hills),new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{shadow:false});
+  const hillMesh=mesh(mergePlantParts(hills),new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{shadow:false});
   hillMesh.geometry.deleteAttribute('sway');
 
   return {group,

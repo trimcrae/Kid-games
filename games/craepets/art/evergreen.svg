@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 560 144">
+  <defs>
+    <linearGradient id="fir" x2="0" y2="1">
+      <stop stop-color="#a1da56"/><stop offset=".45" stop-color="#36a64a"/><stop offset="1" stop-color="#045452"/>
+    </linearGradient>
+    <linearGradient id="satin" x2=".2" y2="1">
+      <stop stop-color="#ff8260"/><stop offset=".45" stop-color="#f52b34"/><stop offset="1" stop-color="#a61332"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".6" y2="1">
+      <stop stop-color="#fff7a1"/><stop offset=".5" stop-color="#ffcd39"/><stop offset="1" stop-color="#f07716"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="white"/><stop offset=".32" stop-color="white" stop-opacity=".6"/><stop offset="1" stop-color="#ffde55" stop-opacity="0"/>
+    </radialGradient>
+    <g id="pine">
+      <path fill="url(#fir)" stroke="#125441" stroke-width="1.2" d="M0 8Q-24 1-45 22L-24 19L-36 28Q-11 24 0 15Q30 24 51 19L34 14L47 12Q37 7 26 7L62 -2Q37 -12 5 -8L-37 -17L-26 -7L-48 -9Q-42 2 0 8Z"/>
+      <path fill="#beec63" opacity=".56" d="M-43 -8L28 5L-23 0ZM-36 18L11 6L-18 16ZM49 -2L9 1L23 -5Z"/>
+      <path fill="#fbfff5" d="M-38 -12Q-21 -22-9 -15Q1 -19 9 -14Q17 -11 43 -10Q23 -3 16 -6Q9 0-1 -6Q-12 -2-38 -12"/>
+    </g>
+    <g id="bough">
+      <use xlink:href="#pine" transform="translate(30 13) rotate(20)"/>
+      <use xlink:href="#pine" transform="translate(79 32) rotate(16)"/>
+      <use xlink:href="#pine" transform="translate(126 46) rotate(13)"/>
+      <use xlink:href="#pine" transform="translate(175 58) rotate(8)"/>
+      <use xlink:href="#pine" transform="translate(230 64) rotate(5)"/>
+    </g>
+    <g id="lamp">
+      <circle r="21" fill="url(#glow)"/>
+      <circle r="8" stroke="#ffface" stroke-width="2"/>
+      <circle cx="-2" cy="-2" r="3" fill="#fff"/>
+    </g>
+    <g id="ball">
+      <path d="M0 0V31" stroke="#ffd66d" stroke-width="3"/>
+      <rect x="-6" y="25" width="12" height="10" rx="2" fill="url(#gold)" stroke="#a3682b"/>
+      <circle cy="46" r="16" fill="url(#satin)" stroke="#9e3c30" stroke-width="1.5"/>
+      <path d="M-14 47Q0 52 14 47M-12 52Q0 57 12 52" stroke="#ffdf66" stroke-width="3" fill="none"/>
+      <ellipse cx="-6" cy="39" rx="5" ry="3" transform="rotate(-35 -6 39)" fill="#fff9ed"/>
+    </g>
+    <g id="half">
+      <path d="M0 0Q128 65 280 65" stroke="#16432e" stroke-width="35" fill="none"/>
+      <use xlink:href="#bough" transform="translate(0 -8)"/>
+      <use xlink:href="#bough"/>
+      <use xlink:href="#ball" x="100" y="43"/>
+      <use xlink:href="#ball" transform="translate(199 63) scale(.78)"/>
+      <path d="M0 10Q125 108 280 64" fill="none" stroke="#543a25" stroke-width="4"/>
+      <path d="M0 8Q125 106 280 62" fill="none" stroke="#ffd751" stroke-width="2"/>
+      <use xlink:href="#lamp" fill="#ec1938" x="20" y="24"/>
+      <use xlink:href="#lamp" fill="#ffd036" x="59" y="47"/>
+      <use xlink:href="#lamp" fill="#49defc" x="99" y="62"/>
+      <use xlink:href="#lamp" fill="#ff6e48" x="146" y="74"/>
+      <use xlink:href="#lamp" fill="#ffdd24" x="188" y="78"/>
+      <use xlink:href="#lamp" fill="#c484ff" x="228" y="73"/>
+    </g>
+    <g id="loop" fill="url(#satin)" stroke="#982735" stroke-width="2">
+      <path d="M278 68Q261 113 226 108L236 121L224 130Q270 135 285 74Z"/>
+      <path d="M284 64Q249 27 238 39Q221 59 237 87Q245 99 277 74Z"/>
+      <path d="M236 85Q234 71 278 67Q247 95 236 85Z" fill="#b31333"/>
+      <path d="M240 46Q251 38 267 57Q248 45 238 59Z" stroke="none" fill="#ff9676"/>
+    </g>
+  </defs>
+  <use xlink:href="#half"/>
+  <use xlink:href="#half" transform="translate(560) scale(-1 1)"/>
+  <use xlink:href="#pine" transform="translate(280 67)"/>
+  <use xlink:href="#loop"/>
+  <use xlink:href="#loop" transform="translate(560) scale(-1 1)"/>
+  <rect x="267" y="53" width="26" height="30" rx="9" fill="url(#satin)" stroke="#9e1731" stroke-width="2"/>
+  <ellipse cx="278" cy="58" rx="6" ry="2" fill="#ffd1a7"/>
+  <circle cx="280" cy="79" r="7" fill="url(#gold)" stroke="#b9532d" stroke-width="2"/>
+</svg>

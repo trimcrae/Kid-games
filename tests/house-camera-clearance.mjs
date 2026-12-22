@@ -9,6 +9,8 @@ import {WalkingWorld} from '../house-test/physics.mjs';
 import {rooms} from '../house-test/rooms.mjs';
 import {neighborhoodBoxes} from '../house-test/neighborhood-layout.mjs';
 import {placeGrandmaMesh} from '../house-test/grandma-house.mjs';
+import {Group} from '../house-test/vendor/three.module.min.js';
+import {grandmaWalkBoxes,createGrandmaBasement} from '../house-test/grandma-basement.mjs';
 import {grandmaBoxes} from '../house-test/grandma-layout.mjs';
 import {kimGuardData,combineGuards} from '../house-test/master-kim.mjs';
 import {createCameraGuard,guardGroups,nearPlaneReach,orbitCamera,arrivalHeading,createFollowRig,lookDown} from '../house-test/camera-guard.mjs';
@@ -25,11 +27,12 @@ const grandma=JSON.parse(fs.readFileSync(new URL('../house-test/grandma/house.js
 const grandmaMesh=gunzipSync(fs.readFileSync(new URL('../house-test/grandma/house.mesh.gz',import.meta.url)));
 const grandmaBinary=grandmaMesh.buffer.slice(grandmaMesh.byteOffset,grandmaMesh.byteOffset+grandmaMesh.byteLength);
 const guard=combineGuards(createCameraGuard(binary,guardGroups(data.groups)),
-  createCameraGuard(kim.binary,kim.groups),createCameraGuard(placeGrandmaMesh(grandmaBinary),guardGroups(grandma.groups)));
+  createCameraGuard(kim.binary,kim.groups),createCameraGuard(placeGrandmaMesh(grandmaBinary),guardGroups(grandma.groups)),
+  createGrandmaBasement(new Group()).guard);
 const built=performance.now()-began;
 // The walkthrough's own walking world: the exported colliders, the sunroom's
 // glass walls and the neighbourhood.
-const world=new WalkingWorld(data.colliders,{height:1.05});const glazing=glazingBoxes(binary,data.groups,world);world.addBoxes(glazing);world.addBoxes(neighborhoodBoxes);world.addBoxes(grandmaBoxes);
+const world=new WalkingWorld(data.colliders,{height:1.05});const glazing=glazingBoxes(binary,data.groups,world);world.addBoxes(glazing);world.addBoxes(neighborhoodBoxes);world.addBoxes(grandmaWalkBoxes(grandmaBoxes));
 const inside=p=>world.boxes.some(b=>p.x>b.min[0]+.02&&p.x<b.max[0]-.02&&p.y>b.min[1]+.02&&p.y<b.max[1]-.02&&p.z>b.min[2]+.02&&p.z<b.max[2]-.02);
 // The walkthrough's lens: 70° vertical at the widest common desktop aspect.
 // The widest near plane any screen can get: the lens is about 82° across, capped

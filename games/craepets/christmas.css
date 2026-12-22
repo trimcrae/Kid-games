@@ -1,0 +1,82 @@
+/* Festive scenery only. No effect on holiday rewards, weather or room saves. */
+body.holly-week:not(.valley) .landscape::before {
+  content: "";
+  position: absolute;
+  inset: max(-2.3vw,-4svh) 0 0;
+  background: url(art/evergreen.svg) left top / min(42%,72svh) auto no-repeat,
+              url(art/evergreen.svg) right top / min(42%,72svh) auto no-repeat;
+  filter: drop-shadow(0 4px 4px #24382a66);
+}
+.holly-week .nursery { position: relative; }
+.holly-week .nursery::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  width: 23%;
+  aspect-ratio: 1.5;
+  top: 0;
+  right: -5%;
+  transform: translateY(-55%) rotate(14deg);
+  background: url(art/stocking-cap.svg) center / contain no-repeat;
+  filter: drop-shadow(0 4px 2px #912a2566);
+}
+.holly-week .flutter { display: none; }
+.holly-week:not(.valley) .landscape { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .holly-week:not(.valley) .flurries {
+    position: absolute;
+    inset: -300px -20px 0 0;
+    background:
+      radial-gradient(circle at 12% 7%, #fff, #fff8 2px, transparent 5px),
+      radial-gradient(circle at 38% 61%, #fff, transparent 4px),
+      radial-gradient(circle at 59% 27%, #fff, transparent 5px),
+      radial-gradient(circle at 76% 90%, #fff, transparent 3px),
+      radial-gradient(circle at 91% 37%, #fff, #fffc 2px, transparent 5px),
+      radial-gradient(circle at 8% 85%, #fffd, transparent 3px),
+      radial-gradient(circle at 74% 66%, #fff, transparent 4px);
+    background-size: 317px 300px;
+    animation: snow-fall 10s linear infinite;
+  }
+}
+@keyframes snow-fall {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(-18px, 150px); }
+  100% { transform: translate(0, 300px); }
+}
+
+/* Dress the beam and use the same corner as the standing planter. Leave
+   the player's furnishings in place including when the room is full. */
+.holly-week .scene.nest .bubble { z-index: 6; }
+.holly-week .scene.nest :is(.garland,.nest-lights,.nest-plant) { display: none; }
+.holly-week .scene.nest::before,
+.holly-week .scene.nest::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+.holly-week .scene.nest::before {
+  inset: -4% 0 auto;
+  height: 33%;
+  background: url(art/evergreen.svg) top center / 33.3333% auto repeat-x;
+  filter: drop-shadow(0 .8cqh .5cqh #48202566);
+}
+.holly-week .scene.nest:not(:has(.furn:nth-child(10 of .furn)))::after {
+  right: 2%;
+  bottom: 10%;
+  width: min(24%,48cqh);
+  aspect-ratio: 4 / 5;
+  background: url(art/trimmed-tree.svg) center / contain no-repeat;
+  filter: drop-shadow(-1.5cqh 1cqh 1.25cqh #50192b66);
+}
+@container (max-aspect-ratio: 2/1) {
+  .holly-week .scene.nest::before {
+    top: -2%;
+    background-size: 50% auto;
+    background-position: left top;
+  }
+}
+@media (max-width: 800px), (max-aspect-ratio: 4/5) {
+  body.holly-week:not(.valley) .landscape::before { top: -2.9vw; background-size: 50% auto; }
+  .holly-week .nursery::after { width: 17%; right: -1%; }
+}

@@ -1,14 +1,15 @@
+import {christmasWeek} from './christmas-week.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import {activities,destinationFor} from './activities.mjs';
-import {creature,petpet,disposeCreature,labelSprite,PET_SCALE} from './creatures.mjs?v=20261001-visuals';
+import {creature,petpet,disposeCreature,labelSprite,PET_SCALE} from './creatures.mjs?v=20261222-valley';
 import {createPetpetFollow} from './petpet-follow.mjs?v=20260925-motion2';
-import {furnishing} from './furnishings.mjs?v=20261001-visuals';
+import {furnishing} from './furnishings.mjs?v=20261222-valley';
 import {familyRooms} from './rooms.mjs?v=20261103-studio-life';
 import {restoreGrandmaPosition,grandmaLayoutVersion} from './grandma-layout.mjs?v=20261129-grandma-west';
 import {restoreKimPosition,kimLayoutVersion} from './master-kim-layout.mjs?v=20261103-studio-life';
 import {uniformFor,dobokParts} from './taekwondo-uniform.mjs?v=20261103-studio-life';
 import {setupSaves} from './save-panel.mjs';
-import {createNeighborhood} from './neighborhood.mjs?v=20261129-grandma-detail';
+import {createNeighborhood} from './neighborhood.mjs?v=20261222-valley';
 import {GRANDMA_RESIDENTS,residentCompanion,residentClothes,tickResident} from './grandma-residents.mjs?v=20261129-household';
 import {ROUTINES,HOUSE_CATS,isFamily,resolveSpots,createCompanion,updateCompanion,seenFrom,freeSpot,plan,lineOfSight,callOver} from './companions.mjs?v=20260925-motion2';
 import {createGround} from './pet-ground.mjs?v=20260925-motion2';
@@ -207,7 +208,7 @@ export async function createHouseLife(tour){
   function updateAvatar(snapshot){
     petNeeds=needsOf(snapshot.pet);
     const uniform=uniformFor(snapshot.who,player,snapshot.pet);
-    const key=JSON.stringify(snapshot.pet&&[uniform,snapshot.who,snapshot.pet.species,snapshot.pet.colour,!!snapshot.pet.egg,snapshot.pet.wear,snapshot.pet.petpet]);
+    const key=JSON.stringify(snapshot.pet&&[christmasWeek,uniform,snapshot.who,snapshot.pet.species,snapshot.pet.colour,!!snapshot.pet.egg,snapshot.pet.wear,snapshot.pet.petpet]);
     if(key===avatarKey)return;avatarKey=key;
     if(avatar)disposeCreature(avatar);avatar=null;
     if(!snapshot.pet)return;
@@ -236,7 +237,7 @@ export async function createHouseLife(tour){
   function updateRoamers(){
     // House cats and the three hosts at Grandma's live in the world, not player saves.
     const family=[...api.family().filter(p=>isFamily(p.id)&&p.id!==engine.who()&&p.pet&&typeof p.pet==='object'),...HOUSE_CATS,...GRANDMA_RESIDENTS];
-    const looks=family.map(p=>JSON.stringify([p.pet.name,p.pet.species,p.pet.colour,p.pet.wear,!!p.pet.egg]));
+    const looks=family.map(p=>JSON.stringify([christmasWeek,p.pet.name,p.pet.species,p.pet.colour,p.pet.wear,!!p.pet.egg]));
     const key=JSON.stringify(family.map((p,i)=>[p.id,looks[i]]));if(key===roamKey)return;roamKey=key;
     const was=new Map(roamers.map(r=>[r.id,r]));roamers=[];
     family.forEach((p,i)=>{

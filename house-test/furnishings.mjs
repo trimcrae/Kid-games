@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import {labelSprite} from './creatures.mjs?v=20261001-visuals';
+import {labelSprite} from './creatures.mjs?v=20261222-valley';
 // Pet-sized furniture, with the original ownership, slots and bonuses. Parts
 // are baked into one mesh per finish, rather than one draw call per book/leg.
 // These small models keep the old footprint; no new walking colliders/lights.

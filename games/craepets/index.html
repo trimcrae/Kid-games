@@ -1096,6 +1096,20 @@
   </style>
   <link rel="stylesheet" href="valley.css" />
   <link rel="stylesheet" href="room.css" />
+  <link rel="stylesheet" href="christmas.css" />
+  <script type="module">
+    import { christmasWeek, onChristmasEnd } from "../../house-test/christmas-week.mjs";
+    if (christmasWeek) {
+      document.body.classList.add("holly-week");
+      const flakes = document.createElement("div");
+      flakes.className = "flurries";
+      document.querySelector(".landscape").append(flakes);
+      onChristmasEnd(() => {
+        document.body.classList.remove("holly-week");
+        flakes.remove();
+      });
+    }
+  </script>
 </head>
 <body>
   <div class="landscape" aria-hidden="true"></div>

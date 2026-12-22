@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100">
+  <defs>
+    <linearGradient id="satin" x2=".27" y2="1">
+      <stop stop-color="#ff8368"/><stop offset=".45" stop-color="#fd3634"/><stop offset="1" stop-color="#a60b2b"/>
+    </linearGradient>
+    <linearGradient id="cuff" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".7" stop-color="#fff7e3"/><stop offset="1" stop-color="#e5b8a2"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#773e27" stroke-width="4" stroke-linejoin="round">
+    <path d="M8 61Q73 -30 112 20Q133 44 132 73L94 47L100 76Z" fill="url(#satin)"/>
+    <path d="M81 20Q104 32 113 39L132 70L95 48Z" fill="#b21525" stroke="none"/>
+    <path d="M63 19Q34 38 32 46Q38 39 57 34Z" fill="#ffa38d" stroke="none"/>
+    <path d="M8 55Q47 42 101 62Q115 67 103 86Q99 96 78 88Q37 75 14 82Q-4 80 8 55Z" fill="url(#cuff)"/>
+    <path d="M120 52Q125 45 135 53Q147 58 145 65Q151 76 138 83Q129 91 120 84Q105 83 108 68Q105 56 120 52Z" fill="url(#cuff)"/>
+  </g>
+</svg>
