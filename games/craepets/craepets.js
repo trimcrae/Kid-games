@@ -1732,7 +1732,7 @@
     }
     var frame = ART.frame(houseInfo());
     return '<div class="win win-' + frame + '" aria-hidden="true">' +
-      (ART.viewArt ? ART.viewArt(v.id) : ART.view(v.id)) + weatherHtml() + seasonHtml("win") + todHtml() +
+      ART.view(v.id) + weatherHtml() + seasonHtml("win") + todHtml() +
       '<span class="win-glass"></span><span class="win-bars"></span>' +
       "</div>";
   }
@@ -1930,7 +1930,10 @@
   }
 
   function loop() {
-    try { drawScene(); } catch (e) {}
+    try {
+      if (S && !S.pet) drawPreview();
+      else drawScene();
+    } catch (e) {}
     requestAnimationFrame(loop);
   }
 
@@ -1955,12 +1958,13 @@
     if (atHome) {
       // Textures, then the window and the view through it, then your
       // furniture standing in front of both.
-      body = textureHtml() + windowHtml() + homeItemsHtml() +
+      body = textureHtml() + CPRoom.interior(houseInfo(), wallNow(), floorNow(), viewNow()) +
+        windowHtml() + homeItemsHtml() +
         '<span class="pet-shadow" aria-hidden="true"></span>';
     } else if (ART && ART.hasPano(skin)) {
       // Everywhere else gets a painted panorama instead of the old
       // scatter of emoji — same idea, an actual picture of the place.
-      body = '<span class="pano" aria-hidden="true">' + (ART.panoArt ? ART.panoArt(skin) : ART.pano(skin)) + (inTower ? "" : weatherHtml() + seasonHtml("pano") + todHtml()) + "</span>";
+      body = '<span class="pano" aria-hidden="true">' + ART.pano(skin) + (inTower ? "" : weatherHtml() + seasonHtml("pano") + todHtml()) + "</span>";
     } else {
       body = (pl.deco || []).map(function (d) {
         return decoSpan(d[0], d[1], d[2], 1, "");
@@ -2053,7 +2057,14 @@
     if (!S.pet) {
       g.className = ""; document.body.classList.remove("valley");
       var hud0 = $("#hud"); if (hud0) hud0.innerHTML = "";
-      g.innerHTML = adoptHtml(); return;
+      g.innerHTML = adoptHtml();
+      updatePicker();
+      var field = $("#pet-name");
+      if (field) field.oninput = function () {
+        pickName = field.value.trim() || D.PET_NAMES[0];
+        $("#do-adopt span").textContent = "Adopt " + pickName;
+      };
+      return;
     }
     if (view === "visit" && !visit) view = "case";
     // round at somebody's house, the room is painted from THEIR save
@@ -2084,15 +2095,11 @@
 
   /* =========================================================
      AFTER THE RENDER — the bits of the picture that need a real
-     element to draw into: the pixel-art scenery, the weather in
-     the sky, and the crayon pages.
+     element to draw into: the weather in the sky
+     and the crayon pages.
      ========================================================= */
-  var sky = null, warmed = false;
+  var sky = null;
   function afterRender(g) {
-    if (ART && ART.paintPixels) {
-      if (!warmed && ART.warm) { warmed = true; ART.warm([viewNow().id]); }
-      ART.paintPixels(g);
-    }
     mountSky();
     paintCrayons(g);
   }
@@ -2176,8 +2183,10 @@
     var p = D.profile(who);
     row.innerHTML = '<button class="who on" data-swap="1" aria-label="Playing as ' + esc(p.name) +
       '. Tap to switch player." style="--wc:' + p.colour + '">' +
-      petChip(who, 22) + '<span aria-hidden="true">' + p.emoji + "</span> " + esc(p.name) +
-      ' <span style="opacity:.7">▾</span></button>';
+      '<span class="player-avatar" aria-hidden="true">' + (petChip(who, 32) || p.emoji) + "</span> " + esc(p.name) +
+      ' <span aria-hidden="true">▾</span></button>' +
+      (S.pet ? "" : '<button class="level-gear" data-settings aria-label="Learning level" title="Learning level">' +
+        '<svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M13 1h6l1 4 3 1 4-2 4 6-4 3v6l4 3-4 6-4-2-3 1-1 4h-6l-1-4-3-1-4 2-4-6 4-3v-6l-4-3 4-6 4 2 3-1ZM16 10a6 6 0 100 12 6 6 0 100-12"/></svg></button>');
   }
 
   /* A face for a profile's pet, or nothing if they haven't adopted yet. */
@@ -2255,13 +2264,13 @@
       ? '<button class="mini" data-voice="1" aria-pressed="' + on + '" ' +
         'aria-label="' + (on ? "Reading questions aloud. Turn off." : "Read questions aloud") + '" ' +
         'title="' + (on ? "Reading aloud is ON" : "Read questions aloud") + '">' +
-        (on ? "🔊" : "🔇") + "</button>"
+        CPIcon(on ? "voice" : "mute") + "</button>"
       : "";
     return '<div class="topbar">' +
-      '<span class="coins" id="coin-count">🪙 ' + S.coins + "</span>" +
+      '<span class="coins" id="coin-count">' + CPIcon("coin") + S.coins + "</span>" +
       '<span class="petname">' + esc(S.pet.name) + " " + moodFace() + "</span>" +
       voiceBtn +
-      '<button class="mini" data-help="1" aria-label="How to play" title="How to play">❓</button>' +
+      '<button class="mini" data-help="1" aria-label="How to play" title="How to play">' + CPIcon("help") + '</button>' +
       '<span class="lvl" aria-label="Level ' + lv + '">Lv ' + lv + "</span>" +
       '<span class="xp" role="img" aria-label="' + xpInLevel() + " of " + xpToNext() + ' experience to the next level" title="' +
         xpInLevel() + "/" + xpToNext() + ' to the next level"><i style="width:' + (xpInLevel() / xpToNext() * 100) + '%"></i></span>' +
@@ -2272,26 +2281,26 @@
     var p = S.pet;
     if (p.egg) {
       var left = Math.max(0, p.egg.need - p.egg.got);
-      return '<div class="needs egg"><div class="need" role="status">🥚 <b>Snug in the egg.</b> ' +
+      return '<div class="needs egg"><div class="need" role="status">' + CPIcon("egg") + ' <b>Snug in the egg.</b> ' +
         (left ? left + " more right answer" + (left === 1 ? "" : "s") + " anywhere — or " + Math.max(0, 8 - p.egg.taps) + " more taps on it — and it hatches." : "Hatching…") +
         "</div></div>";
     }
-    var rows = [["🍽️", "Food", p.hunger], ["😊", "Happy", p.happy], ["⚡", "Energy", p.energy], ["🫧", "Clean", p.clean]];
+    var rows = [["Food", p.hunger], ["Happy", p.happy], ["Energy", p.energy], ["Clean", p.clean]];
     return '<div class="needs">' + rows.map(function (r) {
-      var v = Math.round(r[2]);
+      var v = Math.round(r[1]);
       var col = v > 60 ? "#3ddc84" : v > 33 ? "#ffd166" : "#ff5d8f";
-      return '<div class="need" role="img" aria-label="' + r[1] + " " + v + ' out of 100">' +
-             "<b aria-hidden=\"true\">" + r[0] + "</b>" +
+      return '<div class="need" role="img" aria-label="' + r[0] + " " + v + ' out of 100">' +
+             "<b aria-hidden=\"true\">" + CPIcon(r[0]) + "</b>" +
              '<span><i style="width:' + v + "%;background:" + col + '"></i></span>' +
-             "<small>" + r[1] + "</small></div>";
+             "<small>" + r[0] + "</small></div>";
     }).join("") + "</div>";
   }
 
   var NAV = [
-    ["map", "🗺️", "Map"], ["nest", "🏡", "Nest"], ["home", "🏠", "House"],
-    ["farm", "🍓", "Farm"], ["well", "📖", "Well"], ["pool", "🌈", "Pool"], ["games", "🎮", "Games"],
-    ["market", "🏪", "Market"], ["stall", "🏬", "Stall"], ["arena", "⚔️", "Arena"],
-    ["bag", "🎒", "Bag"], ["quests", "📜", "Daily"], ["diary", "📔", "Diary"], ["case", "🏆", "Case"]
+    ["map", "Map"], ["nest", "Nest"], ["home", "House"],
+    ["farm", "Farm"], ["well", "Well"], ["pool", "Pool"], ["games", "Games"],
+    ["market", "Market"], ["stall", "Stall"], ["arena", "Arena"],
+    ["bag", "Bag"], ["quests", "Daily"], ["diary", "Diary"], ["case", "Case"]
   ];
   /* The last real PLACE you were at, so the map can put a ring round it. */
   var lastPlace = "nest";
@@ -2320,7 +2329,7 @@
         dot = '<span class="dot">' + S.stall.sales.length + "</span>";
       }
       return '<button data-go="' + n[0] + '"' + (view === n[0] ? ' class="on" aria-current="page"' : "") + ">" +
-             '<span class="ic" aria-hidden="true">' + n[1] + '</span><span class="lb">' + n[2] + "</span>" + dot + "</button>";
+             '<span class="ic" aria-hidden="true">' + CPIcon(n[0]) + '</span><span class="lb">' + n[1] + "</span>" + dot + "</button>";
     };
     var places = NAV.filter(function (n) { return PLACES_ROW.indexOf(n[0]) !== -1; }).map(btn).join("");
     // NEW: the walk round the house, right after the nest, flagged until you
@@ -2328,12 +2337,12 @@
     var walkBtn = inHouse() ? "" :
       '<button data-walk="1" class="walknav" aria-label="Walk around the house in 3D' +
         (walkState().visited ? "" : " (new)") + '">' +
-        '<span class="ic" aria-hidden="true">🚶</span><span class="lb">Walk</span>' +
+        '<span class="ic" aria-hidden="true">' + CPIcon("walk") + '</span><span class="lb">Walk</span>' +
         (walkState().visited ? "" : '<span class="dot new">NEW</span>') + "</button>";
     // …and the way to open the ✨ What's new door again, on purpose.
     var newsBtn = inHouse() ? "" :
       '<button data-news="1" class="newsnav" aria-label="What\'s new in Craepets">' +
-        '<span class="ic" aria-hidden="true">✨</span><span class="lb">What\'s new</span></button>';
+        '<span class="ic" aria-hidden="true">' + CPIcon("news") + '</span><span class="lb">What\'s new</span></button>';
     var mine = NAV.filter(function (n) { return PLACES_ROW.indexOf(n[0]) === -1; })
       .map(function (n) { return btn(n) + (n[0] === "nest" ? walkBtn + newsBtn : ""); }).join("");
     return '<nav class="nav" id="nav" aria-label="Where to go">' +
@@ -2597,49 +2606,114 @@
   /* =========================================================
      ADOPTION
      ========================================================= */
-  var pickSpecies = "blorb", pickColour = "berry", pickName = "";
+  var pickSpecies = "blorb", pickColour = "sky", pickName = "";
+  var previewFrame = "", previewHello = 0;
+  // Show each creature in a sample coat until it's selected.
+  var samples = {
+    blorb: "sky", snorbit: "bubble", flarn: "tangerine", twiggle: "meadow",
+    puddlepop: "lavender", zibbit: "berry", glimmr: "sky"
+  };
+  var checkMark = '<svg aria-hidden="true" viewBox="0 0 24 24" class="tick"><path d="M4 12l5 5L20 6" stroke="white" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="4"/></svg>';
 
   function adoptHtml() {
-    var prof = D.profile(who);
-    var t = S.tier || prof.tier;
-    var little = (t === "tot" || t === "early");
-    pickName = pickName || D.PET_NAMES[Math.floor(Math.random() * D.PET_NAMES.length)];
-
+    var little = tier() === "tot" || tier() === "early";
+    var names = little ? D.PET_NAMES.slice(0, 12) : D.PET_NAMES;
+    pickName = pickName || names[Math.floor(Math.random() * names.length)];
     var species = P.SPECIES.map(function (sp) {
-      return '<button class="adopt' + (sp.id === pickSpecies ? " on" : "") + '" data-sp="' + sp.id + '">' +
-        '<img alt="' + esc(sp.name) + '" src="' + P.chip(sp.id, pickColour, 80) + '">' +
-        "<b>" + esc(sp.name) + "</b></button>";
+      return '<button class="adopt" data-sp="' + sp.id + '">' +
+        '<img alt="">' +
+        "<b>" + esc(sp.name) + "</b>" + checkMark + "</button>";
     }).join("");
-
     var sw = P.COLOURS.filter(function (c) { return c.free; }).map(function (c) {
-      return '<button class="sw' + (c.id === pickColour ? " on" : "") + '" data-col="' + c.id +
-             '" title="' + esc(c.name) + '" aria-label="' + esc(c.name) + '" style="background:' + c.swatch + '"></button>';
+      return '<button class="sw" data-col="' + c.id + '" title="' + esc(c.name) +
+        '" aria-label="' + esc(c.name) + '" style="--paint:' + c.swatch + '">' + checkMark + "</button>";
     }).join("");
-
     var nameBit = little
       ? '<div class="swatches" id="name-picks">' +
-          D.PET_NAMES.slice(0, 12).map(function (n) {
+          names.map(function (n) {
             return '<button class="ghost small" data-name="' + esc(n) + '">' + esc(n) + "</button>";
           }).join("") +
         "</div>"
       : '<div class="name-row">' +
-          '<input id="pet-name" maxlength="14" value="' + esc(pickName) + '" aria-label="Name your Craepet">' +
-          '<button class="ghost" id="dice">🎲</button>' +
+          '<input id="pet-name" maxlength="14" placeholder="' + esc(D.PET_NAMES[0]) + '" autocomplete="off" spellcheck="false" value="' + esc(pickName) + '" aria-label="Name your Craepet">' +
+          '<button id="dice" aria-label="Pick a random name" title="Pick a random name">' +
+          '<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(15 20 20)"><rect x="4" y="5" width="32" height="32" rx="9" fill="#78421f"/>' +
+          '<rect x="4" y="2" width="32" height="31" rx="9" fill="ivory" stroke="#994d20" stroke-width="2.5"/>' +
+          '<g fill="#994d20"><circle cx="12" cy="10" r="3"/><circle cx="28" cy="10" r="3"/><circle cx="20" cy="17.5" r="3"/><circle cx="12" cy="25" r="3"/><circle cx="28" cy="25" r="3"/></g></g></svg></button>' +
         "</div>";
+    var arrow = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 4l-8 8 8 8" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+    return '<section class="clearing" aria-label="Pet preview">' +
+      '<div class="perch">' +
+        '<button class="step" data-step="-1" aria-label="Previous pet">' + arrow + '</button>' +
+        '<button class="meet" aria-label="Say hello"><canvas id="preview" width="320" height="400"></canvas></button>' +
+        '<button class="step" data-step="1" aria-label="Next pet">' + arrow + '</button>' +
+        '<span class="flutter" aria-hidden="true"><i></i><i></i></span>' +
+        '<div class="glints" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+        '<button id="species-note" aria-haspopup="dialog"><strong></strong><span></span></button>' +
+      '</div></section>' +
+      '<section class="nursery">' +
+        '<h2><span>Choose your pet</span></h2>' +
+        '<div class="adopt-grid" id="species">' + species +
+          '<button class="surprise" data-random title="Choose a random pet"><span aria-hidden="true">?</span><b>Surprise</b></button>' +
+        '</div>' +
+        '<h3>Choose a color <small id="color-name"></small></h3>' +
+        '<div class="swatches" id="colours">' + sw + "</div>" +
+        '<h3>' + (little ? "Tap a name" : "Give it a name") + "</h3>" + nameBit +
+        '<button id="do-adopt"><svg aria-hidden="true" viewBox="0 0 36 36" fill="currentColor">' +
+          '<ellipse cx="5" cy="15" rx="4" ry="5.5" transform="rotate(-19 5 15)"/><ellipse cx="13" cy="7" rx="4" ry="5.6"/>' +
+          '<ellipse cx="23" cy="7" rx="4" ry="5.6"/><ellipse cx="31" cy="15" rx="4" ry="5.5" transform="rotate(19 31 15)"/>' +
+          '<path d="M6 27Q6 24 13 17Q18 12 23 17Q30 24 30 27C30 38 22 32 18 32S6 38 6 27"/></svg>' +
+          '<span></span></button>' +
+      "</section>";
+  }
 
-    return '<div class="panel">' +
-      "<h2>Welcome to the valley, " + esc(prof.name) + "! 🥚</h2>" +
-      '<p class="sub">' + esc(prof.hello) + " Pick a creature, pick a color, give it a name — then everything you teach it turns into coins.</p>" +
-      '<div class="adopt-grid" id="species">' + species + "</div>" +
-      '<p class="sub" style="margin:0.6rem 0 0" id="species-note">' + esc(P.species(pickSpecies).blurb) + " " +
-        personalityLine(P.species(pickSpecies)) + "</p>" +
-      '<p class="sub" style="margin:0.8rem 0 0.4rem">Choose a color</p>' +
-      '<div class="swatches" id="colours">' + sw + "</div>" +
-      '<p class="sub" style="margin:0.9rem 0 0.4rem">' + (little ? "Tap a name" : "Name your Craepet") + "</p>" +
-      nameBit +
-      '<p style="margin:1rem 0 0"><button class="act" id="do-adopt" style="--ac:var(--green);width:100%">' +
-        '<span class="em">🥚</span>Adopt ' + esc(pickName) + "</button></p>" +
-    "</div>" + levelPickerHtml();
+  // Keep the name field, keyboard focus and the animated scenery in place
+  // while trying out different pets and coats.
+  function updatePicker() {
+    var sp = P.species(pickSpecies);
+    var buttons = document.querySelectorAll("#species [data-sp], #colours button, #name-picks button");
+    buttons.forEach(function (btn) {
+      var selected = btn.dataset.sp === pickSpecies || btn.dataset.col === pickColour || btn.dataset.name === pickName;
+      btn.classList.toggle("on", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+      var id = btn.dataset.sp;
+      if (id) {
+        var portrait = $("img", btn), coat = selected ? pickColour : samples[id];
+        if (portrait.dataset.coat !== coat) {
+          portrait.src = P.chip(id, coat, 86);
+          portrait.dataset.coat = coat;
+        }
+      }
+    });
+    $("#color-name").textContent = P.colour(pickColour).name;
+    $("#species-note strong").textContent = sp.name;
+    $("#species-note span").textContent = sp.blurb;
+    $("#species-note").setAttribute("aria-label", sp.name + ". " + sp.blurb + " Learn about my favorites.");
+    $("#do-adopt span").textContent = "Adopt " + pickName;
+    previewFrame = "";
+    drawPreview();
+  }
+
+  function drawPreview() {
+    var now = performance.now();
+    var frame = now < previewHello ? "happy" : !calm && now % 3900 < 140 ? "blink" : "idle";
+    if (frame === previewFrame) return;
+    var cv = $("#preview"), sprite = P.sprite(pickSpecies, pickColour, frame);
+    if (!cv || !sprite) return;
+    var ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(sprite, 0, -40);
+    previewFrame = frame;
+  }
+
+  function greetPreview() {
+    previewHello = performance.now() + 740;
+    chirp({ species: pickSpecies });
+    if (calm || !$("#preview").animate) return;
+    $("#preview").animate([
+      { transform: "scale(1.08,.91)" }, { transform: "translateY(-14%) scale(.97,1.04)" },
+      { transform: "scale(1.04,.97)" }, { transform: "none" }
+    ], { duration: 540, easing: "ease-out" });
   }
 
   function adopt(name) {
@@ -2664,10 +2738,9 @@
     narrate(["egg-hello"]);
   }
 
-  function levelPickerHtml() {
+  function levelPickerHtml(inSheet) {
     var t = tier();
-    return '<div class="panel">' +
-      "<h2>⚙️ Learning level</h2>" +
+    return (inSheet ? "<div>" : '<div class="panel"><h2>⚙️ Learning level</h2>') +
       '<p class="sub">Every question in the valley is asked at this level. Change it any time — the pet does not mind.</p>' +
       '<div class="settings-row">' + D.TIERS.map(function (x) {
         return '<button class="ghost' + (x.id === t ? " on" : "") + '" data-tier="' + x.id + '">' +
@@ -3205,10 +3278,10 @@
         (a.rung < 5 ? ". " + (a.hist.length && run < 5 ? (5 - run) + " more in a row" : "5 in a row") + " and the heat goes up." : ". That is as hot as it gets!") + "</p>";
     }
 
-    return '<div class="panel">' +
-      "<h2>" + info.title + "</h2>" +
+    return '<div class="panel lesson">' +
+      '<div class="lesson-info"><h2>' + info.title + "</h2>" +
       '<p class="sub">' + info.sub + "</p>" + npcHtml(place) +
-      basket + extra +
+      basket + extra + "</div>" +
       quizHtml(sess) +
     "</div>";
   }
@@ -3540,24 +3613,24 @@
     var streakBit = (S.dayStreak || 0) > 1
       ? '<p class="sub" style="margin:0.8rem 0 0">📅 <b>' + S.dayStreak +
         " days in a row!</b> Keep it going — the daily gift grows with the streak.</p>" : "";
-    return walkInviteHtml() + '<div class="panel">' +
+    return '<div class="panel">' +
       "<h2>🏡 " + esc(S.pet.name) + "'s nest</h2>" +
       '<p class="sub">' + esc(nestLine()) + " &nbsp;·&nbsp; " + esc(P.species(S.pet.species).name) +
         ", " + esc(P.colour(S.pet.colour).name) + ", " + age + (age === 1 ? " day" : " days") + " old. " +
         '<button class="ghost small" data-rename="1">✏️ Rename</button> ' +
         '<button class="ghost small" data-photo="1">📸 Photo</button></p>' +
       '<div class="acts">' +
-        '<button class="act" data-do="feed" style="--ac:#ff8f4d"><span class="em">🍽️</span>Feed</button>' +
-        '<button class="act" data-do="play" style="--ac:#3ddc84"><span class="em">🎾</span>Play</button>' +
-        '<button class="act" data-do="wash" style="--ac:#38b6ff"><span class="em">🫧</span>Wash</button>' +
-        '<button class="act" data-do="rest" style="--ac:#8a5cff"><span class="em">😴</span>Rest</button>' +
-        '<button class="act" data-do="read" style="--ac:#e05fa8"><span class="em">📖</span>Read</button>' +
-        '<button class="act" data-do="dress" style="--ac:#d99000"><span class="em">👒</span>Dress</button>' +
+        '<button class="act" data-do="feed" style="--ac:#ff8f4d"><span class="em">' + CPIcon("Food") + '</span>Feed</button>' +
+        '<button class="act" data-do="play" style="--ac:#3ddc84"><span class="em">' + CPIcon("ball") + '</span>Play</button>' +
+        '<button class="act" data-do="wash" style="--ac:#38b6ff"><span class="em">' + CPIcon("Clean") + '</span>Wash</button>' +
+        '<button class="act" data-do="rest" style="--ac:#8a5cff"><span class="em">' + CPIcon("rest") + '</span>Rest</button>' +
+        '<button class="act" data-do="read" style="--ac:#e05fa8"><span class="em">' + CPIcon("well") + '</span>Read</button>' +
+        '<button class="act" data-do="dress" style="--ac:#d99000"><span class="em">' + CPIcon("hat") + '</span>Dress</button>' +
       "</div>" + shelfLine() +
       '<p class="sub" style="margin:0.8rem 0 0">💛 ' + personalityLine() + "</p>" +
       '<p class="sub" style="margin:0.8rem 0 0">Coins come from the Farm, the Well, the Pool and the Arena — ' +
         "every one of them pays you for learning something.</p>" + streakBit +
-    "</div>" + partyHtml() + timesHtml() + mailHtml() + stepsHtml() + wishPanel() + reviewHtml() + levelPickerHtml();
+    "</div>" + walkInviteHtml() + partyHtml() + timesHtml() + mailHtml() + stepsHtml() + wishPanel() + reviewHtml() + levelPickerHtml();
   }
 
   /* =========================================================
@@ -3616,10 +3689,10 @@
       esc(spec().blurb) + " It hatches when it hears you learning: <b>" + left + " right answer" + (left === 1 ? "" : "s") +
       "</b> anywhere in the valley, or <b>" + Math.max(0, EGG_TAPS - e.taps) + " more taps</b> on the shell.</p>" +
       '<div class="acts">' +
-        '<button class="act" data-goto="farm" style="--ac:#ff8f4d"><span class="em">🍓</span>Sums at the Farm</button>' +
-        '<button class="act" data-goto="well" style="--ac:#8a5cff"><span class="em">📖</span>Words at the Well</button>' +
-        '<button class="act" data-goto="pool" style="--ac:#38b6ff"><span class="em">🌈</span>The Pool</button>' +
-        '<button class="act" data-tapegg="1" style="--ac:#d99000"><span class="em">👆</span>Tap the egg</button>' +
+        '<button class="act" data-goto="farm" style="--ac:#ff8f4d"><span class="em">' + CPIcon("farm") + '</span>Sums at the Farm</button>' +
+        '<button class="act" data-goto="well" style="--ac:#8a5cff"><span class="em">' + CPIcon("well") + '</span>Words at the Well</button>' +
+        '<button class="act" data-goto="pool" style="--ac:#38b6ff"><span class="em">' + CPIcon("pool") + '</span>The Pool</button>' +
+        '<button class="act" data-tapegg="1" style="--ac:#d99000"><span class="em">' + CPIcon("egg") + '</span>Tap the egg</button>' +
       "</div>" +
       '<p class="sub" style="margin:0.8rem 0 0">💛 ' + personalityLine() + "</p>" +
     "</div>" + levelPickerHtml();
@@ -6305,22 +6378,46 @@
 
     if (!S.pet) {
       // adoption screen
-      var sp = t.closest("[data-sp]");
-      if (sp) { pickSpecies = sp.dataset.sp; sfx("pop"); return render(); }
-      var col = t.closest("[data-col]");
-      if (col) { pickColour = col.dataset.col; sfx("pop"); return render(); }
-      var nm = t.closest("[data-name]");
-      if (nm) { pickName = nm.dataset.name; sfx("pop"); return render(); }
-      if (t.closest("#dice")) {
-        pickName = D.PET_NAMES[Math.floor(Math.random() * D.PET_NAMES.length)];
+      if (t.closest("[data-settings]")) return openSheet(sheet("Learning level", levelPickerHtml(true)));
+      if (t.closest("#species-note")) {
+        var preview = P.species(pickSpecies);
+        return openSheet(sheet("Meet " + preview.name, '<p>' + esc(preview.blurb) + '</p><p>' + personalityLine(preview) + '</p>'));
+      }
+      if (t.closest(".meet")) return greetPreview();
+      var sp = t.closest("[data-sp]"), step = t.closest("[data-step]"), random = t.closest("[data-random]");
+      var col = t.closest("[data-col]"), nm = t.closest("[data-name]");
+      if (sp || step || random || col || nm || t.closest("#dice")) {
+        if (sp) pickSpecies = sp.dataset.sp;
+        if (step || random) {
+          var i = P.SPECIES.indexOf(P.species(pickSpecies)), count = P.SPECIES.length;
+          var offset = step ? Number(step.dataset.step) : 1 + Math.floor(Math.random() * (count - 1));
+          pickSpecies = P.SPECIES[(i + offset + count) % count].id;
+        }
+        if (col) pickColour = col.dataset.col;
+        if (nm) pickName = nm.dataset.name;
+        if (t.closest("#dice")) {
+          var names = D.PET_NAMES.filter(function (n) { return n !== pickName; });
+          pickName = names[Math.floor(Math.random() * names.length)];
+          $("#pet-name").value = pickName;
+        }
         sfx("pop");
-        return render();
+        updatePicker();
+        return;
       }
       var tr = t.closest("[data-tier]");
-      if (tr) { S.tier = tr.dataset.tier; save(); sfx("pop"); return render(); }
+      if (tr) {
+        S.tier = tr.dataset.tier;
+        save();
+        sfx("pop");
+        closeSheet();
+        render();
+        var gear = $("[data-settings]");
+        if (gear) gear.focus();
+        return;
+      }
       if (t.closest("#do-adopt")) {
         var field = $("#pet-name");
-        var name = ((field ? field.value : pickName) || "").trim().slice(0, 14) || pickName;
+        var name = ((field ? field.value : pickName) || "").trim().slice(0, 14) || pickName || D.PET_NAMES[0];
         return adopt(name);
       }
       return;
@@ -6639,6 +6736,7 @@
     hush();
     moodLine.m = null;              // a new pet gets its own greeting
     reviewGap = 0;
+    pickName = "";
     who = id;
     try { localStorage.setItem(WHO_KEY, id); } catch (e) {}
     S = next;
@@ -6657,9 +6755,6 @@
     closeSheet();
     passTime();
     render();
-    var p = D.profile(id);
-    var tag = $("#tagline");
-    if (tag) tag.textContent = p.hello;
     sfx("pop");
     postWaiting();
   }
@@ -6683,9 +6778,6 @@
     } catch (e) { pauseSavedData(who); return; }
     passTime();
     rollDay();
-
-    var tag = $("#tagline");
-    if (tag) tag.textContent = D.profile(who).hello;
 
     document.addEventListener("click", onClick, false);
     document.addEventListener("keydown", onKey, false);

@@ -1142,9 +1142,24 @@ const GAMES = {
 
     // adopt: pick a creature, a colour and a name
     if (await page.locator(".adopt").count() !== 7) throw new Error("expected 7 creatures to adopt");
-    await page.locator('[data-sp="zibbit"]').click();
-    await page.locator('[data-col="sky"]').click();
     await page.fill("#pet-name", "Wobble");
+    await page.locator('[data-step="-1"]').click();
+    await page.locator('[data-sp="zibbit"]').click();
+    await page.locator('[data-col="berry"]').click();
+    await page.locator('[data-col="sky"]').click();
+    const preview = await page.evaluate(() => {
+      const canvas = document.querySelector("#preview");
+      return {
+        painted: canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some(v => v),
+        selected: document.querySelector('.adopt[aria-pressed="true"]').dataset.sp,
+        colour: document.querySelector('#colours [aria-pressed="true"]').dataset.col,
+        caption: document.querySelector("#do-adopt").textContent
+      };
+    });
+    if (!preview.painted || preview.selected !== "zibbit" || preview.colour !== "sky" || preview.caption !== "Adopt Wobble") {
+      throw new Error("adoption preview lost the name, pet or colour: " + JSON.stringify(preview));
+    }
+    await checkNoHOverflow(page, g, d);
     await page.locator("#do-adopt").click();
     await page.waitForSelector("#pet-canvas");
     if (!(await page.locator(".petname").textContent()).includes("Wobble")) throw new Error("the pet was not named");

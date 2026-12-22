@@ -94,18 +94,6 @@ window.CPArt = (function () {
         el("stop", { offset: 1, "stop-color": colour, "stop-opacity": 0 }))) +
       disc(cx, cy, r, "url(#" + id + ")");
   }
-  /* A row of people in a stand: little heads and shoulders. */
-  function crowdRow(x0, y, n, step, seed) {
-    var out = "", cols = ["#8f5fc0", "#5f8fc0", "#c05f8f", "#c0a05f", "#5fc09a", "#e07a5f"];
-    for (var i = 0; i < n; i++) {
-      var x = x0 + i * step + ((i * 7 + seed) % 3) - 1;
-      var c = cols[(i + seed) % cols.length];
-      out += el("path", { d: "M" + (x - 2.2) + "," + (y + 3) + " q2.2,-3.2 4.4,0 Z", fill: c, opacity: 0.9 }) +
-        disc(x, y - 0.6, 1.6, c);
-    }
-    return out;
-  }
-
   /* A scatter of stars that is the same every time you look at it —
      twinkling randomness on every redraw is a headache, not a sky. */
   function starfield(n, w, h, fill, seed) {
@@ -187,14 +175,12 @@ window.CPArt = (function () {
   };
 
   V.windowsun = function () {
-    var g = vgrad([[0, "#8fd3ff"], [0.6, "#cdeeff"], [1, "#eafaff"]]);
-    return defs(g.def) + rect(0, 0, 120, 90, "url(#" + g.id + ")") +
-      disc(88, 20, 11, "#ffe27a") + disc(88, 20, 15, "#ffe27a", 0.28) +
-      ridge([[20, 62], [55, 58], [95, 64], [120, 60]], 62, "#8ecf74") +
-      ridge([[30, 72], [70, 68], [120, 74]], 72, "#6fb85c") +
-      cloud(18, 26, 1, "#fff", 0.95) + cloud(58, 16, 0.7, "#fff", 0.8) +
-      bird(38, 36, 2.2) + bird(52, 30, 1.7) +
-      tree(24, 74, 1.5, "#4f9b52") + tree(100, 76, 1.2, "#57a85c");
+    // From the nest, the window looks across the meadow to the same
+    // hazy hills and windmill as the farm.
+    var foliage = repeatArt(bough(0, 0, 1));
+    return at(-60, 0, 1, sunshine() + meadow()) + windmill(32, 61, 0.75) +
+      foliage(10, 79, 0.95) + foliage(104, 86, 1.2) + foliage(1, 89, 1.3) +
+      foliage(120, 79, 1.05) + bird(84, 32, 1.5);
   };
 
   V.garden = function () {
@@ -995,260 +981,333 @@ window.CPArt = (function () {
 
   /* =========================================================
      THE PANORAMAS — the places you go to that are not home.
-     Drawn across the top of the scene in a 240 x 90 box, so
-     they can be cropped from the sides without losing anything.
+     Drawn in a 240 x 90 box. Keep the centre clear and put key
+     landmarks to either side, where the pet won't hide them.
      ========================================================= */
   var P = {};
 
+  // A little variation for each blade of grass and each roof tile. Keep
+  // each patch deterministic so the landscape doesn't move between turns.
+  function scatter(n, seed, paint) {
+    function roll() {
+      seed = (1664525 * seed + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    var out = "";
+    for (var i = 0; i < n; i++) out += paint(i, roll);
+    return out;
+  }
+  function at(x, y, s, art, angle) {
+    return el("g", { transform: "translate(" + x + " " + y + ") scale(" + s + ") rotate(" + (angle || 0) + ")" }, art);
+  }
+  function oval(x, y, rx, ry, c, opacity) {
+    return el("ellipse", { cx: x, cy: y, rx: rx, ry: ry, fill: c, opacity: opacity });
+  }
+  function wash(a, b, draw) {
+    var grad = vgrad([[0, a], [1, b]]);
+    return defs(grad.def) + draw("url(#" + grad.id + ")");
+  }
+  function hill(d, a, b) {
+    return wash(a, b, function (fill) { return path(d + " L240 90 H0Z", fill); });
+  }
+  function sunshine() {
+    var fir = [repeatArt(pine(0, 0, 1, "#54b296")), repeatArt(pine(0, 0, 1, "#44a68a"))];
+    return wash("#57bef3", "#fff8c9", function (fill) { return rect(0, 0, 240, 58, fill); }) +
+      glow(157, 17, 48, "#ffffef", 0.95) + disc(157, 17, 8, "#fffde5") +
+      [[34, 24, 1.6], [87, 16, 1.2], [149, 28, 1], [207, 18, 1.8]].map(function (p) {
+        return at(p[0], p[1], p[2], path("M-20 0Q-20-3-14-3Q-11-9-7-7C-4-16 7-14 7-7Q13-8 14-4Q19-4 21 0Z", "#fffffa", 0.88) +
+          oval(7, 2, 12, 0.7, "#fff", 0.7));
+      }).join("") +
+      hill("M0 40Q23 30 38 39Q64 20 93 41Q113 30 144 42Q177 21 194 34Q215 21 240 30", "#7cbeca", "#b3e5c2") +
+      hill("M0 50Q32 32 75 45T150 46Q207 28 240 46", "#57b994", "#baea8b") +
+      scatter(60, 1123, function (i, rand) {
+        return fir[i % 2](i * 4.3, 53 + 3 * Math.sin(i / 5), 0.4 + rand() * 0.84);
+      }) + hill("M0 49Q25 42 72 51T164 48Q197 41 240 49", "#bfec70", "#4dae69") +
+      bird(112, 22, 1.5, "#427a98") + bird(119, 18, 1, "#427a98") + bird(125, 22, 0.8, "#427a98");
+  }
+  // Scalloped foliage in three values, lit along the upper edge.
+  function bough(x, y, scale, dark) {
+    var inks = dark ? ["#141942", "#1a2953", "#293b6a", "#3e5590"] : ["#166260", "#238561", "#76be4c", "#c6e863"];
+    var leaves = path("M-17 0Q-20-9-11-9Q-8-18 1-14Q12-17 15-7Q23-5 18 3Q12 13 2 10Q-8 16-17 0", inks[0]);
+    leaves += scatter(14, 51, function (i, rand) {
+      var x = rand() * 32 - 16, y = rand() * 10 - 8 + x * x * 0.017;
+      return disc(x, y, 4 + rand() * 4, inks[1]) + disc(x, y - 3, 3.8 + rand(), inks[2]);
+    });
+    return at(x, y, scale, leaves + scatter(19, 20, function (i, rand) {
+      var x = rand() * 34 - 17, y = rand() * 13 - 12 + x * x * 0.016;
+      return at(Math.round(x), Math.round(y), 1, oval(0, 0, 1.45, 0.55, i % 3 ? inks[3] : inks[0], 0.64), rand() * 100 - 50);
+    }));
+  }
+  // Store detailed, repeated objects once per illustration. References
+  // stay local to their SVG, even when the house shop shows many views.
+  function repeatArt(art) {
+    var id = "cpm" + (++gradN);
+    var definition = defs(el("g", { id: id }, art));
+    return function (x, y, scale) {
+      var result = definition + at(x, y, scale, el("use", { href: "#" + id }));
+      definition = "";
+      return result;
+    };
+  }
+  function woods(dark) {
+    var foliage = repeatArt(bough(0, 0, 1, dark));
+    function edge(t) {
+      var bark = dark ? "#181535" : "#734652";
+      return path("M-4 80Q6 46 4 30L-6 9L0 0H24Q14 11 15 37Q21 30 28 18L37 14Q31 33 16 43Q16 72 24 82Z", bark) +
+        path("M11 15Q8 58 15 74Q14 42 12 40L27 26Q20 33 13 36L16 5", dark ? "#293156" : "#ae6041") +
+        foliage(4, 21, 1.25) + foliage(29, 3, 1.3) + foliage(10, 0, 1.6) +
+        foliage(25, 69, t) + foliage(-1, 77, 1.1);
+    }
+    return edge(0.7) + el("g", { transform: "translate(240 0) scale(-1 1)" }, edge(0.94));
+  }
+  function meadow() {
+    return hill("M0 56Q76 65 132 59T240 60", "#d5f267", "#52ae51") +
+      path("M97 58Q135 59 120 67T144 90H90Q78 78 106 67T97 58", "#ffdd88") +
+      scatter(100, 55, function (i, rand) {
+        var x = rand() * 240, y = 61 + rand() * 27;
+        return at(Math.round(x), Math.round(y), 0.3 + (y - 61) / 40,
+          x < 90 || x > 140 ? path("M0 0Q0-2-2-3Q0-3 1-1L3-4V0Z", i % 2 ? "#276e45" : "#ffff9b", 0.5) :
+          oval(0, 0, 1.5, 0.48, "#fff9c5", 0.6));
+      });
+  }
+  function flowers(dark) {
+    return [0, 1].map(function (right) {
+      var greens = dark ? ["#181635", "#26215d", "#393678", "#475593"] : ["#0c6056", "#278746", "#75c83f", "#c4df37"];
+      var blooms = dark ? ["#8a8bff", "#c9a8ff", "#83edff"] : ["#fffdec", "#ff6484", "#ffc434"];
+      return el("g", { transform: right ? "translate(240 0) scale(-1 1)" : null },
+        path("M0 72Q46 78 85 90H0Z", greens[0]) +
+        scatter(60, right + 8, function (i, rand) {
+          var x = rand() * 87, y = 76 + rand() * 14 + x * 0.13;
+          return at(Math.round(x), Math.round(y), 0.6 + rand() * 0.65,
+            path("M0 0Q-5-1-6-7Q-1-6 0 0", greens[i % 4]), rand() * 133 - 26);
+        }) + scatter(12, right + 12, function (i, rand) {
+          var x = rand() * 75, y = 71 + rand() * 17 + x * 0.17;
+          return at(Math.round(x), Math.round(y), 0.5 + rand() * 0.7,
+            el("g", { fill: blooms[i % 3] }, disc(-1, -0.6, 1.1) + disc(0, -1.4, 1.1) +
+              disc(1.1, -0.2, 1.1) + disc(-0.7, 1, 1.1) + disc(0.8, 1, 1.1)) + disc(0, 0, 0.8, i % 3===2 ? "#d55631" : "#ffd841"));
+        }));
+    }).join("");
+  }
+  function fence() {
+    return [0, 156].map(function (x) {
+      return at(x, 63, 1, rect(0, -5, 83, 2, "#b96935") + rect(0, -10, 83, 2, "#f3ac50") +
+        scatter(8, 2, function (i) {
+          return at(i * 11, 0, 1, path("M0 0V-12L1.5-14L3-12V0Z", "#ffce84") + rect(2, -12, 1, 12, "#b06a45") + disc(1, -9, 0.5, "#916554"));
+        }));
+    }).join("");
+  }
+  function farmstead() {
+    var barn = oval(5, 0, 29, 2, "#439452", 0.65) +
+      rect(12, -31, 12, 30, "#d5cdd5", { rx: 2 }) + rect(14, -31, 5, 30, "#fff2de") +
+      path("M11-29Q18-44 25-29Z", "#626790") + rect(11, -30, 14, 2, "#484876") +
+      path("M-15 0V-17L-10-26L0-30L10-26L15-17V0Z", "#ed5142") +
+      scatter(9, 3, function (i) { return rect(-13 + i * 3, -18, 0.8, 18, "#d53f40"); }) +
+      path("M0-30L10-26L15-17V0H23V-17L18-26L8-30Z", "#ab3544") +
+      path("M-16-17L-11-26L0-31L11-26L16-17H25L19-28L8-32H0L-12-27L-18-17Z", "#45456b") +
+      el("path", { d: "M-17-17L-11-27L0-31L11-27L17-17", stroke: "#fff8df", "stroke-width":1.5, fill: "none" }) +
+      rect(-8, -14, 16, 14, "#fff9dd") + rect(-6.5, -13, 13, 13, "#bd3043") + rect(-0.6, -13, 1.2, 13, "#fff9dd") +
+      line(-6, -12, 6, 0, "#fff9dd") + line(6, -12, -6, 0, "#fff9dd") + disc(0, -22, 4, "#fff9dd") + disc(0, -22, 2.6, "#433854") +
+      line(-3, -22, 3, -22, "#fff9dd", 0.7) + line(0, -25, 0, -19, "#fff9dd", 0.7);
+    return at(172, 56, 1, barn) + windmill(63, 54, 0.9);
+  }
+  function windmill(x, y, scale) {
+    var mill = path("M-10 0L-6-25H6L10 0Z", "#fff7dc") + path("M0 0L2-24H6L10 0Z", "#e7ab79") +
+      path("M-9-24Q0-44 9-24Z", "#ce4a41") + rect(-2, -10, 4, 10, "#694254", {rx: 2}) +
+      at(0, -24, 1, scatter(4, 5, function (i) {
+        return at(0, 0, 1, line(0, 0, 0, -20, "#845050", 1.1) + rect(0.5, -20, 4, 14, "#fffbe9")+
+          line(4.5, -19, 4.5, -6, "#a05a44", 0.6) + line(0, -14, 4, -14, "#ce996c", 0.7), 90 * i + 34);
+      }) + disc(0, 0, 2.2, "#c1583b") + disc(0, 0, 1, "#ffdf88"));
+    return at(x, y, scale, mill);
+  }
   P.farm = function () {
-    var g = vgrad([[0, "#8fd0ff"], [0.65, "#dff2ff"], [1, "#f2fbe8"]]);
-    var rows = "";
-    for (var i = 0; i < 6; i++) {
-      rows += el("path", { d: "M-4," + (72 + i * 3) + " q120,-" + (4 + i * 1.5) + " 250,0",
-        fill: "none", stroke: i % 2 ? "#7fbf5f" : "#9ed86f", "stroke-width": 2.6 });
-    }
-    var berries = "";
-    [[24, 74], [56, 76], [92, 73], [140, 75], [178, 74], [212, 76]].forEach(function (b, i) {
-      berries += disc(b[0], b[1], 2.4, i % 2 ? "#e8384f" : "#5b7fd6") + disc(b[0], b[1] - 1, 0.8, "#fff", 0.5) +
-        line(b[0], b[1] - 2.4, b[0], b[1] - 6, "#4f9b52", 0.8);
+    var berries = scatter(8, 33, function (i, rand) {
+      return at(i < 4 ? 33 + i * 14 : 149 + (i - 4) * 14, 65 + Math.round(8 * rand()), 0.85 + rand() * 0.5,
+        oval(0, 6, 6, 1.5, "#438547", 0.5) + path("M0 6Q-9 5-9-2Q-4-2 0 3Q4-2 9-2Q9 5 0 6", "#328746") + path("M0-2C8-6 6 4 0 6C-6 4-8-6 0-2", "#e62a48") +
+        oval(-2, 0, 1, 1.4, "#ff8591") + path("M0-1Q-8-2-5-4L-1-3L0-6L1-3L5-4Q4-2 0-1", "#278044") +
+        disc(-2, 2, 0.4, "#ffe996") + disc(1, 3, 0.4, "#ffe996") + disc(3, 0, 0.4, "#ffe996"), i % 2 ? -15 : 15);
     });
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      disc(38, 20, 10, "#ffe27a") + cloud(90, 16, 1.1) + cloud(160, 22, 0.9) + cloud(214, 14, 0.8) +
-      ridge([[60, 54], [150, 50], [240, 56]], 54, "#a9dd8e") +
-      el("g", {}, rect(150, 40, 26, 20, "#c0552f") + poly("148,40 163,30 178,40", "#8f3f24") +
-        rect(159, 48, 8, 12, "#f6e2c0")) +
-      el("g", {}, line(60, 58, 60, 38, "#e6dccb", 1.6) +
-        el("g", { transform: "translate(60,38)" },
-          poly("0,0 -2,-11 2,-11", "#fff6e2") + poly("0,0 11,-2 11,2", "#fff6e2") +
-          poly("0,0 2,11 -2,11", "#fff6e2") + poly("0,0 -11,2 -11,-2", "#fff6e2"))) +
-      ridge([[70, 66], [160, 64], [240, 68]], 66, "#8ecf74") + rows + berries +
-      tree(16, 66, 1.4) + tree(220, 68, 1.2) + bird(110, 26, 2.2) + bird(126, 20, 1.7);
+    return sunshine() + farmstead() + meadow() + fence() + berries + woods() + flowers();
   };
 
-  /* The Word Well: a moonlit clearing with an old stone well, a lantern
-     on a post throwing warm light over the flagstones, a sleeping
-     village on the far hill, and fireflies drifting up from the grass. */
+  function lamp(x, y, scale) {
+    return at(x, y, scale, oval(0, 0, 8, 1.4, "#281837", 0.28) + rect(-1, -34, 2, 33, "#49324b") +
+      path("M-3 0L-1-9H1L3 0ZM-3-24L-5-35H5L3-24ZM-6-35L0-40L6-35Z", "#312444") +
+      path("M-2-25L-4-34H4L2-25Z", "#ffdf71") + disc(0, -40, 1, "#e59451") +
+      glow(0, -31, 24, "#ff8b3a", 0.45) + glow(0, -31, 10, "#ffe062", 0.84) + twinkle(0, -30, 4, "#fffcd4"));
+  }
+  function twilight() {
+    var fir = [repeatArt(pine(0, 0, 1, "#282660")), repeatArt(pine(0, 0, 1, "#202359"))];
+    return wash("#19194b", "#aa87f9", function (fill) { return rect(0, 0, 240, 65, fill); }) +
+      starfield(100, 240, 45, "#e5f3ff", 61) + twinkle(75, 23, 2.4) + twinkle(111, 8, 2) +
+      glow(153, 16, 35, "#9fe3ff", 0.76) + glow(153, 16, 18, "#ffffde", 0.78) +
+      path("M150 5A11 11 0 1 0 164 17Q151 21 150 5", "#fffce1") +
+      hill("M0 47L44 28L69 46L102 33L140 42L155 32L193 45L211 31L240 37", "#504897", "#91a2fc") +
+      hill("M0 44Q46 57 120 45T240 48", "#30397e", "#7b77ca") +
+      scatter(61, 70, function (i, rand) {
+        return fir[i % 2](i * 4, 58 + 3 * Math.sin(i / 4), 1 + rand() * 1.8);
+      }) + hill("M0 50Q100 63 170 50Q210 46 240 58", "#3a4882", "#14163a");
+  }
+  function fireflies() {
+    return scatter(24, 19, function (i, rand) {
+      var x = Math.round(rand() * 240), y = Math.round(47 + 38 * rand());
+      return glow(x, y, 4, "#ffd269", 0.57) + disc(x, y, rand() * 0.55 + 0.35, "#fffdbd");
+    });
+  }
   P.well = function () {
-    var g = vgrad([[0, "#141a3f"], [0.55, "#2c3570"], [1, "#4a5490"]]);
-    var stones = "";
-    // the well's ring, course by course
-    for (var r = 0; r < 3; r++) {
-      var y = 60 + r * 5;
-      for (var s = 0; s < 6; s++) {
-        var x = 98 + s * 7.6 + (r % 2 ? 3.8 : 0);
-        stones += rect(x, y, 6.8, 4.4, r % 2 ? "#7d83a8" : "#8b91b5", { rx: 1 });
-      }
-    }
-    var village = "";
-    [[26, 50, 10, 7], [40, 52, 8, 5], [176, 48, 12, 8], [192, 51, 9, 6], [208, 49, 10, 7]].forEach(function (h, i) {
-      village += rect(h[0], h[1], h[2], h[3], "#232a55") + poly((h[0] - 1) + "," + h[1] + " " + (h[0] + h[2] / 2) + "," + (h[1] - 5) + " " + (h[0] + h[2] + 1) + "," + h[1], "#1a2044") +
-        rect(h[0] + h[2] / 2 - 1, h[1] + 2, 2, 2, i % 2 ? "#ffd166" : "#ffb347", { opacity: 0.95 });
+    // The well sits to the side so that the pet never hides the bucket.
+    var stones = scatter(3, 1, function (r) {
+      return at(0, -5 * r, 1, scatter(6, 1, function (i) {
+        return rect(i * 7 - 21 + (r % 2 ? -1 : 0), -4.6, 6.7, 4.3,
+          ["#776eb1", "#7860a2", "#65598f", "#514580"][(i + r) % 4], {rx: 1});
+      }));
     });
-    var flies = "";
-    [[40, 64], [62, 72], [150, 70], [178, 66], [204, 74], [86, 78], [16, 74]].forEach(function (f, i) {
-      flies += glow(f[0], f[1], 4, "#ffe27a", 0.35) + disc(f[0], f[1], 0.9, "#fff6c9", 0.95);
+    var well = oval(0, 0, 28, 3, "#181837", 0.65) +
+      rect(-18, -42, 3, 32, "#482f53") + rect(15, -42, 3, 32, "#482f53") +
+      rect(-19, -30, 38, 2, "#af726b") + rect(-5, -31, 10, 4, "#ebb778", {rx: 2}) +
+      line(0, -30, 0, -19, "#e6ceaf", 0.75) + path("M-5-21H5L4-15H-4Z", "#9b5b62") + line(-5, -21, 5, -21, "#ffb175") +
+      path("M-25-36L0-52L25-36Z", "#594f9a") + path("M-14-38L0-47L14-38Z", "#403675") +
+      line(0, -52, -25, -36, "#9eacff", 2) + line(0, -52, 25, -36, "#d9d9ff", 2) +
+      rect(-25, -37, 50, 2.4, "#342b5a", {rx: 1}) + twinkle(0, -41, 3, "#ffe995") +
+      rect(-21, -14, 42, 14, "#392f67") + stones + rect(-22, -16, 44, 3, "#b9b7f8", {rx: 1}) +
+      rect(-21, -16, 42, 1, "#eff7ff", {rx: 0.5}) + glow(0, -17, 18, "#5beefa", 0.73) +
+      twinkle(-8, -24, 1.8) + twinkle(8, -28, 1.3);
+    var books = scatter(4, 21, function (i) {
+      return at(i % 2, -3 * i, 1, rect(-8, -3, 16, 3, ["#ff8166", "#6dacdb", "#ee9acc", "#ffc052"][i], {rx: 0.8}) +
+        rect(-7, -2.25, 13, 1.5, "#ffdbb2", {rx: 0.5}));
     });
-    var grass = "";
-    for (var i = 0; i < 24; i++) {
-      var gx = 4 + i * 10.2;
-      grass += el("path", { d: "M" + gx + ",90 q1,-6 2,-9 M" + (gx + 3) + ",90 q-1,-5 -2,-8", fill: "none",
-        stroke: "#1e2a4f", "stroke-width": 0.9, "stroke-linecap": "round", opacity: 0.8 });
-    }
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      starfield(110, 240, 58, "#fff", 97) +
-      twinkle(48, 20, 3.6, "#fff6c9") + twinkle(132, 14, 2.2, "#dfe8ff") +
-      glow(196, 22, 26, "#fff3cf", 0.25) + disc(196, 22, 11, "#fff3cf") + disc(191, 19, 9, "#1f2854") +
-      ridge([[50, 56], [120, 60], [190, 54], [240, 58]], 56, "#1c2350") + village +
-      ridge([[40, 70], [130, 66], [240, 71]], 68, "#28325f") +
-      // the lantern post and its pool of light
-      glow(62, 44, 30, "#ffcc66", 0.42) +
-      line(62, 74, 62, 46, "#3b2a1a", 2) + rect(58, 40, 8, 9, "#3b2a1a", { rx: 1.5 }) +
-      rect(59.5, 41.5, 5, 6, "#ffe08a", { rx: 1 }) + poly("57,40 62,36 67,40", "#3b2a1a") +
-      // the well: roof, posts, rope, bucket, stone ring
-      rect(100, 34, 3, 26, "#5a3d22") + rect(137, 34, 3, 26, "#5a3d22") +
-      poly("94,36 120,24 146,36", "#7a3b2a") + poly("97,36 120,26 143,36", "#8f4a34") +
-      line(120, 36, 120, 52, "#d9cfb0", 0.9) + rect(115, 52, 10, 7, "#8a6a3f", { rx: 1 }) + rect(115, 52, 10, 1.6, "#5a3d22") +
-      el("ellipse", { cx: 120, cy: 60, rx: 22, ry: 5, fill: "#5d6388" }) +
-      el("ellipse", { cx: 120, cy: 60, rx: 17, ry: 3.4, fill: "#0f1430" }) +
-      stones +
-      el("g", { opacity: 0.55 }, path("M98,74 h44 v6 h-44 Z", "#3a4270")) +
-      // a stack of books somebody left on the rim
-      rect(146, 53, 9, 2.6, "#c05f8f", { rx: 0.6 }) + rect(147, 50.4, 8, 2.6, "#5f8fc0", { rx: 0.6 }) + rect(146.5, 47.8, 8, 2.6, "#c0a05f", { rx: 0.6 }) +
-      grass + flies;
+    return twilight() + oval(156, 74, 35, 5, "#8479cb", 0.26) +
+      scatter(45, 55, function (i, rand) {
+        return oval(Math.round(rand() * 240), 64 + Math.round(rand() * 25), 3 + rand() * 5, 1.5, "#6e70b0", 0.45);
+      }) + woods(true) + at(62, 75, 1, well) + at(168, 73, 1, books) + lamp(182, 72, 1.35) +
+      glow(179, 66, 28, "#ffc570", 0.38) + flowers(true) + fireflies();
   };
 
-  /* The Rainbow Pool: a turquoise pool in a rocky bowl, a waterfall
-     spilling in from the left, lily pads, a rainbow standing in the
-     spray, and the paint-splash colours the pool is famous for. */
+  // A stepped cliff with a foaming waterfall and lily pads in the spray.
   P.pool = function () {
-    var g = vgrad([[0, "#ffd7f0"], [0.5, "#dff4ff"], [1, "#bfeaff"]]);
-    var bow = "", cols = ["#e8384f", "#ff8c1a", "#ffd400", "#2fbf4f", "#2b7fff", "#8a3ffc"];
-    cols.forEach(function (c, i) {
-      bow += el("path", { d: "M70,66 A50,50 0 0 1 170,66", fill: "none", stroke: c,
-        "stroke-width": 3.2, opacity: 0.7, transform: "translate(0," + i * 3.2 + ")" });
+    var rainbow = ["#ff637a", "#ffac45", "#fff651", "#51ef98", "#479dff", "#9774ff"].map(function (c, i) {
+      return el("path", {d: "M62 68A58 58 0 0 1 178 68", stroke: c, fill: "none", opacity: 0.87,
+        "stroke-width":3.1, transform: "translate(0 "+i * 3+")"});
+    }).join("");
+    var cliff = path("M0 19L34 23L37 31L63 34L69 64H0Z", "#566b9d") +
+      path("M0 19L34 23L29 49L0 55ZM37 31L63 34L49 54L35 50Z", "#859ac2") +
+      bough(21, 20, 1.05) + bough(41, 32, 0.6) +
+      path("M25 29Q43 28 56 32T60 66H28Q42 34 25 29Z", "#7ceaff") +
+      path("M33 30Q50 29 49 66H36Q43 34 33 30M47 32Q58 33 57 56Q55 35 47 32", "#ffffff", 0.84) +
+      glow(47, 63, 20, "#fff", 0.83);
+    var foam = scatter(35, 98, function (i, rand) {
+      return disc(25 + Math.round(rand() * 43), 64 - Math.round(rand() * (i % 2?12: 4)), rand() * 3.4 + 0.5, "#fff", 0.7);
     });
-    var ripples = "";
-    for (var i = 0; i < 7; i++) {
-      ripples += el("ellipse", { cx: 60 + i * 24, cy: 74 + (i % 3) * 3, rx: 7 + (i % 2) * 3, ry: 1.2, fill: "none",
-        stroke: "#ffffff", "stroke-width": 0.7, opacity: 0.55 });
-    }
-    var spray = "";
-    for (var s = 0; s < 14; s++) {
-      spray += el("circle", { cx: 22 + (s * 37) % 40, cy: 40 + (s * 23) % 34, r: 0.8 + (s % 3) * 0.5,
-        fill: "#fff", opacity: 0.6 });
-    }
-    var rocks = "";
-    [[6, 66, 14, 9, "#8fa0b5"], [18, 62, 16, 11, "#a7b6c9"], [204, 64, 18, 10, "#a7b6c9"], [222, 68, 16, 9, "#8fa0b5"], [232, 60, 12, 8, "#95a6ba"]].forEach(function (r) {
-      rocks += el("ellipse", { cx: r[0] + r[2] / 2, cy: r[1] + r[3] / 2, rx: r[2] / 2, ry: r[3] / 2, fill: r[4] }) +
-        el("ellipse", { cx: r[0] + r[2] / 2 - 2, cy: r[1] + r[3] / 2 - 2, rx: r[2] / 3, ry: r[3] / 4, fill: "#fff", opacity: 0.25 });
-    });
-    var pads = "";
-    [[96, 80, 5], [150, 83, 4], [186, 79, 4.5]].forEach(function (p) {
-      pads += el("ellipse", { cx: p[0], cy: p[1], rx: p[2], ry: p[2] * 0.42, fill: "#4fae63" }) +
-        poly(p[0] + "," + p[1] + " " + (p[0] + p[2]) + "," + (p[1] - p[2] * 0.4) + " " + (p[0] + p[2]) + "," + (p[1] + p[2] * 0.1), "#7fd4ff");
-    });
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      disc(206, 16, 9, "#ffe27a", 0.9) + cloud(40, 14, 1) + cloud(150, 12, 0.8) +
-      ridge([[40, 52], [110, 48], [180, 53], [240, 50]], 52, "#a8dd8f") +
-      tree(230, 58, 1.2) + tree(196, 56, 0.9) +
-      // the cliff and the fall
-      poly("0,30 36,30 40,62 0,66", "#7d8fa6") + poly("0,30 36,30 34,48 0,50", "#93a4ba") +
-      el("g", { opacity: 0.9 }, path("M14,30 q6,20 4,40 h10 q2,-20 -4,-40 Z", "#d7f3ff") + path("M17,30 q4,20 2,40 h4 q2,-20 -1,-40 Z", "#ffffff", 0.85)) +
-      // the pool
-      el("ellipse", { cx: 120, cy: 78, rx: 108, ry: 16, fill: "#5fbfe8" }) +
-      el("ellipse", { cx: 120, cy: 78, rx: 100, ry: 12.5, fill: "#7fd4ff" }) +
-      el("ellipse", { cx: 118, cy: 76, rx: 60, ry: 6, fill: "#a8e6ff", opacity: 0.8 }) +
-      spray + bow + ripples + rocks + pads +
-      // the paint-splash colours the pool gives away
-      el("g", { opacity: 0.95 }, disc(48, 60, 3.6, "#ff9ad5") + disc(41, 66, 2.6, "#ffd166") + disc(58, 66, 2.2, "#3ddc84") +
-        disc(200, 61, 3.4, "#8fd8ff") + disc(210, 66, 2.4, "#ffd166") + disc(190, 66, 2, "#ff9ad5")) +
-      el("g", { opacity: 0.9 }, disc(176, 60, 3, "#4fae63") + disc(179, 58, 0.8, "#111") + line(173, 62, 170, 64, "#4fae63", 1.2));
+    var water = hill("M0 61Q75 55 120 60T240 54", "#50ecd8", "#2396d8") +
+      scatter(83, 15, function (i, rand) {
+        return oval(Math.round(rand() * 240), 61 + Math.round(rand() * 29), rand() * 7 + 1, rand() * 0.55 + 0.1, i % 3 ? "#efffff" : "#1374bd", 0.6);
+      });
+    var lilies = [[68, 74, 1], [46, 82, 0.72], [165, 83, 0.73], [184, 69, 1.15], [202, 74, 0.65]].map(function (p) {
+      return at(p[0], p[1], p[2], oval(0, 1, 11, 3.5, "#008f96", 0.75)+
+        path("M10 0A10 3.3 0 1 1 8-2L0 0Z", "#8acc42") +
+        path("M0 0Q-7 0-7-5L-3-4Q-2-7 0-9Q2-7 3-4L7-5Q7 0 0 0", "#ff8dbf") +
+        path("M0 0Q-4-2-1-7Q3-2 0 0", "#ffeae2"));
+    }).join("");
+    return sunshine() + rainbow + water + cliff + foam + woods() + lilies +
+      twinkle(87, 63, 2.3) + twinkle(155, 76, 2.8) + twinkle(175, 61, 1.7) + flowers();
   };
 
-  /* The Market: a cobbled square under bunting, three different stalls
-     heaped with goods, a shop front with a striped awning behind, lamp
-     posts, and rooftops with chimneys against a warm afternoon sky. */
+  function pennants() {
+    var d = "M0 2Q60 28 120 5Q180 28 240 2";
+    return el("path", {d: d, stroke: "#8b545a", fill: "none", "stroke-width":0.7}) +
+      scatter(22, 2, function (i) {
+        var x = i * 11 + 4.5, t = Math.min(x, 240 - x) / 120;
+        return at(x, 2 + 52 * t - 49 * t * t, 1, path("M-4 0H4L0 8Z", ["#ff4060", "#ffb723", "#31bfa2", "#657dea", "#fa6297"][i % 5]) +
+          path("M-4 0H4L0 3Z", "#fff", 0.19), 22 - 45 * t + (x>120 ? 90 * t - 44 : 0));
+      });
+  }
+  function booth(x, y, color, goods) {
+    var awning = scatter(9, 1, function (i) {
+      var c = i % 2 ? "#fff9e4" : color;
+      return at(i * 6 - 27, -32, 1, rect(0, 0, 6.05, 8, c) + path("M0 8H6V10A3 3 0 0 1 0 10Z", c) +
+        path("M0 8H6V10A3 3 0 0 1 0 10Z", "#652448", 0.2));
+    });
+    return at(x, y, 1, oval(0, 0, 31, 3, "#93474b", 0.55) + rect(-23, -28, 46, 20, "#71364d") +
+      rect(-24, -27, 2.5, 27, "#79393b") + rect(21.5, -27, 2.5, 27, "#79393b") +
+      rect(-22, -11, 44, 11, "#d57538") + scatter(8, 1, function (i) {
+        return rect(-21.5 + i * 5.4, -10, 4.9, 9, "#f3a858", {rx: 0.6});
+      }) + goods + rect(-25, -12, 50, 2.6, "#ffe2a2", {rx: 0.6}) + rect(-26, -33, 52, 2, "#704353", {rx: 1}) + awning);
+  }
   P.market = function () {
-    var g = vgrad([[0, "#ffd3a0"], [0.55, "#fff0da"], [1, "#ffe6c4"]]);
-    function awning(x, w, y, a, b, scallop) {
-      var out = "";
-      for (var i = 0; i < w / 6; i++) out += rect(x + i * 6, y, 6, 7, i % 2 ? a : b);
-      if (scallop) for (var k = 0; k < w / 6; k++) out += disc(x + 3 + k * 6, y + 7, 3, k % 2 ? a : b);
-      return out;
+    function cafe(x, y, roof) {
+      return at(x, y, 1, rect(-30, 0, 60, 40, "#ffd393") + rect(-30, 0, 60, 4, "#ee9962") +
+        rect(15, -13, 6, 10, "#bd5c3e") + path("M-35 1L0-14L35 1Z", roof) +
+        path("M-34 0L0-15L34 0L0-10Z", "#ffaf65") + disc(0, -5, 2.7, "#fff0c9") + disc(0, -5, 1.8, "#83404e") +
+        scatter(4, 1, function (i) {
+          return at(14 * i - 21, 7, 1, rect(-5, -1, 10, 14, "#fff1bc", {rx: 4}) + rect(-4, 0, 8, 12, "#7699be", {rx: 4}) +
+            line(-4, 5, 4, 5, "#ffe9b2", 0.7) + line(0, 0, 0, 11, "#ffe9b2", 0.7) + rect(-6, 11, 12, 2, roof));
+        }));
     }
-    var bunting = "";
-    for (var i = 0; i < 15; i++) {
-      bunting += poly((6 + i * 16) + ",18 " + (14 + i * 16) + ",18 " + (10 + i * 16) + ",25",
-        ["#e8384f", "#ffd400", "#2fbf4f", "#2b7fff", "#ff8fd0"][i % 5]);
-    }
-    var cobbles = "";
-    for (var r = 0; r < 3; r++) for (var c = 0; c < 26; c++) {
-      cobbles += el("ellipse", { cx: 4 + c * 9.6 + (r % 2 ? 4.8 : 0), cy: 78 + r * 4.5, rx: 4, ry: 1.7, fill: r % 2 ? "#d9ab82" : "#cfa077", opacity: 0.8 });
-    }
-    // the fruit stall, the hat stall, the jar stall
-    var fruit = "";
-    [[26, 62, "#e8384f"], [31, 62, "#ff8c1a"], [36, 62, "#ffd400"], [28.5, 58.5, "#e8384f"], [33.5, 58.5, "#2fbf4f"], [31, 55, "#ff8c1a"]].forEach(function (f) {
-      fruit += disc(f[0], f[1], 2.4, f[2]) + disc(f[0] - 0.7, f[1] - 0.8, 0.7, "#fff", 0.5);
+    var fruit = scatter(15, 8, function (i) {
+      var j = i % 5;
+      return at(-16 + j * 8 + (i % 2) * 2, -14 - Math.floor(i / 5) * 2.9, 1,
+        disc(0, 0, 2.9, ["#f0433c", "#ff9842", "#b9df38", "#ffd927", "#e659a4"][j]) +
+        disc(-1, -1, 0.9, "#fff", 0.55) + oval(1, -3, 1.4, 0.65, "#62b63e"));
     });
-    var hats = poly("104,52 118,52 111,44", "#8a3ffc") + rect(101, 52, 20, 2, "#5b2fb0") +
-      el("ellipse", { cx: 128, cy: 56, rx: 7, ry: 2.4, fill: "#c99a6b" }) + rect(124, 50, 8, 6, "#c99a6b", { rx: 2 }) + rect(124, 54, 8, 1.4, "#e8384f") +
-      rect(96, 58, 8, 6, "#ff8fd0", { rx: 3 }) + disc(100, 57, 2.2, "#ff8fd0");
-    var jars = "";
-    [[176, "#ffd166"], [184, "#ff9ad5"], [192, "#8fd8ff"], [200, "#a8e6a0"]].forEach(function (j, i) {
-      jars += rect(j[0], 52 + (i % 2) * 6, 7, 9, "#fff", { rx: 1.5, opacity: 0.85 }) + rect(j[0] + 1, 54 + (i % 2) * 6, 5, 6, j[1], { rx: 1 }) +
-        rect(j[0] + 0.5, 51.5 + (i % 2) * 6, 6, 1.4, "#a9743f");
+    var jars = scatter(5, 1, function (i) {
+      return at(-16 + i * 8, -12, 1, rect(-3, -10, 6, 10, "#ffe4d7", {rx: 1.5}) +
+        rect(-2.6, -8, 5.2, 8, ["#ffba14", "#c791ff", "#ed5684", "#74d6ed", "#59d897"][i], {rx: 1}) +
+        rect(-3, -10, 6, 1.6, "#bf8053", {rx: 0.5}) + twinkle(0, -4, 2.4, "#fff"));
     });
-    function stall(x, w, a, b, scallop) {
-      return el("g", {},
-        rect(x - 2, 46, 3, 30, "#8a5a2b") + rect(x + w - 1, 46, 3, 30, "#8a5a2b") +
-        rect(x, 64, w, 12, "#e2c79c") + rect(x, 64, w, 2.4, "#c9a06a") +
-        el("g", { opacity: 0.25 }, line(x + 6, 68, x + 6, 76, "#8a5a2b", 1) + line(x + w - 6, 68, x + w - 6, 76, "#8a5a2b", 1)) +
-        awning(x - 3, w + 6, 40, a, b, scallop) + rect(x - 3, 39, w + 6, 1.6, "#8a5a2b"));
-    }
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      disc(214, 16, 8, "#ffe27a", 0.9) + cloud(52, 12, 0.9) + cloud(150, 10, 0.7) +
-      // the shop fronts behind the square
-      el("g", {},
-        rect(0, 30, 70, 46, "#f3dcc2") + rect(74, 26, 92, 50, "#efe0cf") + rect(170, 32, 70, 44, "#f6d9c9") +
-        poly("-2,30 35,18 72,30", "#c0552f") + poly("72,26 120,12 168,26", "#b8623a") + poly("168,32 205,20 242,32", "#c0552f") +
-        rect(24, 8, 5, 12, "#8a5a2b") + rect(188, 12, 5, 10, "#8a5a2b") +
-        el("g", {}, rect(10, 36, 10, 10, "#8fd8ff", { rx: 1 }) + rect(46, 36, 10, 10, "#8fd8ff", { rx: 1 }) + rect(184, 40, 10, 9, "#ffe08a", { rx: 1 }) + rect(218, 40, 10, 9, "#8fd8ff", { rx: 1 })) +
-        awning(84, 72, 32, "#e8384f", "#fff6e2", true) + rect(100, 44, 40, 32, "#8a5a2b", { opacity: 0.2 }) + rect(112, 50, 16, 26, "#5b3a1e") + disc(124, 64, 1, "#ffd166")) +
-      el("path", { d: "M4,16 q116,12 232,0", fill: "none", stroke: "#8a5a2b", "stroke-width": 0.8 }) + bunting +
-      // lamp posts
-      el("g", {}, line(80, 76, 80, 30, "#3b2a1a", 1.6) + rect(77, 26, 6, 6, "#3b2a1a", { rx: 1 }) + rect(78.2, 27.2, 3.6, 3.6, "#ffe08a") +
-        line(160, 76, 160, 30, "#3b2a1a", 1.6) + rect(157, 26, 6, 6, "#3b2a1a", { rx: 1 }) + rect(158.2, 27.2, 3.6, 3.6, "#ffe08a")) +
-      rect(0, 76, 240, 14, "#d3a67a") + cobbles +
-      stall(14, 36, "#2fbf4f", "#fff6e2", false) + stall(92, 44, "#2b7fff", "#fff6e2", true) + stall(172, 40, "#ffd400", "#fff6e2", false) +
-      el("g", {}, rect(20, 58, 24, 7, "#a9743f", { rx: 1.5 }) + fruit) + hats + jars +
-      // a basket of bread on the cobbles and a tiny stray coin
-      el("g", {}, el("ellipse", { cx: 60, cy: 80, rx: 7, ry: 3, fill: "#c9a06a" }) + rect(55, 76, 4, 3, "#e8b04c", { rx: 1.5 }) + rect(60, 75, 4, 3, "#e8b04c", { rx: 1.5 }) +
-        disc(226, 84, 1.8, "#ffd166"));
+    var plaza = wash("#ed985b", "#ffd295", function (c) { return rect(0, 64, 240, 26, c);}) +
+      scatter(48, 1, function (i) {
+        return rect((i % 16) * 16 - (Math.floor(i / 16) % 2 ? 8: 0), 69 + Math.floor(i / 16) * 7, 14, 5, "#ffebaf", {opacity: 0.45, rx: 2});
+      });
+    return sunshine() + cafe(70, 35, "#f36846") + cafe(168, 36, "#bd4560") +
+      cafe(19, 27, "#d5423a") + cafe(223, 27, "#bd4560") + plaza + pennants() +
+      booth(48, 77, "#e8384f", fruit) + booth(192, 77, "#05ac98", jars) +
+      lamp(83, 73, 1.15) + lamp(157, 73, 1.15) + bough(6, 70, 0.9) + bough(234, 70, 0.9) + flowers();
   };
 
-  /* The Arena: an evening stadium — two tiers of stands full of family
-     Craepets, torches burning, banners, a sand ring with a rope round
-     it, spotlights, and confetti already falling for whoever wins. */
+  function pennon(x, y, color) {
+    return at(x, y, 1, line(0, 0, 0, -28, "#443456", 1.2) +
+      path("M0-27Q7-31 16-26L12-22L16-16Q7-20 0-15Z", color) +
+      path("M0-20Q8-23 14-18L16-16Q7-20 0-15Z", "#52235b", 0.22) +
+      twinkle(6, -22, 3, "#fff1c2") + disc(0, -28, 1.5, "#ffc33b"));
+  }
   P.arena = function () {
-    var g = vgrad([[0, "#ff9d8f"], [0.45, "#ffc9b8"], [1, "#ffe6d6"]]);
-    var stands = "";
-    // the far tier and the near tier
-    stands += path("M0,54 q120,-14 240,0 L240,66 q-120,-12 -240,0 Z", "#8a4f45") +
-      path("M0,52 q120,-14 240,0 L240,56 q-120,-13 -240,0 Z", "#a86157") +
-      path("M0,66 q120,-12 240,0 L240,78 q-120,-10 -240,0 Z", "#7a4239") +
-      path("M0,64 q120,-13 240,0 L240,68 q-120,-12 -240,0 Z", "#96524a");
-    var crowd = "";
-    for (var i = 0; i < 22; i++) {
-      var x = 6 + i * 11, yFar = 51 - 12 * Math.sin(Math.PI * x / 240) * 0.9, yNear = 63 - 10 * Math.sin(Math.PI * x / 240) * 0.9;
-      crowd += crowdRow(x, yFar, 1, 0, i) + crowdRow(x + 5, yNear, 1, 0, i + 3);
-    }
-    var conf = "";
-    for (var c = 0; c < 26; c++) {
-      conf += rect(4 + (c * 53) % 234, 8 + (c * 31) % 40, 1.6, 2.6, ["#e8384f", "#ffd400", "#2fbf4f", "#2b7fff", "#ff8fd0"][c % 5],
-        { rx: 0.4, opacity: 0.85, transform: "rotate(" + ((c * 37) % 90 - 45) + " " + (4 + (c * 53) % 234) + " " + (8 + (c * 31) % 40) + ")" });
-    }
-    function torch(x, y) {
-      return glow(x, y - 4, 12, "#ffb347", 0.5) + rect(x - 1.2, y, 2.4, 14, "#5a3d22") +
-        poly((x - 3) + "," + y + " " + x + "," + (y - 7) + " " + (x + 3) + "," + y, "#ff8c1a") +
-        poly((x - 1.6) + "," + y + " " + x + "," + (y - 4.6) + " " + (x + 1.6) + "," + y, "#ffe27a");
-    }
-    function banner(x, y, c) {
-      return line(x, y + 22, x, y, "#5a3d22", 1.2) + poly(x + "," + y + " " + (x + 12) + "," + (y + 2) + " " + (x + 8) + "," + (y + 6) + " " + (x + 12) + "," + (y + 10) + " " + x + "," + (y + 12), c);
-    }
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      disc(200, 14, 9, "#ffe27a", 0.9) + cloud(40, 12, 0.9, "#fff", 0.6) +
-      // spotlights
-      el("g", { opacity: 0.22 }, poly("30,0 62,0 130,78 96,78", "#fff6c9") + poly("178,0 210,0 144,78 110,78", "#fff6c9")) +
-      stands + crowd +
-      el("g", {}, torch(18, 40) + torch(222, 40) + torch(70, 34) + torch(170, 34)) +
-      banner(44, 24, "#e8384f") + banner(120, 16, "#ffd400") + banner(196, 24, "#2b7fff") +
-      // the ring: sand, a rope on posts
-      el("ellipse", { cx: 120, cy: 84, rx: 130, ry: 14, fill: "#e6c39a" }) +
-      el("ellipse", { cx: 120, cy: 84, rx: 118, ry: 10, fill: "#f0d2ac" }) +
-      el("path", { d: "M12,78 q108,-9 216,0", fill: "none", stroke: "#fff", "stroke-width": 1.4 }) +
-      el("path", { d: "M12,78 q108,-9 216,0", fill: "none", stroke: "#e8384f", "stroke-width": 1.4, "stroke-dasharray": "5 5" }) +
-      el("g", {}, rect(11, 72, 2.4, 8, "#5a3d22") + rect(226, 72, 2.4, 8, "#5a3d22") + rect(119, 68, 2.4, 8, "#5a3d22")) +
-      conf +
-      el("g", { opacity: 0.35 }, path("M0,88 q60,-4 120,0 t120,0", "#bb8f65"));
+    var sky = wash("#724d9e", "#ff9562", function (fill) { return rect(0, 0, 240, 50, fill); }) +
+      starfield(42, 240, 28, "#fff", 13) + glow(146, 33, 60, "#ffb943", 0.85) + disc(146, 32, 10, "#fff2bf") +
+      hill("M0 41Q36 34 71 39T160 38Q216 31 240 41", "#bd4554", "#602953");
+    // Layers of furballs cheering on the two teams.
+    var seats = scatter(3, 1, function (row) {
+      var crowd = scatter(25, 44 + row, function (i, rand) {
+        var x = 10 * i + (row % 2) * 4, y = 50 + row * 10 - 6 * Math.sin(x * Math.PI / 240);
+        var c = ["#689dff", "#65d8e6", "#ff5988", "#ffba3f", "#be89e9", "#ff9164"][Math.floor(rand() * 6)];
+        var ears = i % 3 === 0 ? path("M-4-3L-4-10L0-7L4-10V-3", c) :
+          i % 3 === 1 ? disc(-3, -6, 1.8, c) + disc(3, -6, 1.8, c) : "";
+        return at(x, y, 1, ears + disc(0, -3, 4.5, c) + disc(-1.6, -4, 0.8, "#362851") + disc(1.6, -4, 0.8, "#362851") +
+          path("M-1-3H1Q0-1-1-3", "#6b3564") + oval(0, -0.8, 2.8, 1.6, "#fff", 0.35), rand() * 24 - 12);
+      });
+      return crowd + at(0, 50 + 10 * row, 1, path("M0 0Q120-12 240 0V8Q120-4 0 8Z", "#663354") +
+        path("M0 0Q120-12 240 0V2Q120-10 0 2Z", "#ffbd69"));
+    });
+    var ring = oval(120, 86, 144, 19, "#c06a58") + oval(120, 86, 128, 17, "#ffcb80") +
+      oval(120, 86, 105, 13, "#fff1aa") + oval(120, 86, 100, 12, "#f8b460");
+    var flame = path("M0 0Q-9-2-4-11Q-2-7-2-9T0-18Q0-15 4-10Q9-3 0 0", "#ff7231") +
+      path("M0 0Q-5-2-2-8L0-5L1-10Q5-2 0 0", "#fff8ad") + glow(0, -6, 18, "#ff9d21", 0.65) +
+      path("M-5 0H5L2 6V27H-2V6Z", "#542447") + rect(-6, -1, 12, 2, "#ffa636", {rx: 1}) + rect(-3, 6, 6, 2, "#ffa636");
+    return sky + pennon(48, 41, "#ef3251") + pennon(181, 40, "#4385e8") + seats + ring +
+      scatter(18, 691, function (i, rand) {
+        return at(Math.round(rand() * 240), Math.round(rand() * 35), 1, rect(0, 0, 1.4, 3, ["#ffbf38", "#69deed", "#ff5c91"][i % 3]), rand() * 140);
+      }) + at(17, 49, 1.2, flame) + at(223, 49, 1.2, flame) +
+      poly("30,0 62,0 130,85 96,85", "#fff4b9", 0.17) + poly("178,0 210,0 144,85 110,85", "#fff4b9", 0.17);
   };
 
-  /* The Shadow Tower: a moonlit night, The Shade's tower with its
-     windows lit purple, bats, and a low mist that is not quite fog. */
   P.tower = function () {
-    var g = vgrad([[0, "#0d0b1f"], [0.55, "#2b2450"], [1, "#3a2f5c"]]);
-    var lit = "";
-    for (var i = 0; i < 6; i++) {
-      var y = 68 - i * 9;
-      lit += rect(112, y, 4, 5, "#c7a5ff", { rx: 1, opacity: i % 2 ? 0.9 : 0.6 }) +
-             rect(124, y, 4, 5, "#c7a5ff", { rx: 1, opacity: i % 2 ? 0.6 : 0.9 });
-    }
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      starfield(110, 240, 70, "#fff", 41) +
-      disc(200, 20, 11, "#fff3cf") + disc(194, 17, 9, "#1b1738") +
-      ridge([[50, 70], [120, 78], [200, 68], [240, 72]], 74, "#171330") +
-      tower(120, 82, 34, 68, "#241f40", "#0d0b1f", "#8a5cff") + lit +
-      el("g", { opacity: 0.9 }, bird(60, 30, 2, "#0d0b1f") + bird(160, 40, 1.8, "#0d0b1f") + bird(72, 24, 1.4, "#0d0b1f")) +
-      el("g", { opacity: 0.35 }, path("M0,80 q40,-8 80,0 t80,0 t80,0 L240,90 L0,90 Z", "#8a5cff"));
+    var keep = tower(0, 0, 22, 50, "#262051", "#644aa0") + path("M-15-52L0-81L15-52Z", "#151336") +
+      path("M0-81L15-52H4Z", "#443383") + rect(-14, -53, 28, 3, "#8762cb") +
+      scatter(4, 2, function (i) {
+        return rect(-2.4, -45 + i * 10, 4.8, 7, "#d19fff", {rx: 2}) + glow(0, -41 + i * 10, 8, "#a440fa", 0.8);
+      });
+    return twilight() + at(43, 68, 0.56, keep) + at(76, 70, 0.65, keep) + at(58, 80, 0.96, keep) +
+      el("g", { opacity: 0.8 }, bird(100, 21, 2, "#100e32") + bird(113, 12, 1.6, "#100e32") + bird(103, 15, 1.3, "#100e32")) +
+      hill("M0 57Q63 52 93 71T240 66", "#252051", "#140f2d") + woods(true) +
+      glow(180, 52, 33, "#a883ff", 0.43) + flowers(true);
   };
 
   /* Your Stall: the inside of your own little shop — striped wallpaper,
@@ -1256,7 +1315,7 @@ window.CPArt = (function () {
      counter with a bell and a cash tin, a scalloped awning over the
      window and a sign that says it is yours. */
   P.stall = function () {
-    var g = vgrad([[0, "#fff4e2"], [1, "#ffe9cc"]]);
+    var g = vgrad([[0, "#f3a970"], [1, "#ffefc9"]]);
     var paper = "";
     for (var i = 0; i < 20; i++) paper += rect(i * 12, 0, 6, 60, "#ffe2bf", { opacity: 0.55 });
     function shelf(y) { return rect(6, y, 228, 2.6, "#a9743f") + rect(6, y + 2.6, 228, 1.2, "#7a5230", { opacity: 0.5 }); }
@@ -1290,16 +1349,18 @@ window.CPArt = (function () {
     var awn = "";
     for (var k = 0; k < 8; k++) awn += rect(186 + k * 6, 8, 6, 6, k % 2 ? "#e8384f" : "#fff6e2") + disc(189 + k * 6, 14, 3, k % 2 ? "#e8384f" : "#fff6e2");
     // the counter, the bell and the cash tin
-    var counter = rect(0, 60, 240, 30, "#c9a06a") + rect(0, 60, 240, 3, "#e2c79c") +
+    var counter = hill("M0 60H240", "#b35738", "#eaa555") + rect(0, 60, 240, 3, "#ffce79") +
       el("g", { opacity: 0.25 }, line(24, 66, 24, 90, "#7a5230", 1) + line(120, 66, 120, 90, "#7a5230", 1) + line(216, 66, 216, 90, "#7a5230", 1)) +
       rect(0, 74, 240, 2, "#a9743f", { opacity: 0.6 }) +
       el("g", {}, disc(206, 56, 4.4, "#ffd166") + rect(201.6, 56, 8.8, 3, "#ffd166") + rect(200, 59, 12, 1.6, "#a9743f") + disc(206, 51, 1, "#a9743f")) +
       el("g", {}, rect(20, 50, 16, 10, "#3b2a1a", { rx: 1.5 }) + rect(22, 52, 12, 3, "#ffe08a", { rx: 0.5 }) + disc(28, 58, 1.2, "#ffd166")) +
-      el("g", {}, rect(96, 48, 48, 12, "#fff6e2", { rx: 2, stroke: "#a9743f", "stroke-width": 1 }) +
-        el("text", { x: 120, y: 57, "text-anchor": "middle", "font-size": 7, fill: "#a9743f",
+      el("g", {}, rect(25, 66, 48, 14, "#fff6e2", { rx: 2, stroke: "#813f38", "stroke-width": 1 }) +
+        el("text", { x: 49, y: 76, "text-anchor": "middle", "font-size": 7, fill: "#813f38",
           "font-family": "system-ui, sans-serif", "font-weight": "bold" }, "MY SHOP"));
     return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") + paper +
-      shelf(30) + shelf(50) + goods + win + awn + counter;
+      shelf(30) + shelf(50) + goods + win + awn + counter +
+      glow(205,33,37,"#fff3a1",0.38) + twinkle(204,53,2) +
+      at(0,-6,1,pennants());
   };
 
   P.nest = function () {
@@ -1308,179 +1369,123 @@ window.CPArt = (function () {
       el("g", { opacity: 0.5 }, path("M0,70 q60,-10 120,0 t120,0 L240,90 L0,90 Z", "#e8cfa8"));
   };
 
+  function noticeBoard(x, y) {
+    var notes = scatter(4, 100, function (i, rand) {
+      return at(12 + i * 14, 18 + (i % 2) * 4, 1, rect(-6, -8, 12, 18, "#6f3739", {rx: 0.7}) +
+        rect(-6, -9, 12, 18, i % 2 ? "#fff0c0" : "#fff9e8", {rx: 0.7}) +
+        disc(0, -8, 1, "#f14b3d") + rect(-4, 0, 8, 0.7, "#b17d60") + rect(-4, 2, 6, 0.7, "#b17d60") +
+        rect(-4, 4, 7, 0.7, "#b17d60") + twinkle(0, -4, 2.8, ["#f18a47", "#348ec1", "#43ac63", "#f6649d"][i]), rand() * 22 - 11);
+    });
+    return at(x, y, 1, oval(33, 53, 42, 3, "#407633", 0.54) +
+      rect(6, 10, 4, 42, "#77464a") + rect(54, 10, 4, 42, "#77464a") +
+      rect(0, 0, 66, 37, "#773d3a", {rx: 2}) + rect(1, 1, 64, 33, "#ec9440", {rx: 2}) +
+      rect(3, 3, 60, 29, "#b56331", {rx: 1}) + notes + path("M-4 3L4-3H62L70 3Z", "#d65636") +
+      rect(-4, 2, 74, 2, "#813f3f", {rx: 1}));
+  }
   P.quests = function () {
-    var g = vgrad([[0, "#cfe3ff"], [0.6, "#eef4ff"], [1, "#f6f2e6"]]);
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      cloud(40, 16, 1) + cloud(190, 20, 0.8) +
-      ridge([[70, 58], [160, 55], [240, 60]], 58, "#a9d894") +
-      pine(20, 66, 1.2, "#3d8a58") + pine(224, 68, 1.1, "#3d8a58") +
-      el("g", {},
-        rect(84, 30, 72, 40, "#a9743f", { rx: 2 }) + rect(88, 34, 64, 32, "#e8cfa8", { rx: 1 }) +
-        rect(94, 38, 22, 12, "#fff6e2", { rx: 1 }) + rect(120, 38, 26, 10, "#fff6e2", { rx: 1 }) +
-        rect(96, 54, 30, 9, "#fff6e2", { rx: 1 }) +
-        rect(86, 70, 6, 16, "#8a5a2b") + rect(148, 70, 6, 16, "#8a5a2b")) +
-      rect(0, 78, 240, 12, "#8ecf74");
+    return sunshine() + meadow() + woods() + fence() + lamp(179, 72, 1.33) + noticeBoard(27, 26) + flowers();
   };
-
-  P.case = function () {
-    var g = vgrad([[0, "#3a2f5c"], [0.6, "#5b4c8a"], [1, "#7a68ad"]]);
-    var shelf = "";
-    [30, 56].forEach(function (y) {
-      shelf += rect(20, y, 200, 3, "#a9743f");
-      for (var i = 0; i < 6; i++) {
-        var x = 34 + i * 33;
-        shelf += el("g", {}, poly((x - 4) + "," + (y - 3) + " " + (x + 4) + "," + (y - 3) + " " + x + "," + (y - 12), "#ffd166") +
-          rect(x - 3, y - 3, 6, 3, "#e8b04c") + disc(x, y - 13, 2.4, "#ffe27a"));
-      }
+  P.map = function () {
+    var village = scatter(10, 17, function (i, rand) {
+      var x = i > 4 ? 105 + i * 11 : 16 + i * 12;
+      return at(x, 51 + Math.round(rand() * 10), 0.7 + rand() * 0.45,
+        hut(0, 0, 12, 8, "#fff7d4", i % 2 ? "#dc6749" : "#776eaf", "#4b4070") + pine(6, 2, 0.9));
     });
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      starfield(30, 240, 30, "#fff", 13) + shelf +
-      el("g", { opacity: 0.35 }, poly("100,0 140,0 130,90 110,90", "#fff6c9"));
+    var sign = rect(-2, -33, 4, 34, "#724443") + path("M-14-32H10L15-27L10-22H-14ZM-10-20H14V-10H-10L-15-15Z", "#ef9844") +
+      path("M-9-29H4V-31L11-27L4-23V-25H-9ZM9-17H-4V-19L-11-15L-4-11V-13H9Z", "#fff2c2");
+    return sunshine() + village + meadow() + woods() + at(76, 75, 1.08, sign) + flowers();
   };
 
-  P.bag = function () {
-    var g = vgrad([[0, "#e8dcc4"], [0.6, "#f6ecd8"], [1, "#e2d2b6"]]);
-    return defs(g.def) + rect(0, 0, 240, 90, "url(#" + g.id + ")") +
-      el("g", { opacity: 0.5 },
-        el("path", { d: "M0,20 q60,10 120,0 t120,0", fill: "none", stroke: "#c9a06a", "stroke-width": 2 }) +
-        el("path", { d: "M0,40 q60,10 120,0 t120,0", fill: "none", stroke: "#c9a06a", "stroke-width": 2 }) +
-        el("path", { d: "M0,60 q60,10 120,0 t120,0", fill: "none", stroke: "#c9a06a", "stroke-width": 2 })) +
-      el("g", {}, rect(90, 34, 60, 44, "#c07f4f", { rx: 6 }) + rect(96, 26, 48, 14, "#a9743f", { rx: 6 }) +
-        rect(112, 46, 16, 12, "#8a5a2b", { rx: 2 }));
-  };
-
-  function panoSvg(id) {
-    var paint = P[id];
-    if (!paint) return "";
-    return '<svg class="pano-art" viewBox="0 0 240 90" preserveAspectRatio="xMidYMid slice" ' +
-      'aria-hidden="true" focusable="false">' + paint() + "</svg>";
-  }
-
-  /* =========================================================
-     PIXEL ART — the paintings, rasterised at their REAL size.
-     A view is drawn on a 120 x 90 box and a panorama on 240 x 90,
-     so if we paint the SVG onto a canvas exactly that big and let
-     the browser blow it up with no smoothing, every scene becomes
-     pixel art at the same chunkiness as the creatures — and it
-     stays a dozen lines of SVG to author. The colours are snapped
-     back to the painting's own palette with a 2x2 ordered dither,
-     so soft gradients turn into proper pixel-art banding instead
-     of a blur. Rasterising happens once per view and is cached.
-     ========================================================= */
-  var W_VIEW = 120, W_PANO = 240, H_ART = 90;
-  function svgDoc(kind, id) {
-    var paint = kind === "view" ? (V[id] || V.windowsun) : P[id];
-    if (!paint) return "";
-    var w = kind === "view" ? W_VIEW : W_PANO;
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + H_ART +
-      '" viewBox="0 0 ' + w + " " + H_ART + '">' + paint() + "</svg>";
-  }
-  /* Every colour the painting mentions, as [r, g, b]. */
-  function paletteOf(svg) {
-    var seen = {}, out = [];
-    (svg.match(/#[0-9a-fA-F]{3,6}\b/g) || []).forEach(function (c) {
-      if (c.length === 4) c = "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
-      if (c.length !== 7) return;
-      c = c.toLowerCase();
-      if (seen[c]) return;
-      seen[c] = 1;
-      out.push([parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
-    });
-    return out;
-  }
-  /* Snap every pixel to the nearest palette colour, dithering between
-     the nearest two where the painting was blending them. */
-  function quantise(g, w, h, pal) {
-    if (pal.length < 2) return;
-    var img = g.getImageData(0, 0, w, h), d = img.data;
-    var bayer = [0.22, 0.72, 0.97, 0.47];
-    for (var i = 0, p = 0; i < d.length; i += 4, p++) {
-      if (d[i + 3] < 8) continue;
-      var r = d[i], gg = d[i + 1], b = d[i + 2];
-      var best = 0, bd = 1e12, second = 0, sd = 1e12;
-      for (var k = 0; k < pal.length; k++) {
-        var c = pal[k], dr = c[0] - r, dg = c[1] - gg, db = c[2] - b;
-        var dist = dr * dr * 2 + dg * dg * 3 + db * db;
-        if (dist < bd) { second = best; sd = bd; best = k; bd = dist; }
-        else if (dist < sd) { second = k; sd = dist; }
-      }
-      var t = (bd + sd > 0) ? Math.sqrt(bd) / (Math.sqrt(bd) + Math.sqrt(sd)) : 0;
-      var use = (t > bayer[((p / w) & 1) * 2 + (p % w & 1)]) ? pal[second] : pal[best];
-      d[i] = use[0]; d[i + 1] = use[1]; d[i + 2] = use[2];
-    }
-    g.putImageData(img, 0, 0);
-  }
-  var rasterCache = {}, rasterPending = {};
-  /* How many pixels a panorama gets. On a desktop the place is a wide
-     banner and the 240-wide panorama would be four screen pixels a cell,
-     so it is painted at twice the pixels there: the same picture, the
-     same palette and dither, about as fine on the screen as a phone's.
-     The view through a window stays at one, it is small enough already. */
-  function detailOf(kind) {
-    if (kind === "view") return 1;
-    try { return window.matchMedia("(min-width: 1000px)").matches ? 2 : 1; } catch (e) { return 1; }
-  }
-  function rasterise(kind, id, done) {
-    var detail = detailOf(kind);
-    var key = kind + ":" + id + ":" + detail;
-    if (rasterCache[key]) { done(rasterCache[key]); return; }
-    if (rasterPending[key]) { rasterPending[key].push(done); return; }
-    var svg = svgDoc(kind, id);
-    if (!svg) return;
-    rasterPending[key] = [done];
-    var w = (kind === "view" ? W_VIEW : W_PANO) * detail, h = H_ART * detail;
-    var img = new Image();
-    img.onload = function () {
-      var cv = document.createElement("canvas");
-      cv.width = w; cv.height = h;
-      var g = cv.getContext("2d");
-      g.drawImage(img, 0, 0, w, h);
-      try { quantise(g, w, h, paletteOf(svg)); } catch (e) { /* a tainted canvas just stays smooth */ }
-      rasterCache[key] = cv;
-      var list = rasterPending[key]; delete rasterPending[key];
-      list.forEach(function (f) { f(cv); });
-    };
-    img.onerror = function () { delete rasterPending[key]; };
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  }
-  /* The markup to drop into the page: a canvas that paintPixels() fills. */
-  function artCanvas(kind, id) {
-    var has = kind === "view" ? (V[id] || V.windowsun) : P[id];
-    if (!has) return "";
-    var detail = detailOf(kind);
-    var w = (kind === "view" ? W_VIEW : W_PANO) * detail;
-    return '<canvas class="' + (kind === "view" ? "view-art" : "pano-art") + ' px-art" width="' + w +
-      '" height="' + (H_ART * detail) + '" data-art="' + kind + ":" + id + '" aria-hidden="true"></canvas>';
-  }
-  function paintPixels(root) {
-    var list = (root || document).querySelectorAll("canvas[data-art]");
-    Array.prototype.forEach.call(list, function (cv) {
-      if (cv.dataset.done) return;
-      var parts = cv.getAttribute("data-art").split(":");
-      rasterise(parts[0], parts[1], function (src) {
-        if (!cv.isConnected) return;
-        var g = cv.getContext("2d");
-        g.imageSmoothingEnabled = false;
-        g.clearRect(0, 0, cv.width, cv.height);
-        g.drawImage(src, 0, 0);
-        cv.dataset.done = "1";
+  // Shared lamplit oak shelves in the library, games room and trophy hall.
+  function gallery(top, bottom, display) {
+    var room = wash(top, bottom, function (fill) { return rect(0, 0, 240, 90, fill); }) +
+      scatter(16, 13, function (i) { return rect(i * 16, 0, 8, 72, "#fff", {opacity: 0.04});});
+    var shelves = [0, 155].map(function (x, side) {
+      var tiers = scatter(2, side, function (row) {
+        var id = row + side * 2;
+        return at(0, 31 + 29 * row, 1, display(id) + rect(-3, 0, 91, 3, "#ac5c3c", {rx: 1}) +
+          rect(-3, 0, 91, 1.2, "#ffbb69", {rx: 0.5}) + rect(0, 3, 86, 3, "#241532", {opacity: 0.35}));
       });
+      return at(x, 0, 1, rect(0, 0, 85, 70, "#261332", {opacity: 0.37}) + tiers +
+        rect(side ? 1 : 80, 0, 4, 74, "#9b4837") + rect(side ? 0 : 83, 0, 1.4, 74, "#f3a658"));
+    }).join("");
+    var floor = hill("M0 70H240", "#945149", "#ed9551") + rect(0, 69, 240, 1, "#ffc878") +
+      scatter(12, 4, function (i) {
+        return line(20 * i + 10, 70, 26 * i - 23, 90, "#8f5443", 0.65);
+      });
+    return room + shelves + glow(120, 27, 66, "#ffe98f", 0.37) + floor +
+      oval(120, 87, 75, 13, "#783049") + oval(120, 87, 72, 12, "#ffd57e") + oval(120, 87, 67, 11, "#b34251") +
+      [89, 151].map(function (x) {
+        return line(x, 0, x, 13, "#5f3345", 1.1) + disc(x, 15, 3.1, "#fffab1") +
+          path("M"+(x - 6)+" 14l4-6h4l4 6Z", "#ffad3e") + glow(x, 16, 16, "#ffba58", 0.65);
+      }).join("");
+  }
+  P.case = function () {
+    return gallery("#2e204c", "#806bc1", function (row) {
+      return scatter(3, row, function (i, rand) {
+        var cup = path("M-5-9Q-15-17-11-19H-6V-17H-10Q-9-13-5-12ZM5-9Q15-17 11-19H6V-17H10Q9-13 5-12", "#f8af35") +
+          path("M-8-20H8Q8-9 2-7L3-3H-3L-2-7Q-8-9-8-20", "#ffb52e") +
+          rect(-9, -21, 18, 2.8, "#fff38b", {rx: 1}) + rect(-6, -4, 12, 4, "#8a4538", {rx: 1}) +
+          rect(-4, -3, 8, 2, "#eeb656", {rx: 0.5}) + twinkle(0, -14, 4, "#ffffd5") + glow(0, -15, 15, "#ffef6d", 0.3);
+        return at(16 + i * 26, 0, 0.75 + rand() * 0.3, cup);
+      });
+    }) + starfield(60, 240, 62, "#fff", 55) + twinkle(34, 36, 2.3) + twinkle(166, 36, 2.5);
+  };
+
+  var spines = ["#fc7557", "#fdae31", "#4cc2ad", "#63a8ef", "#e681aa", "#b589e6"];
+  function books(row) {
+    return scatter(11, 29 + row, function (i, rand) {
+      var h = 14 + Math.round(9 * rand());
+      return at(6 + i * 6.8, 0, 1, rect(0, -h, 6, h, spines[(i + row) % spines.length], {rx: 0.7}) +
+        rect(0, -h, 1, h, "#703454", {opacity: 0.32}) + rect(1, -h + 3, 5, 1.6, "#ffeaab") + rect(1, -3, 5, 1, "#ffeaab"));
     });
   }
-  /* Warm the cache for every place, so a first visit is never blank. */
-  function warm(viewIds) {
-    Object.keys(P).forEach(function (id) { rasterise("pano", id, function () {}); });
-    (viewIds || []).forEach(function (id) { if (V[id]) rasterise("view", id, function () {}); });
+  P.diary = function () { return gallery("#4f2944", "#e19a58", books); };
+  P.bag = function () {
+    function backpack(i) {
+      return at(16 + i * 26, 0, 1, rect(-4, -23, 8, 7, "#803f42", {rx: 2}) +
+        rect(-9, -20, 18, 20, spines[3 + i], {rx: 4}) + rect(-9, -17, 18, 6, "#fff", {opacity: 0.22}) +
+        rect(-7, -9, 14, 7, "#e88636", {rx: 1}) + rect(-7, -9, 14, 2, "#ffcf67") + rect(-1, -10, 2, 4, "#884637", {rx: 0.5}) +
+        twinkle(0, -15, 3, "#fffcbe"));
+    }
+    return gallery("#1a4a62", "#77d4cc", function (row) {
+      return row % 2 ? scatter(3, row, backpack) : books(row);
+    });
+  };
+  P.games = function () {
+    return gallery("#35286e", "#6686d2", function (row) {
+      return scatter(3, 30 + row, function (i, rand) {
+        var color = spines[(i + row) % 6];
+        var dice = rect(-9, -9, 18, 18, color, {rx: 3}) + rect(-9, -9, 18, 5, "#fff", {opacity: 0.15, rx: 2}) +
+          disc(-5, -5, 1.8, "#fff") + disc(5, 5, 1.8, "#fff");
+        if (i !== 1) dice += disc(0, 0, 1.8, "#fff");
+        if (i !== 0) dice += disc(-5, 5, 1.8, "#fff") + disc(5, -5, 1.8, "#fff");
+        return at(16 + i * 26, -10, 1, dice, rand() * 15 - 7);
+      });
+    }) + pennants();
+  };
+
+  // Cache each illustration as a single vector image. Repainting a question
+  // reuses the same SVG without rebuilding thousands of DOM nodes. Leave
+  // the landscape uncropped so pets always stand on the ground.
+  var backdrops = Object.create(null);
+  function panoSvg(id) {
+    if (!Object.prototype.hasOwnProperty.call(P, id)) return "";
+    if (!backdrops[id]) {
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 90" preserveAspectRatio="none">' +
+        P[id]() + defs(el("radialGradient", { id:"shade", r:0.7 },
+          el("stop",{offset:0.55,"stop-color":"#201546","stop-opacity":0}) +
+          el("stop",{offset:1,"stop-color":"#201546","stop-opacity":0.35}))) +
+        rect(0,0,240,90,"url(#shade)") + "</svg>";
+      // Hundreds of scattered plants need at most two decimal places.
+      svg = svg.replace(/(\d+\.\d\d)\d+/g, "$1");
+      backdrops[id] = '<img class="pano-art" alt="" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '">';
+    }
+    return backdrops[id];
   }
 
   return {
-    /* the painted view, ready to drop into a framed window */
     view: viewSvg,
-    /* the same view as pixel art (a canvas filled by paintPixels) */
-    viewArt: function (id) { return artCanvas("view", id); },
-    panoArt: function (id) { return artCanvas("pano", id); },
-    paintPixels: paintPixels,
-    warm: warm,
     /* which frame this home wears */
     frame: frameFor,
     /* the painted panorama for a place that is not home */

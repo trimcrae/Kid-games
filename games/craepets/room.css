@@ -1,0 +1,175 @@
+/* A cottage built around the room's original wallpaper and flooring. */
+.scene.nest {
+  container-type: size;
+  --window-width: min(40cqh, 24cqw);
+  --window-centre: 16%;
+}
+.nest-joinery, .nest-joinery > * { position: absolute; pointer-events: none; }
+.nest-joinery {
+  inset: 0;
+  --trim: linear-gradient(#ffcf80 0%, #fdaf62 17%, #c5673d 23%, #a04b32 88%, #713025 100%);
+  --wood: linear-gradient(90deg,#512423,#8b412d 7%, #c47241 20%, #ad4f32 64%, #db8147 85%,#803d2f);
+  background:
+    radial-gradient(ellipse 48% 70% at 72% 29%, #ffed986b, transparent),
+    linear-gradient(#6b261766,transparent 25%,#99372228 42%,#632527a0 55%,transparent 65%,#ffce6447 85%,#6c252e39),
+    linear-gradient(90deg,#64243160,transparent 36% 74%,#59233755);
+}
+.nest-joinery.straw::before {
+  content:""; position: absolute; inset: 0 0 45%;
+  background: repeating-linear-gradient(90deg,#cc62291a 0 1cqh,transparent 1cqh 5.5cqh);
+}
+.nest-joinery.earth::after {
+  content:""; position:absolute; inset:55% 0 0;
+  background: repeating-linear-gradient(14deg,#febb722b,transparent 1px 3px),
+              repeating-linear-gradient(178deg,#8d371311,transparent 1px 5px);
+}
+.nest-joinery.metal {
+  --wood: linear-gradient(90deg,#22314c,#a8bfd8,#ddfaff,#576488,#122443);
+  --trim: linear-gradient(#a9bad2,#5c6c8f,#3a415e);
+  background: linear-gradient(#35294e88,transparent 25%,#715ec055 42%,#2528468a 55%,transparent 65%,#22204a88);
+}
+.nest-joinery.rose {
+  --wood:linear-gradient(90deg,#a33558,#ffb398,#ff6a8d,#933a61);
+  --trim:linear-gradient(#ffea93,#ffc572,#d47244);
+  --curtain:153deg;
+}
+.nest-joinery.rose .nest-rug { filter:hue-rotate(301deg); }
+.nest-joinery.frost {
+  --wood:linear-gradient(90deg,#5b9fc4,#b5f9ff,#defeff,#699dcc,#657bb3);
+  --trim:linear-gradient(#e0f5ff,#8dd9e4,#5576af);
+  --curtain:70deg;
+}
+.nest-joinery.frost .nest-rug { filter:hue-rotate(207deg); }
+.nest-joinery.sea {
+  --wood:linear-gradient(90deg,#194857,#309084,#78d2b9,#365777);
+  --curtain:232deg;
+}
+.nest-joinery.ember {
+  --wood:linear-gradient(90deg,#41152a,#982f34,#d85b37,#661a34);
+  --trim:linear-gradient(#ffe576,#ef8434,#6e2733);
+  --curtain:180deg;
+}
+.nest-panels {
+  bottom: 45%; height: 15%; width: 100%;
+  background: linear-gradient(#732c27a8,transparent 36%,#57202857),
+    var(--wood) 0 0 / 10cqh 100%;
+  box-shadow: 0 1cqh 2.5cqh #46182199;
+}
+.nest-panels::before, .nest-panels::after, .nest-posts::before, .nest-posts::after {
+  content:""; position:absolute; background: var(--trim);
+}
+.nest-panels::before, .nest-panels::after {
+  height:23%; width:100%; box-shadow: 0 .7cqh 1cqh #49162756;
+}
+.nest-panels::before { top:-12%; }
+.nest-panels::after { bottom:0; }
+.nest-posts {
+  top:0; height:56%; width:100%;
+  background: var(--wood) 3% 0 / 5% 100% no-repeat, var(--wood) 97% 0 / 5% 100% no-repeat;
+}
+.nest-posts::before { inset:0 0 92%; box-shadow: 0 1.2cqh 2cqh #58233359; }
+.nest-posts::after {
+  inset:0;
+  background: var(--wood) 0 0 / 3.2% 100% no-repeat, var(--wood) 100% 0 / 3.2% 100% no-repeat;
+}
+.nest-paint { width:0; height:0; }
+.nest-lights { width:min(155cqh,50%); left:48%; top:-2%; transform:translateX(-50%); }
+.nest:has(.garland) .nest-lights { display:none; }
+.nest .garland { top:1%; padding:0 3% 0 34%; }
+.nest .garland::before { border-color:#ffda8a; }
+.nest-rug { bottom:-1%; left:17%; width:66%; height:34%; }
+.nest-shelf { width:min(65cqh, 27%); left:3%; bottom:30%; }
+.nest-plant { width:min(44cqh,24%); right:1%; bottom:12%; }
+.nest-shelf, .nest-plant { overflow: visible; filter:drop-shadow(-1.1cqh 1cqh 1cqh #49172c54); }
+/* Grow the player's furniture into the available space. FLOOR_ROWS
+   reaches the shelf at item five and the planter at item ten. */
+.scene.nest .deco { font-size:calc(min(14cqh, 9cqw) * var(--s, 1)); }
+.scene.nest:has(.deco:nth-child(5 of .deco)) .deco { font-size:calc(min(11cqh, 8cqw) * var(--s, 1)); }
+.nest:has(.deco) .nest-shelf { left:13%; width:min(50cqh, 19%); bottom:36%; }
+.nest:has(.hung ~ .hung, .furn:nth-child(5 of .furn)) .nest-shelf,
+.nest:has(.furn:nth-child(10 of .furn)) .nest-plant { display:none; }
+
+.scene.nest .win {
+  z-index:0; right:var(--window-centre); transform:translateX(50%); bottom:auto; top:7%;
+  height:var(--window-width); width:var(--window-width);
+  box-shadow:
+    0 0 0 .6cqh #70362d, 0 0 0 1.6cqh #ffcd83,
+    0 0 0 3cqh #ba6938, 0 .8cqh 0 3.2cqh #72332d,
+    -.8cqh 1.5cqh 3cqh 3cqh #642e2840;
+}
+.scene.nest .win:is(.win-sash,.win-arch,.win-wide) { height:calc(.82 * var(--window-width)); top:11%; }
+.scene.nest .win-wide { width:calc(1.25 * var(--window-width)); }
+.scene.nest .win-port { box-shadow:0 0 0 1cqh #253559,0 0 0 2.5cqh #8fa9ce,0 .7cqh 0 3.4cqh #445579; }
+.scene.nest .nest-curtains {
+  z-index:1;
+  width:calc(1.57 * var(--window-width)); right:var(--window-centre);
+  transform:translateX(50%); top:2.5%; filter:hue-rotate(var(--curtain,0deg)) drop-shadow(-.9cqh .7cqh .7cqh #60232c66);
+}
+.nest-rays { inset:0; width:100%; height:100%; opacity:.22; z-index:1; }
+.nest.tod-night .nest-rays { opacity:.09; filter:hue-rotate(185deg); }
+.nest.tod-dusk .nest-rays { opacity:.35; }
+.nest:has(.wx-rainy,.wx-snowy,.wx-cloudy) .nest-rays { opacity:.11; }
+
+/* The sheet already has a contact shadow. Feather off the extra flat
+   oval at the bottom of the canvas, and pool shade where feet actually
+   touch the rug. */
+.scene.nest .pet-shadow {
+  bottom:8%; width:min(69cqh,46%); height:13%;
+  background:radial-gradient(ellipse,#4c233a60,transparent 68%);
+}
+.scene.nest #pet-canvas { mask-image:linear-gradient(black 96%,transparent 98%); }
+
+.nest-vine {
+  width:min(26cqh, 10%); top:-.5cqh; z-index:2;
+  filter:drop-shadow(-.4cqh .8cqh .65cqh #57252b55);
+}
+.nest-vine.right { right:-4%; }
+.nest-vine.left { left:-3.5%; }
+.nest-picture {
+  width:min(23cqh, 10%); left:32%; bottom:64%;
+  transform:rotate(-5deg); filter:drop-shadow(-.7cqh .8cqh .55cqh #7c46274a);
+}
+.nest:has(.hung) .nest-picture { display:none; }
+.scene.nest.tod-night .roomtint {
+  background:radial-gradient(ellipse at 48% 67%, #ffb84938, transparent 28%, #140f45a8 75%);
+}
+.scene.nest.tod-night:has(.nest-shelf):not(:has(.deco)) .roomtint::after {
+  content:""; position:absolute;
+  width:min(75cqh, 33%); aspect-ratio:1;
+  bottom:calc(30% + min(39cqh, 16.2cqw)); left:calc(3% + min(45cqh, 18.6cqw));
+  transform:translate(-50%, 50%);
+  background:radial-gradient(ellipse, #fff7bda1, #ff9f2745 34%, transparent 70%);
+}
+.scene.nest.tod-night .nest-lights { z-index:3; }
+@container (max-aspect-ratio: 2/1) {
+  .nest-picture { display:none; }
+}
+@container (min-aspect-ratio: 3/1) {
+  .nest-shelf { left:7%; }
+  .scene.nest .roomtint::after { margin-left:4%; }
+  .nest-plant { right:4%; }
+}
+@container (max-width: 550px) {
+  .scene.nest .garland { padding-left:47%; font-size:3.7cqw; }
+}
+
+/* The window casts a little floating pollen through the sunbeams. */
+.nest-dust {
+  inset:16% 17% 18% 32%; z-index:1;
+  background:
+    radial-gradient(circle at 32% 65%,#fff3b7,transparent 2px),
+    radial-gradient(circle at 51% 30%,#fffbda,transparent 2.5px),
+    radial-gradient(circle at 73% 40%,#ffefb7,transparent 3px),
+    radial-gradient(circle at 58% 63%,#fff7bc,transparent 2px),
+    radial-gradient(circle at 81% 87%,#fffad0,transparent 2.5px),
+    radial-gradient(circle at 65% 80%,#ffefbf,transparent 3px),
+    radial-gradient(circle at 93% 47%,#fff1b3,transparent 3px);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .nest-dust { animation:nest-drift 8s ease-in-out infinite alternate; }
+}
+@keyframes nest-drift {
+  0% { transform:translate(-7%,12%); opacity:.3; }
+  45% { opacity:1; }
+  100% { transform:translate(5%,-6%); opacity:.55; }
+}

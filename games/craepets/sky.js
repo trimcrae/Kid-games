@@ -3,11 +3,8 @@
    -----------------------------------------------------------
    A see-through weather layer that sits over the painted scenery:
    twinkling stars, aurora curtains, rain, snow, a warm dusk haze,
-   drifting summer motes. It is one small fragment shader (WebGL),
-   so it costs the phone almost nothing, and it draws ONLY the
-   atmosphere — the hills, the well, the pet and the room stay the
-   crisp pixel/vector art underneath. No WebGL? It quietly draws
-   nothing, and the scene looks exactly as it did before.
+   drifting summer motes. One fragment shader handles the atmosphere.
+   Browsers without WebGL keep the illustrations and CSS weather.
 
        var sky = CPSky.attach(sceneElement);   // adds a canvas
        sky.set("rain");                        // clear | rain | snow |
@@ -21,11 +18,19 @@ window.CPSky = (function () {
 
   var VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   var FS = [
+    // The noise hash needs more significant bits than mediump provides
+    // on many phones. Keep a fallback for older WebGL 1 implementations.
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+    "precision highp float;",
+    "#else",
     "precision mediump float;",
+    "#endif",
     "uniform float t;uniform vec2 res;uniform int mode;uniform float sky;",   // sky = fraction of height that is sky (0..1)
     "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
     "float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);",
     " return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}",
+    // smoothstep with reversed edges is undefined on some GPUs.
+    "float fade(float outer, float inner, float d){return 1.-smoothstep(inner,outer,d);}",
     "void main(){",
     " vec2 uv=gl_FragCoord.xy/res; float ar=res.x/res.y;",
     " vec3 col=vec3(0.); float a=0.;",
@@ -33,34 +38,37 @@ window.CPSky = (function () {
     " if(mode==4||mode==5){",
     "  vec2 sp=uv*vec2(ar,1.)*55.; vec2 si=floor(sp); float h=hash(si);",
     "  if(h>0.955){vec2 c=fract(sp)-0.5;float d=length(c);float tw=0.5+0.5*sin(t*2.2+h*90.);",
-    "   float s=tw*smoothstep(0.32,0.0,d)*up; col+=s*vec3(1.0,0.97,0.9); a+=s;}",
+    "   float s=tw*fade(0.32,0.0,d)*up; col+=s*vec3(1.0,0.97,0.9); a+=s;}",
     "  float sh=fract(t*0.08); vec2 sc=vec2(0.15+sh*1.2, 0.95-sh*0.35); vec2 d2=uv*vec2(ar,1.)-sc*vec2(ar,1.);",   // one shooting star, now and then
     "  float along=dot(d2,normalize(vec2(1.,-0.3)))*-1.0; float off=abs(dot(d2,normalize(vec2(0.3,1.))));",
-    "  float star=smoothstep(0.02,0.0,off)*smoothstep(0.0,0.02,along)*smoothstep(0.25,0.0,along)*step(sh,0.5)*up;",
+    "  float star=fade(0.02,0.0,off)*smoothstep(0.0,0.02,along)*fade(0.25,0.0,along)*step(sh,0.5)*up;",
     "  col+=star*0.9; a+=star*0.9;",
     " }",
     " if(mode==5){ float band=0.;",
     "  for(int k=0;k<3;k++){float fk=float(k);float ce=0.55+0.12*fk+0.05*sin(uv.x*3.+t*0.35+fk*1.7);",
     "   float w=0.06+0.03*sin(uv.x*7.-t*0.5+fk*2.);float n=noise(vec2(uv.x*5.+t*0.2,fk*3.+t*0.12));",
-    "   band+=exp(-pow((uv.y-ce)/w,2.))*(0.3+0.7*n);}",
+    "   float dy=(uv.y-ce)/w; band+=exp(-dy*dy)*(0.3+0.7*n);}",
     "  vec3 ac=mix(vec3(0.25,0.95,0.6),vec3(0.65,0.35,0.95),clamp(uv.x+0.25*sin(t*0.3),0.,1.));",
     "  float s=band*0.55*up; col+=s*ac; a+=s*0.8; }",
     " if(mode==2){ vec2 rp=uv*vec2(ar,1.); rp.y+=t*1.5; rp.x+=rp.y*0.1;",
     "  vec2 cell=vec2(46.,6.); vec2 id=floor(rp*cell); vec2 rc=fract(rp*cell); float on=step(0.62,hash(id));",
-    "  float drop=smoothstep(0.09,0.,abs(rc.x-0.5))*smoothstep(0.,0.35,rc.y)*smoothstep(1.,0.55,rc.y)*on;",
+    "  float drop=fade(0.09,0.,abs(rc.x-0.5))*smoothstep(0.,0.35,rc.y)*fade(1.,0.55,rc.y)*on;",
     "  col+=drop*vec3(0.85,0.92,1.0); a+=drop*0.55; }",
     " if(mode==3){ float acc=0.;",
     "  for(int l=0;l<3;l++){float fl=float(l)+1.;vec2 s2=uv*vec2(ar,1.)*(9.*fl); s2.y+=t*0.25*fl; s2.x+=sin(t*0.5+fl)*0.2;",
     "   vec2 id=floor(s2); vec2 c=fract(s2)-0.5; c.x+=(hash(id)-0.5)*0.6; c.y+=(hash(id+3.)-0.5)*0.6;",
-    "   acc+=smoothstep(0.13/fl+0.03,0.0,length(c))*(0.5+0.5*hash(id+7.));}",
+    "   acc+=fade(0.13/fl+0.03,0.0,length(c))*(0.5+0.5*hash(id+7.));}",
     "  col+=acc; a+=acc*0.95; }",
     " if(mode==1){ float acc=0.;",
     "  for(int l=0;l<2;l++){float fl=float(l)+1.;vec2 s2=uv*vec2(ar,1.)*(6.*fl); s2.y-=t*0.05*fl; s2.x+=sin(t*0.3+fl+s2.y)*0.15;",
     "   vec2 id=floor(s2); vec2 c=fract(s2)-0.5; c.x+=(hash(id)-0.5)*0.7; c.y+=(hash(id+3.)-0.5)*0.7;",
-    "   float tw=0.5+0.5*sin(t*1.5+hash(id+9.)*20.); acc+=smoothstep(0.05,0.0,length(c))*tw*step(0.4,hash(id+5.));}",
-    "  col+=acc*vec3(1.0,0.95,0.75); a+=acc*0.7; }",
+    "   float tw=0.5+0.5*sin(t*1.5+hash(id+9.)*20.); float d=length(c);",
+    "   acc+=(fade(0.045,0.,d)+0.17*fade(0.16,0.,d))*tw*step(0.71,hash(id+5.));}",
+    "  col+=acc*vec3(1.0,0.95,0.74); a+=acc*0.94; }",
     " if(mode==6){ float g=smoothstep(0.35,1.0,uv.y)*(0.22+0.05*noise(vec2(uv.x*3.+t*0.1,uv.y*2.)));",
-    "  col+=g*vec3(1.0,0.62,0.35); a+=g*0.9; }",
+    "  float beam=noise(vec2((uv.x*ar-uv.y*0.58)*9.+t*0.09,t*0.06));",
+    "  g+=0.23*smoothstep(0.35,0.92,beam)*uv.y;",
+    "  col+=g*vec3(1.0,0.70,0.41); a+=g; }",
     " gl_FragColor=vec4(col,clamp(a,0.,1.));",
     "}"].join("\n");
 

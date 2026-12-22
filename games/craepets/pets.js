@@ -372,7 +372,15 @@ window.CPPets = (function () {
         var ma = m[i + 3];
         if (ma < 24) continue;                             // the floor shadow: as rendered
         var body = m[i] / ma, acc = m[i + 1] / ma;
-        if (body + acc <= 0.002) continue;                // eyes, nose, mouth: as rendered
+        // The blue part of the mask is the glossy eye. Deepen the pupil
+        // while preserving the reflected light and the original iris hue.
+        if (m[i + 2] > ma * 0.8) {
+          var exposure = Math.min(1, Math.max(d[i], d[i+1], d[i+2]) / 195);
+          var gain = 0.12 + 0.88 * exposure * exposure;
+          d[i] *= gain; d[i+1] *= gain; d[i+2] *= gain;
+          continue;
+        }
+        if (body + acc <= 0.002) continue;                // nose, mouth: as rendered
         var fixed = Math.max(0, 1 - body - acc);
         var k = (0.2126 * LIN[d[i]] + 0.7152 * LIN[d[i + 1]] + 0.0722 * LIN[d[i + 2]]) / ref;
         var r = LIN[d[i]] * fixed, g = LIN[d[i + 1]] * fixed, b = LIN[d[i + 2]] * fixed;
@@ -529,7 +537,7 @@ window.CPPets = (function () {
     g.fillStyle = "#2b2440";
     var sw = w * 0.72, sh = scale * 1.4;
     g.beginPath();
-    g.ellipse(cx, canvas.height - scale * 0.4, sw / 2, sh / 2, 0, 0, Math.PI * 2);
+    g.ellipse(cx, canvas.height - scale * 1.8, sw / 2, sh / 2, 0, 0, Math.PI * 2);
     g.fill();
     g.globalAlpha = 1;
 
@@ -561,8 +569,14 @@ window.CPPets = (function () {
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
     var body = sprite(speciesId, colourId, "idle");
-    if (body) g.drawImage(body, 0, -top, w, h);
-    drawWear(g, speciesId, 0, -top, w, h, wear, level || 1);
+    // Some ears, horns and tufts rise well above the old square crop.
+    // Keep the feet aligned and shrink those portraits to fit the square.
+    var extra = { snorbit: 4, flarn: 2, glimmr: 3, puddlepop: 1, twiggle: 1 };
+    var crop = top && extra[speciesId] ? top - extra[speciesId] * scale : top;
+    var size = w * cv.height / (h - crop);
+    var x = (w - size) / 2, height = h * size / w, y = cv.height - height;
+    if (body) g.drawImage(body, x, y, size, height);
+    drawWear(g, speciesId, x, y, size, height, wear, level || 1);
     return cv.toDataURL();
   }
 
@@ -593,7 +607,7 @@ window.CPPets = (function () {
     g.imageSmoothingQuality = "high";
     if (!opts.keep) g.clearRect(0, 0, canvas.width, canvas.height);
     g.globalAlpha = 0.18; g.fillStyle = "#2b2440";
-    g.beginPath(); g.ellipse(cx, canvas.height - scale * 0.4, w * 0.34, scale * 1.2, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx, canvas.height - scale * 1.8, w * 0.34, scale * 1.2, 0, 0, Math.PI * 2); g.fill();
     g.globalAlpha = 1;
     if (!sp) return;
     g.save();
@@ -654,7 +668,7 @@ window.CPPets = (function () {
     g.globalAlpha = 0.16;
     g.fillStyle = "#2b2440";
     g.beginPath();
-    g.ellipse(cx, canvas.height - scale * 0.4, w * 0.4, scale * 0.9, 0, 0, Math.PI * 2);
+    g.ellipse(cx, canvas.height - scale * 1.2, w * 0.4, scale * 0.9, 0, 0, Math.PI * 2);
     g.fill();
     g.globalAlpha = 1;
     g.save();
