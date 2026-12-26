@@ -204,7 +204,7 @@ self.addEventListener("fetch", (e) => {
   const url = localUrl(req.url, SCOPE);
   if (!url) return;
 
-  if (req.mode === "navigate" || /\.(?:m?js|css)$/i.test(url.pathname)) {
+  if (req.mode === "navigate" || /\.(?:m?js|css)$/i.test(url.pathname) || url.pathname.endsWith("/house-test/yoto-daily.json")) {
     const fresh = fetch(req, { cache: "no-cache" });
     e.waitUntil(fresh.then((res) => saveResponse(req, res)).catch(() => {}));
     e.respondWith(fresh.catch(async () => {

@@ -126,14 +126,32 @@ window.CPArt = (function () {
     return el("path", { d: "M" + x + "," + y + " q" + s + ",-" + s + " " + 2 * s + ",0 q" + s + ",-" + s + " " + 2 * s + ",0",
       fill: "none", stroke: stroke || "#3c4a63", "stroke-width": 0.6, "stroke-linecap": "round", opacity: 0.75 });
   }
+  function season() {
+    return window.CPCal ? window.CPCal.season().id : "summer";
+  }
   function tree(x, y, s, leaf, trunk) {
+    // A deliberately autumnal view in the shop keeps its own reds and golds.
+    var time = trunk ? "autumn" : season();
+    if (time === "winter") {
+      return at(x, y, s,
+        path("M-.7 0L-.3-3L-3-5L-3.6-7L-2.6-5.6L-.4-4.1L-.7-7.5L0-6L.9-8L.4-4.1L2-5L2.4-7L2.6-5.5L4-6.4L3-5L.5-3L.65 0Z", "#684353") +
+        path("M-3.5-6L-.5-4L-1-5L-3.6-6.5M.5-4.2L3-6L2.4-5", "#fffefa") + oval(0, 0, 1.5, .39, "#fff"));
+    }
+    if(time === "spring") leaf = "#fc97bb";
+    if(time === "autumn" && !trunk) leaf = x%3 ? "#ea6a36" : "#ffae36";
     return el("g", {},
       rect(x - 0.7 * s, y - 3 * s, 1.4 * s, 3.2 * s, trunk || "#7a5230", { rx: 0.4 }) +
       disc(x, y - 4.6 * s, 2.4 * s, leaf || "#4f9b52") +
       disc(x - 1.9 * s, y - 3.6 * s, 1.8 * s, leaf || "#4f9b52") +
       disc(x + 1.9 * s, y - 3.6 * s, 1.8 * s, leaf || "#4f9b52"));
   }
-  function pine(x, y, s, leaf) {
+  function pine(x, y, s, leaf, night) {
+    if(season() === "winter") {
+      return at(x, y, s, path("M-.38 0V-1.6H.38V0Z", "#63566b") +
+        path("M0-10L1.8-6H1L2.35-3.7H1.5L3-1.1Q0-.4-3-1.1L-1.5-3.7H-2.35L-1-6H-1.8Z", leaf || "#20605c") +
+        path("M0-10.4L1.7-6.3L0-7L-1.7-6.3ZM0-6.6L2.2-4L0-4.9L-2.2-4ZM0-4.2L2.7-1.7L.35-2.6L0-2L-.8-2.6L-2.7-1.7Z",
+          night ? "#7982cb" : "#f6fbfe"));
+    }
     return el("g", {},
       rect(x - 0.5, y - 1.6 * s, 1, 1.8 * s, "#6b4a2c") +
       poly(x + "," + (y - 8 * s) + " " + (x + 2.6 * s) + "," + (y - 1.4 * s) + " " + (x - 2.6 * s) + "," + (y - 1.4 * s), leaf || "#2f7048") +
@@ -179,7 +197,7 @@ window.CPArt = (function () {
     // hazy hills and windmill as the farm.
     var foliage = repeatArt(bough(0, 0, 1));
     return at(-60, 0, 1, sunshine() + meadow()) + windmill(32, 61, 0.75) +
-      foliage(10, 79, 0.95) + foliage(104, 86, 1.2) + foliage(1, 89, 1.3) +
+      tree(84, 67, 4.4) + pine(98, 71, 4.1) + foliage(10, 79, 0.95) + foliage(104, 86, 1.2) + foliage(1, 89, 1.3) +
       foliage(120, 79, 1.05) + bird(84, 32, 1.5);
   };
 
@@ -1011,6 +1029,7 @@ window.CPArt = (function () {
     return wash(a, b, function (fill) { return path(d + " L240 90 H0Z", fill); });
   }
   function sunshine() {
+    var ice = season() === "winter", fall = season() === "autumn";
     var fir = [repeatArt(pine(0, 0, 1, "#54b296")), repeatArt(pine(0, 0, 1, "#44a68a"))];
     return wash("#57bef3", "#fff8c9", function (fill) { return rect(0, 0, 240, 58, fill); }) +
       glow(157, 17, 48, "#ffffef", 0.95) + disc(157, 17, 8, "#fffde5") +
@@ -1019,15 +1038,19 @@ window.CPArt = (function () {
           oval(7, 2, 12, 0.7, "#fff", 0.7));
       }).join("") +
       hill("M0 40Q23 30 38 39Q64 20 93 41Q113 30 144 42Q177 21 194 34Q215 21 240 30", "#7cbeca", "#b3e5c2") +
-      hill("M0 50Q32 32 75 45T150 46Q207 28 240 46", "#57b994", "#baea8b") +
+      hill("M0 50Q32 32 75 45T150 46Q207 28 240 46", ice ? "#79aac7" : fall ? "#ec8f52" : "#57b994", ice ? "#bce2fe" : "#baea8b") +
       scatter(60, 1123, function (i, rand) {
         return fir[i % 2](i * 4.3, 53 + 3 * Math.sin(i / 5), 0.4 + rand() * 0.84);
-      }) + hill("M0 49Q25 42 72 51T164 48Q197 41 240 49", "#bfec70", "#4dae69") +
+      }) + hill("M0 49Q25 42 72 51T164 48Q197 41 240 49", ice ? "#fcffff" : fall ? "#ffc54c" : "#bfec70", ice ? "#98c9ed" : fall ? "#da6a32" : "#4dae69") +
       bird(112, 22, 1.5, "#427a98") + bird(119, 18, 1, "#427a98") + bird(125, 22, 0.8, "#427a98");
   }
   // Scalloped foliage in three values, lit along the upper edge.
   function bough(x, y, scale, dark) {
     var inks = dark ? ["#141942", "#1a2953", "#293b6a", "#3e5590"] : ["#166260", "#238561", "#76be4c", "#c6e863"];
+    var time = season();
+    if (time === "autumn") inks = dark ? ["#381942","#693454","#b7484d","#f49158"] : ["#8e3133","#d95424","#fd911b","#ffe061"];
+    if (time === "spring") inks = dark ? ["#322659","#624380","#ad78c6","#f1bdec"] : ["#8d345f","#de6080","#ffb0c6","#fff5e9"];
+    if (time === "winter") inks = dark ? ["#172344","#293260","#6674ab","#a4beff"] : ["#215679","#347f91","#b8ddfa","#fffef8"];
     var leaves = path("M-17 0Q-20-9-11-9Q-8-18 1-14Q12-17 15-7Q23-5 18 3Q12 13 2 10Q-8 16-17 0", inks[0]);
     leaves += scatter(14, 51, function (i, rand) {
       var x = rand() * 32 - 16, y = rand() * 10 - 8 + x * x * 0.017;
@@ -1049,30 +1072,46 @@ window.CPArt = (function () {
       return result;
     };
   }
+  // Winter reveals the smaller forks of the trees framing the scene.
+  function winterBranches(dark) {
+    var bark = dark ? "#292041" : "#714a53", snow = dark ? "#a2b7ec" : "#f7ffff";
+    var fork = path("M12 42Q25 31 42 30L50 26L45 28L48 21L43 28L31 31L37 17L48 14L59 6L46 12L39 12L43-3H39L34 11L23 24L26 36Z", bark) +
+      path("M9 31L-2 23L2 27L9 37M22 24L29 2L29 11L36 7L28 14M48 14L57 13L61 9L55 12", bark) +
+      path("M23 33Q29 28 41 27L44 29L35 30L28 32ZM35 15L41 10L47 11L59 6L49 13Z", snow) +
+      el("path", { d: "M43 12L47 4L52 2M47 4L46 0M55 9L64 4L65 0M58 7L66 7M42 30L53 27L56 23M53 27L58 26M40 29L41 23L39 21M41 23L44 20M29 8L25 3", fill:"none", stroke:bark, "stroke-width":.56 });
+    return fork + pine(8, 72, 4.3, dark ? "#253867" : "#207076", dark) +
+      pine(23, 74, 3.4, dark ? "#192951" : "#125767", dark);
+  }
   function woods(dark) {
     var foliage = repeatArt(bough(0, 0, 1, dark));
     function edge(t) {
       var bark = dark ? "#181535" : "#734652";
+      var crown = season() === "winter" ? winterBranches(dark) :
+        foliage(4, 21, 1.25) + foliage(29, 3, 1.3) + foliage(10, 0, 1.6);
       return path("M-4 80Q6 46 4 30L-6 9L0 0H24Q14 11 15 37Q21 30 28 18L37 14Q31 33 16 43Q16 72 24 82Z", bark) +
         path("M11 15Q8 58 15 74Q14 42 12 40L27 26Q20 33 13 36L16 5", dark ? "#293156" : "#ae6041") +
-        foliage(4, 21, 1.25) + foliage(29, 3, 1.3) + foliage(10, 0, 1.6) +
-        foliage(25, 69, t) + foliage(-1, 77, 1.1);
+        crown + foliage(25, 69, t) + foliage(-1, 77, 1.1);
     }
     return edge(0.7) + el("g", { transform: "translate(240 0) scale(-1 1)" }, edge(0.94));
   }
   function meadow() {
-    return hill("M0 56Q76 65 132 59T240 60", "#d5f267", "#52ae51") +
+    var ice = season() === "winter", fall = season() === "autumn";
+    return hill("M0 56Q76 65 132 59T240 60", ice ? "#fffff5" : fall ? "#ffdc69" : "#d5f267",
+      ice ? "#98c4ec" : fall ? "#d98037" : "#52ae51") +
       path("M97 58Q135 59 120 67T144 90H90Q78 78 106 67T97 58", "#ffdd88") +
       scatter(100, 55, function (i, rand) {
         var x = rand() * 240, y = 61 + rand() * 27;
         return at(Math.round(x), Math.round(y), 0.3 + (y - 61) / 40,
-          x < 90 || x > 140 ? path("M0 0Q0-2-2-3Q0-3 1-1L3-4V0Z", i % 2 ? "#276e45" : "#ffff9b", 0.5) :
+          ice ? oval(0, 0, 2, .38, "#fff") : x < 90 || x > 140 ? path("M0 0Q0-2-2-3Q0-3 1-1L3-4V0Z", i % 2 ? "#276e45" : "#ffff9b", 0.5) :
           oval(0, 0, 1.5, 0.48, "#fff9c5", 0.6));
       });
   }
   function flowers(dark) {
+    var time = season();
     return [0, 1].map(function (right) {
       var greens = dark ? ["#181635", "#26215d", "#393678", "#475593"] : ["#0c6056", "#278746", "#75c83f", "#c4df37"];
+      if (time === "winter") greens = dark ? ["#191c48","#29376b","#5558a0","#7f96d1"] : ["#356295","#478fb1","#8ccadb","#d6f5fb"];
+      if (time === "autumn") greens = dark ? ["#471f41","#733546","#a63d33","#eb8349"] : ["#783330","#cd5925","#fb9626","#fedb59"];
       var blooms = dark ? ["#8a8bff", "#c9a8ff", "#83edff"] : ["#fffdec", "#ff6484", "#ffc434"];
       return el("g", { transform: right ? "translate(240 0) scale(-1 1)" : null },
         path("M0 72Q46 78 85 90H0Z", greens[0]) +
@@ -1082,6 +1121,7 @@ window.CPArt = (function () {
             path("M0 0Q-5-1-6-7Q-1-6 0 0", greens[i % 4]), rand() * 133 - 26);
         }) + scatter(12, right + 12, function (i, rand) {
           var x = rand() * 75, y = 71 + rand() * 17 + x * 0.17;
+          if (time === "winter") return disc(x, y, 1.2, dark ? "#9cc5f9" : "#f83f56") + disc(x-.35, y-.4, .47, "#fff");
           return at(Math.round(x), Math.round(y), 0.5 + rand() * 0.7,
             el("g", { fill: blooms[i % 3] }, disc(-1, -0.6, 1.1) + disc(0, -1.4, 1.1) +
               disc(1.1, -0.2, 1.1) + disc(-0.7, 1, 1.1) + disc(0.8, 1, 1.1)) + disc(0, 0, 0.8, i % 3===2 ? "#d55631" : "#ffd841"));
@@ -1136,7 +1176,7 @@ window.CPArt = (function () {
       glow(0, -31, 24, "#ff8b3a", 0.45) + glow(0, -31, 10, "#ffe062", 0.84) + twinkle(0, -30, 4, "#fffcd4"));
   }
   function twilight() {
-    var fir = [repeatArt(pine(0, 0, 1, "#282660")), repeatArt(pine(0, 0, 1, "#202359"))];
+    var fir = [repeatArt(pine(0, 0, 1, "#282660", true)), repeatArt(pine(0, 0, 1, "#202359", true))];
     return wash("#19194b", "#aa87f9", function (fill) { return rect(0, 0, 240, 65, fill); }) +
       starfield(100, 240, 45, "#e5f3ff", 61) + twinkle(75, 23, 2.4) + twinkle(111, 8, 2) +
       glow(153, 16, 35, "#9fe3ff", 0.76) + glow(153, 16, 18, "#ffffde", 0.78) +
@@ -1471,7 +1511,8 @@ window.CPArt = (function () {
   var backdrops = Object.create(null);
   function panoSvg(id) {
     if (!Object.prototype.hasOwnProperty.call(P, id)) return "";
-    if (!backdrops[id]) {
+    var key = season() + "/" + id;
+    if (!backdrops[key]) {
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 90" preserveAspectRatio="none">' +
         P[id]() + defs(el("radialGradient", { id:"shade", r:0.7 },
           el("stop",{offset:0.55,"stop-color":"#201546","stop-opacity":0}) +
@@ -1479,13 +1520,14 @@ window.CPArt = (function () {
         rect(0,0,240,90,"url(#shade)") + "</svg>";
       // Hundreds of scattered plants need at most two decimal places.
       svg = svg.replace(/(\d+\.\d\d)\d+/g, "$1");
-      backdrops[id] = '<img class="pano-art" alt="" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '">';
+      backdrops[key] = '<img class="pano-art" alt="" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '">';
     }
-    return backdrops[id];
+    return backdrops[key];
   }
 
   return {
     view: viewSvg,
+    tree: tree, pine: pine,
     /* which frame this home wears */
     frame: frameFor,
     /* the painted panorama for a place that is not home */

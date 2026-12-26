@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import {createMonitor} from './monitor.mjs?v=20260916-use3';
 import {hangBarInteractions} from './hang-bar.mjs?v=20260925-motion';
 import {roombaInteractions} from './roomba.mjs?v=20260925-motion';
-import {yotoInteractions} from './yoto.mjs?v=20261126-yoto-refresh';
+import {yotoInteractions} from './yoto.mjs?v=20261226-seasons';
 import {bedInteractions} from './beds.mjs?v=20260925-motion2';
 import {studioInteractions} from './studio-interactions.mjs?v=20261222-valley';
 import {garageDoorInteraction} from './garage-door.mjs?v=20261103-studio-life';

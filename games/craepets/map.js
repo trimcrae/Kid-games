@@ -69,6 +69,10 @@ window.CPMap = (function () {
   function svg(opts) {
     opts = opts || {};
     var here = opts.here || "nest";
+    var season = window.CPCal && window.CPCal.season().id;
+    var hills = season === "winter" ? ["#d7f3ff", "#abcee9", "#f4fbff", "#98c8e6"] :
+      season === "autumn" ? ["#ffd280", "#dda458", "#ffe59d", "#d79a40"] :
+      ["#b8e3a5", "#8fcf7a", "#9bd97f", "#5fa845"];
     var homes = opts.homes || [];
     var spots = laneSpots(homes.length);
     var H = homes.length > 3 ? 94 : 86;      // a second row of houses needs the room
@@ -76,8 +80,8 @@ window.CPMap = (function () {
     var out = '<svg class="valley" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A map of the valley">' +
       "<defs>" +
         '<linearGradient id="vm-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#e8f7ff"/></linearGradient>' +
-        '<linearGradient id="vm-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8e3a5"/><stop offset="1" stop-color="#8fcf7a"/></linearGradient>' +
-        '<linearGradient id="vm-near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9bd97f"/><stop offset="1" stop-color="#5fa845"/></linearGradient>' +
+        '<linearGradient id="vm-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hills[0] + '"/><stop offset="1" stop-color="' + hills[1] + '"/></linearGradient>' +
+        '<linearGradient id="vm-near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hills[2] + '"/><stop offset="1" stop-color="' + hills[3] + '"/></linearGradient>' +
         '<linearGradient id="vm-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d4478"/><stop offset="1" stop-color="#2b2450"/></linearGradient>' +
       "</defs>" +
       '<rect width="' + W + '" height="' + H + '" fill="url(#vm-sky)"/>' +
@@ -91,15 +95,18 @@ window.CPMap = (function () {
       '<ellipse cx="60" cy="27" rx="34" ry="11" fill="url(#vm-far)"/>' +
       // the valley floor
       '<rect y="30" width="' + W + '" height="' + (H - 30) + '" fill="url(#vm-near)"/>' +
-      '<ellipse cx="50" cy="31" rx="60" ry="6" fill="#9bd97f"/>' +
+      '<ellipse cx="50" cy="31" rx="60" ry="6" fill="' + hills[2] + '"/>' +
       // the river, from the pool down past the market
       '<path d="' + river + '" fill="none" stroke="#57c4ff" stroke-width="3.2" stroke-linecap="round"/>' +
       '<path d="' + river + '" fill="none" stroke="#9fe0ff" stroke-width="1.2" stroke-linecap="round"/>' +
       // the paths
       '<path class="vm-path" d="M18 32 L48 31 M48 31 L80 34 M18 32 L17 12 M48 31 L60 13 L87 10 M80 34 L60 13 M18 32 L30 52 L54 53 L82 54 M48 31 L54 53 M30 52 L30 78 M4 78 L96 78"/>' +
-      // trees
-      '<g fill="#3fb469"><circle cx="8" cy="40" r="1.8"/><circle cx="32" cy="40" r="1.5"/><circle cx="64" cy="42" r="1.6"/><circle cx="92" cy="48" r="2"/><circle cx="94" cy="62" r="1.6"/><circle cx="42" cy="64" r="1.7"/><circle cx="70" cy="24" r="1.4"/><circle cx="6" cy="46" r="1.4"/><circle cx="12" cy="62" r="1.6"/><circle cx="4" cy="' + (H - 4) + '" r="1.5"/><circle cx="96" cy="' + (H - 2) + '" r="1.5"/></g>' +
-      '<g fill="#2f8f5b"><rect x="7.6" y="41" width="0.8" height="1.6"/><rect x="31.6" y="41" width="0.8" height="1.4"/><rect x="63.6" y="43" width="0.8" height="1.4"/><rect x="91.6" y="49.5" width="0.8" height="1.8"/><rect x="93.6" y="63" width="0.8" height="1.4"/><rect x="41.6" y="65" width="0.8" height="1.6"/><rect x="11.6" y="63" width="0.8" height="1.4"/></g>' +
+      // Share the orchard and evergreens with the panoramic views.
+      [[8,43],[32,42.5],[64,44.5],[92,51],[94,65],[42,66],[70,26],[6,49],
+       [12,65],[4,H-2],[96,H-1]].map(function (point, i) {
+        if (!window.CPArt || !window.CPArt.tree) return "";
+        return i % 3 ? CPArt.tree(point[0], point[1], 0.52) : CPArt.pine(point[0], point[1], 0.48);
+      }).join("") +
       // the farm's field and the pool's water
       '<rect x="10" y="36" width="14" height="4" rx="1" fill="#c9906a" opacity="0.6"/>' +
       '<ellipse cx="80" cy="39" rx="6" ry="2.2" fill="#8fe4ff"/>';

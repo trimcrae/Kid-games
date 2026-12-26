@@ -4,5 +4,217 @@
   "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6b084af4f82f6a279c97225a/media.mp3",
   "link": "https://shows.acast.com/yotodaily/episodes/dispatch-from-yasmeen-whistling",
   "duration": "12:34",
-  "fetched": "2026-11-26T17:06:07Z"
+  "fetched": "2026-12-26T12:18:21Z",
+  "episodes": [
+    {
+      "title": "Dispatch from Yasmeen - Whistling!",
+      "date": "Thu, 26 Nov 2026 15:06:28 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6b084af4f82f6a279c97225a/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/dispatch-from-yasmeen-whistling",
+      "duration": "12:34"
+    },
+    {
+      "title": "Cool Jobs! Tommy Kail, Director",
+      "date": "Tue, 24 Nov 2026 14:25:22 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6b059e52062dc4efc03cde8a/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/cool-jobs-tommy-kail-director",
+      "duration": "15:08"
+    },
+    {
+      "title": "Special Episode: Niagara Falls, Canada",
+      "date": "Thu, 19 Nov 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6afdd7c720b40c3539b8a194/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "11:43"
+    },
+    {
+      "title": "Draw-Along with Jake",
+      "date": "Sun, 15 Nov 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6af73c54cc76a302c4c4fefd/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "14:39"
+    },
+    {
+      "title": "Dispatch from Yasmeen: Monarch Migration, featuring Terrestrials!",
+      "date": "Thu, 29 Oct 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6ae1ea7e33b363c95d52082e/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/dispatch-from-yasmeen-monarch-migration-featuring-terrestria",
+      "duration": "14:45"
+    },
+    {
+      "title": "Cool Jobs! Rodney, NYC Subway Conductor",
+      "date": "Tue, 27 Oct 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6adf6cd00e0585e9dc3635f1/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "17:39"
+    },
+    {
+      "title": "Stretch with Pema",
+      "date": "Sat, 10 Oct 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6ac91ad45f788808a7aa20f6/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "11:16"
+    },
+    {
+      "title": "Treasure Hunt with Jake",
+      "date": "Fri, 09 Oct 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6ac91b478f90a39dfcf4e3fe/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "12:46"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Lynda White's Masks",
+      "date": "Thu, 24 Sep 2026 09:47:11 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6ab4f10b62a47b6becb25feb/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "13:26"
+    },
+    {
+      "title": "Read a Book Day",
+      "date": "Sat, 05 Sep 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a9c930dd024784c99066aa6/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "15:52"
+    },
+    {
+      "title": "Cool Jobs! with Dr Christian LeVan, Veterinary Surgeon & Clinical Director at Hello Vet",
+      "date": "Mon, 24 Aug 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a856ac7b9d83ea9cc2fc6c5/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/cool-jobs-with-dr-christian-levan-veterinary-surgeon-clinica",
+      "duration": "14:41"
+    },
+    {
+      "title": "Back to School with Dr Becky!",
+      "date": "Mon, 17 Aug 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a82d69355b9192dc91715ab/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "17:47"
+    },
+    {
+      "title": "Imagidance with Pema",
+      "date": "Sat, 15 Aug 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a7f28fbf8e81c4395ede506/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "14:02"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Maps",
+      "date": "Thu, 30 Jul 2026 14:39:12 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a6b62100bf0e6212fe72c96/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "13:46"
+    },
+    {
+      "title": "Cool Jobs - Meera Sodha, cook and food writer!",
+      "date": "Mon, 27 Jul 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a678989a02cbcf2a1ac9cf9/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "14:32"
+    },
+    {
+      "title": "Draw-Along to Music",
+      "date": "Sat, 25 Jul 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a6788830bd0d38def9befef/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "18:17"
+    },
+    {
+      "title": "How We Stay Active",
+      "date": "Sun, 28 Jun 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a3e77b4cb67fc75eae11680/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "18:33"
+    },
+    {
+      "title": "Dispatch from Yasmeen - The World Cup",
+      "date": "Fri, 26 Jun 2026 09:05:32 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a3e40dc3fba7ccd9ca98aee/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/dispatch-from-yasmeen-the-world-cup",
+      "duration": "16:41"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Artemis II",
+      "date": "Wed, 27 May 2026 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6a170ab58ff41815a8e2cb77/media.mp3",
+      "link": "https://yoto.space/the-download",
+      "duration": "14:57"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Calder's Circus",
+      "date": "Thu, 30 Apr 2026 09:23:11 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/69f31f65ae2fba210f135ba2/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "14:08"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Beavers!",
+      "date": "Thu, 26 Mar 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/69c409c2176efa52579849ef/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/dispatch-from-yasmeen-beavers",
+      "duration": "13:03"
+    },
+    {
+      "title": "Cool Jobs! with the Walt Disney Imagineers",
+      "date": "Tue, 24 Mar 2026 10:15:08 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/69c2642d62f6c66afefe0c23/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/cool-jobs-with-the-walt-disney-imagineers",
+      "duration": "16:02"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Bored",
+      "date": "Thu, 26 Feb 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/69a01028d15b2c2a1289e34a/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "12:37"
+    },
+    {
+      "title": "Cool Jobs! with Dr Razan Mahgoub",
+      "date": "Tue, 24 Feb 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/699c86fef5c7a684d7f5b646/media.mp3",
+      "link": "https://shows.acast.com/yotodaily/episodes/cool-jobs-with-dr-razan-mahgoub",
+      "duration": "12:56"
+    },
+    {
+      "title": "Collage-Along with Pema: A House",
+      "date": "Sun, 08 Feb 2026 00:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/698620805ad8bc4f7c9b9782/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "17:55"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Ameya Desai",
+      "date": "Tue, 23 Dec 2025 10:03:09 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/694a68dd9ff9a1898620d435/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "11:45"
+    },
+    {
+      "title": "End of Year Traditions Listener Special!",
+      "date": "Tue, 09 Dec 2025 10:06:34 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/6937f4aae6eec001b73400af/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "24:12"
+    },
+    {
+      "title": "Secret Agent 23 Skidoo teaches Jake to rap!",
+      "date": "Thu, 23 Oct 2025 10:12:31 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/68f9ff8ff806cbbcb0b550b6/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "21:42"
+    },
+    {
+      "title": "Cool Jobs - Design engineer Laura at The Washing Machine Project",
+      "date": "Wed, 08 Oct 2025 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/68e68fe0de9a2a62c4bb66c8/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "11:18"
+    },
+    {
+      "title": "Dispatch from Yasmeen - Mindfulness",
+      "date": "Wed, 24 Sep 2025 23:00:00 GMT",
+      "audio": "https://sphinx.acast.com/p/open/s/62cebd180ce17d0012d3347b/e/68dfa28659fa988cc4092392/media.mp3",
+      "link": "https://yoto.space/yoto-daily",
+      "duration": "12:57"
+    }
+  ]
 }

@@ -9,7 +9,7 @@ import {restoreGrandmaPosition,grandmaLayoutVersion} from './grandma-layout.mjs?
 import {restoreKimPosition,kimLayoutVersion} from './master-kim-layout.mjs?v=20261103-studio-life';
 import {uniformFor,dobokParts} from './taekwondo-uniform.mjs?v=20261103-studio-life';
 import {setupSaves} from './save-panel.mjs';
-import {createNeighborhood} from './neighborhood.mjs?v=20261222-valley';
+import {createNeighborhood} from './neighborhood.mjs?v=20261226-seasons';
 import {GRANDMA_RESIDENTS,residentCompanion,residentClothes,tickResident} from './grandma-residents.mjs?v=20261129-household';
 import {ROUTINES,HOUSE_CATS,isFamily,resolveSpots,createCompanion,updateCompanion,seenFrom,freeSpot,plan,lineOfSight,callOver} from './companions.mjs?v=20260925-motion2';
 import {createGround} from './pet-ground.mjs?v=20260925-motion2';
@@ -42,7 +42,7 @@ export async function createHouseLife(tour){
     await new Promise(resolve=>setTimeout(resolve,100));
   }
   const engine=frame.contentWindow.Craepets;
-  const neighborhood=createNeighborhood(scene,world);
+  const neighborhood=createNeighborhood(scene,world,tour.environment?.snapshot().local.season);
   const startNew=()=>showActivity({id:'adopt',room:$('location').textContent||'Living room',icon:'🥚',name:'Welcome to the family',view:'nest'});
   const recovery=setupSaves({api,engine,tour,refresh:()=>sync(true),startNew});
   let avatar,avatarSize=null,avatarBounds=null,avatarKey='',roamKey='',roamers=[],near=[],selected=null,destination=null,moving=false,inAir=false,ride=null,hopNow=0,speed=0,heading=Math.PI,wantHeading=Math.PI,syncAt=0,lastWho=null,decorKey='';
@@ -467,6 +467,7 @@ export async function createHouseLife(tour){
   document.addEventListener('focusin',wakeHud);
   sync(true);
   return {
+    setSeason:neighborhood.setSeason,
     // Read the same environment as the 3D sky and weather badge.
     sky:()=>tour.environment?.snapshot()??({time:engine.timeOfDay(),weather:engine.weather()?.id}),
     hasPet:()=>!!engine.state().pet,

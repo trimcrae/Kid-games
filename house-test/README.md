@@ -82,8 +82,11 @@ study:
   groups and collision boxes tagged with a prop key (`props` in
   `house.json`); sounds are a tiny WebAudio synth, nothing downloaded.
   Swing on the sunroom monkey bars (`hang-bar.mjs`), set the Roomba going by
-  the family-room fireplace (`roomba.mjs`), play today's Yoto Daily on the
-  Yoto player in each kid's room (`yoto.mjs`).
+  the family-room fireplace (`roomba.mjs`), play the day's shared Yoto Daily pick in
+  each kid's room (`yoto.mjs`). At Rochester midnight the pick rotates through
+  public podcast episodes. A new public release takes priority that day. The
+  full daily schedule is available in Yoto's own app and player. The workflow
+  refreshes the metadata using `python3 tools/yoto-daily.py`.
 - **Sleep in any bed** (`beds.mjs`, `E` beside or on a bed, including the
   crib, the bassinet and both bunks): the pet climbs on, curls up and sleeps
   under dimmed lights while its energy fills a little each second (through
@@ -105,22 +108,13 @@ study:
   decorative moon is limited to explicit phase previews. Colours per phase
   and preview presets live in `lighting.mjs` (`PHASES.clouds`, `CLOUDS`).
   Still under `prefers-reduced-motion`.
-- **The jungle** (`jungle.mjs`): the exported yard ends at the property
-  line, so beyond the back fence and the side plantings there is now an
-  imaginary rainforest, code-drawn like Craepet Street: palms, broad canopy
-  trees, giant emergents with buttress roots, banana plants, ferns,
-  flowering bushes, hanging lianas and five parrots on the crowns nearest
-  the garden; a thinner scatter beside the front lawn and behind the
-  cottages, misty hills on the horizon all round, and a ground plane so no
-  direction ends in the void. Tree crowns and flowering bushes use clusters
-  of individual folded leaves with open, irregular silhouettes; palms have
-  feathered fronds and the canopy trees have bent, tapered branches.
-  Everything is merged into four vertex-coloured draw calls (about 511k
-  triangles), casts and takes the
-  sun's shadow, follows the exterior dim and leaf fill after dark, and the
-  leaves sway in the vertex shader. Nothing in it collides or is walkable;
-  routes, the Marauder's Map and the camera guard are untouched. It is not
-  the real neighbourhood.
+- **Seasonal trees** (`yard-seasons.mjs`, `jungle.mjs`, `neighborhood.mjs`)
+  follow the Rochester weather clock, including in a tab left open at the
+  turn of the season. The yard, woods and Craepet Street change together.
+  Deciduous trees lose their leaves in winter. Spruce stay green, fruit
+  trees blossom in spring, summer brings full canopies and autumn brings
+  reds, golds and fallen leaves. Planting leaves the walking routes and
+  camera guard unchanged. The Christmas lights have their own calendar.
 - **Frame cost** (`depth-prepass.mjs`, `gpu-timer.mjs`): a depth-only draw of
   the house's big surfaces before each frame, so hidden rooms and floors are
   never shaded; the GPU-timed resolution controller spends the saving on a

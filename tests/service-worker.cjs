@@ -71,6 +71,10 @@ const server = http.createServer((req, res) => {
     res.writeHead(302, { Location: "/outside/redirected/" }).end();
     return;
   }
+  if (url.pathname === "/kid-games/house-test/yoto-daily.json") {
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ revision }));
+    return;
+  }
   if (url.pathname === "/kid-games/fresh.mjs") {
     res.writeHead(200, { "Content-Type": "text/javascript" }).end(`export default '${revision}';`);
     return;
@@ -184,7 +188,10 @@ const server = http.createServer((req, res) => {
 
     assert.equal(await page.evaluate(async () => (await fetch("/outside/data.txt")).text()), "outside-network", "Worker intercepted another project's URL");
     assert.match(await page.evaluate(async () => (await fetch("fresh.mjs")).text()), /'one'/);
+    const yoto = () => page.evaluate(async () => (await (await fetch("/kid-games/house-test/yoto-daily.json", { cache: "no-store" })).json()).revision);
+    assert.equal(await yoto(), "one");
     revision = "two";
+    assert.equal(await yoto(), "two", "Yesterday's cached Yoto catalogue hid the new edition");
     assert.match(await page.evaluate(async () => (await fetch("fresh.mjs")).text()), /'two'/, "A .mjs request returned stale code");
     await waitForCache(() => page.evaluate(async (name) => {
       const response = await (await caches.open(name)).match("/kid-games/fresh.mjs");
@@ -218,6 +225,7 @@ const server = http.createServer((req, res) => {
     await page.waitForFunction(() => window.playedLabel === "learning-works" && window.sideEffectWorked);
     assert.equal(await page.evaluate(async () => (await window.loadBonus()).bonus), 7, "A warmed dynamic import failed offline");
     assert.match(await page.evaluate(async () => (await fetch("/kid-games/fresh.mjs")).text()), /'two'/, "Latest module was not saved for offline use");
+    assert.equal(await yoto(), "two", "The latest Yoto catalogue should survive a network outage");
     await page.goto(base + "/kid-games/games/unvisited/");
     assert.equal(page.url(), base + "/kid-games/", "Offline fallback left arcade links relative to an unvisited game");
     assert.equal(await page.title(), "Arcade fixture");

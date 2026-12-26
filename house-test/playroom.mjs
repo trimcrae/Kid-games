@@ -78,30 +78,42 @@ export function fillShelves(scene) {
 // Reuse the game's own illustrated meadow for the two TV screens. Until
 // the local artwork is available, the original dark glass remains visible.
 export function showValley(scene) {
-  new THREE.ImageLoader().load(new URL('../games/craepets/art/meadow.webp',import.meta.url).href,art=>{
-    // The full 2560px background would take 21 MiB of GPU memory for a
-    // picture that is usually under 200 pixels across in the walk.
-    const canvas=document.createElement('canvas');
-    canvas.width=512;
-    canvas.height=Math.round(canvas.width*art.height/art.width);
-    const ctx=canvas.getContext('2d');
-    if(!ctx)return;
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(art,0,0,canvas.width,canvas.height);
-    const map=new THREE.CanvasTexture(canvas);
-    map.colorSpace=THREE.SRGBColorSpace;
-    const screen=new THREE.MeshBasicMaterial({map,toneMapped:false,color:0xe8e5e5});
-    for(const [x,y,z,w,h,a] of [[2.75,1.003,-4.029,.948,.53,0],[14.494,.82,-2.298,1.566,.546,-tau/4]]) {
-      const panel=new THREE.PlaneGeometry(w,h);
-      // Centre-crop the landscape for each aspect ratio, including the
-      // unusually wide TV over the hearth.
-      const uv=panel.attributes.uv, fraction=map.image.width/map.image.height*h/w;
-      for(let i=0;i<uv.count;i++) uv.setY(i,.5+(uv.getY(i)-.5)*fraction);
-      const image=new THREE.Mesh(panel,screen);
-      image.position.set(x,y,z);
-      image.rotation.y=a;
-      image.name='View of the valley';
-      scene.add(image);
-    }
-  });
+  let screen,requested;
+  return function setSeason(season){
+    requested=season;
+    const suffix=season==='summer'?'':'-'+season;
+    const url=new URL('../games/craepets/art/meadow'+suffix+'.webp',import.meta.url);
+    new THREE.ImageLoader().load(url.href,art=>{
+      if(requested!==season)return;
+      // The full 2560px background would take 21 MiB of GPU memory for a
+      // picture that is usually under 200 pixels across in the walk.
+      const canvas=document.createElement('canvas');
+      canvas.width=512;
+      canvas.height=Math.round(canvas.width*art.height/art.width);
+      const ctx=canvas.getContext('2d');
+      if(!ctx)return;
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(art,0,0,canvas.width,canvas.height);
+      const map=new THREE.CanvasTexture(canvas);
+      map.colorSpace=THREE.SRGBColorSpace;
+      if(screen){
+        screen.map.dispose();
+        screen.map=map;
+        return;
+      }
+      screen=new THREE.MeshBasicMaterial({map,toneMapped:false,color:0xe8e5e5});
+      for(const [x,y,z,w,h,a] of [[2.75,1.003,-4.029,.948,.53,0],[14.494,.82,-2.298,1.566,.546,-tau/4]]) {
+        const panel=new THREE.PlaneGeometry(w,h);
+        // Centre-crop the landscape for each aspect ratio, including the
+        // unusually wide TV over the hearth.
+        const uv=panel.attributes.uv, fraction=map.image.width/map.image.height*h/w;
+        for(let i=0;i<uv.count;i++) uv.setY(i,.5+(uv.getY(i)-.5)*fraction);
+        const image=new THREE.Mesh(panel,screen);
+        image.position.set(x,y,z);
+        image.rotation.y=a;
+        image.name='View of the valley';
+        scene.add(image);
+      }
+    });
+  };
 }

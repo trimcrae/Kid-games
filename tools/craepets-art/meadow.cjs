@@ -4,7 +4,8 @@
 const { chromium } = require("playwright-core");
 const path = require("node:path"), fs = require("node:fs");
 
-function paint(stump) {
+function paint({stump,season}) {
+  const ice=season==="winter", fall=season==="autumn", buds=season==="spring";
   const canvas = document.createElement("canvas");
   const w = stump ? 620 : 1600, h = stump ? 340 : 1000;
   const res = stump ? 2 : 1.6;
@@ -42,9 +43,16 @@ function paint(stump) {
     dot(x,y,r,r,round(x,y,r,color,color.slice(0,7)+"00"));
   }
   // Feathered crowns of leaves, lit along their top edges.
-  const oak = ["#0b4953","#10745b","#439e45","#96ca35","#e6ee67"];
-  const green = ["#185151","#329147","#83bd30","#c3df42","#f9f481"];
-  const distant = ["#388585","#53a976","#85cc67","#b8e36a","#f2f28b"];
+  const oak = ice ? ["#254878","#4d88ac","#7dbbd9","#a8e3ed","#efffff"]
+    : fall ? ["#752942","#b33f27","#e56820","#ffa333","#ffe169"]
+    : buds ? ["#833168","#bf507b","#f87e99","#ffb4cb","#fff2de"]
+    : ["#0b4953","#10745b","#439e45","#96ca35","#e6ee67"];
+  const green = ice ? ["#134565","#20687a","#328a93","#87c8d6","#fffbe9"]
+    : fall ? ["#943835","#c75425","#ff8f24","#ffc939","#fff26d"]
+    : ["#185151","#329147","#83bd30","#c3df42","#f9f481"];
+  const distant = ice ? ["#386496","#75accc","#c0dbef","#dffaff","#ffffff"]
+    : fall ? ["#814048","#c45129","#ee8731","#ffbc49","#ffe697"]
+    : ["#388585","#53a976","#85cc67","#b8e36a","#f2f28b"];
   function crown(x,y,r,p=oak) {
     dot(x,y,r*.98,r*.73,sky(y-r*.76,y+r*.55,p[3],p[1],p[0]));
     for (let i=0;i<45;i++) {
@@ -66,6 +74,7 @@ function paint(stump) {
         at(0,-7-i*14,f,()=>{
           path("M0 -44Q7 -16 21 0L11 -3L14 2L0 0L-14 3L-11 -3L-20 0Q-6 -19 0 -44",color);
           path("M0 -44Q7 -16 21 0L5 -11L8 -4L0 -13L-4 -8Z",light);
+          if(ice&&h>36)path("M0 -46Q6 -22 19 -5L10 -9L6 -5L0 -14L-7 -7L-10 -11L-18 -6Q-4 -28 0 -46",sky(-39,0,"#fffefa","#c0e3fd"));
         });
       }
     });
@@ -183,12 +192,21 @@ function paint(stump) {
   }
   function leaf(x,y,s,angle,lite) {
     at(x,y,s,()=>{
-      path("M0 0Q-17 -17 0 -43Q17 -16 0 0",sky(-42,0,...(lite?["#deef56","#76c133","#23954e"]:["#81ce45","#23975a","#0c4e55"])));
+      const colors=ice ? (lite?["#fffefa","#d0f5fb","#52a3ba"]:["#d4eeff","#54b4bf","#214c73"])
+        : fall ? (lite?["#ffe35c","#ff9f1a","#d6491c"]:["#ffb13e","#c73b29","#65213b"])
+        : lite?["#deef56","#76c133","#23954e"]:["#81ce45","#23975a","#0c4e55"];
+      path("M0 0Q-17 -17 0 -43Q17 -16 0 0",sky(-42,0,...colors));
       path("M0 -41Q16 -16 0 0L2 -16Z","#003b632e");
       path("M0 -36Q-3 -14 0 0","#ffff914f",1.35);
     },angle);
   }
   function bloom(x,y,r,pink) {
+    if(ice) {
+      if(pink&&r>5)dot(x,y,r*.54,r*.54,round(x-r*.14,y-r*.17,r*.6,"#fff7d9","#ff4652","#82083e"));
+      else dot(x,y,r,r*.45,"#fffdf4df",rnd(-.14,.14));
+      return;
+    }
+    if(fall){leaf(x,y,r*.04,rnd(-2,2),pink);return;}
     const tone=pink?"#ec4177":"#fffefa";
     dot(x+1,y+4,r,r*.77,"#33434b4d");
     at(x,y,r/10,()=>{
@@ -213,9 +231,10 @@ function paint(stump) {
     },rnd(-.36,.36));
   }
   function grass(x,y,s,lite) {
+    if(ice){dot(x,y,14*s,2*s,"#fffdf9ab");return;}
     for(let i=0;i<7;i++){
       at(x,y,s*rnd(.3,1),()=>{
-        path("M0 0Q-3 -10 -1 -24Q4 -11 2 0",lite?pick(["#fff577","#dbef51","#b0dc34","#89bb23"]):pick(["#358b46","#186b4e","#67b731","#a2d634"]));
+        path("M0 0Q-3 -10 -1 -24Q4 -11 2 0",fall?pick(green):lite?pick(["#fff577","#dbef51","#b0dc34","#89bb23"]):pick(["#358b46","#186b4e","#67b731","#a2d634"]));
       },rnd(-1.3,1.3));
     }
   }
@@ -227,19 +246,42 @@ function paint(stump) {
     for(let j=0;j<2;j++){
       c.save();
       if(j){c.translate(w,-25);c.scale(-1.1,1);}
-      for(let x=0;x<420;x+=55)crown(x,40-x*.26,rnd(70,120),green);
-      for(let i=0;i<12;i++)crown(rnd(-45,27),rnd(70,338),rnd(65,123));
-      path("M-10 822Q-70 518 33 315C37 180 158 227 271 62C149 176 152 82 63 158L-30 -80Z",sky(0,656,"#202548","#5b3741","#79443a","#192844"));
-      path("M-43 516C-2 284 -37 214 150 169Q10 197 -33 332Z","#bb6945");
-      path("M-40 381Q4 250 16 178Q-18 220 -40 273","#32273d");
-      path("M62 220Q126 210 248 92Q195 172 62 220","#d28342");
-      for(let k=0;k<8;k++) {
-        const a=rnd(56,305),l=rnd(23,148);
-        path("M"+a+" 0q-24 "+l*.7+" 0 "+l,"#204f47",2);
-        for(let z=0;z<l;z+=13)leaf(a-8*sin(z/l*PI),z,rnd(.35,.62),pick([2.3,-2.5]),true);
+      if(ice){
+        // Winter reveals a branching crown. Snow sits on the upper edges of
+        // the limbs while the lower bark catches light reflected off the snow.
+        path("M-48 770C30 586 -25 425 33 271L44 110L72 -70L140 -25L92 79L78 213Q179 152 229 110L252 -10L267 -4L250 96L441 -22L478 -11L257 129L196 167L328 150L404 86L400 101L354 146L424 139L340 162L170 191Q0 265 14 574L13 745Z",sky(0,610,"#372445","#744655","#4c3c61"));
+        path("M85 224L231 113L253 13L237 116L347 52L250 123Q150 174 85 224M188 166L394 143L341 156L171 181", "#fffdfa");
+        path("M34 258Q89 232 181 184L133 214Q50 256 26 372M-5 493Q-8 420 29 314L23 399Z","#ca8059");
+        function twig(x,y,length,a,depth){
+          const dx=length*cos(a),dy=length*sin(a);
+          const stick="M"+x+" "+y+"q"+dx*.6+" "+dy*.36+" "+dx+" "+dy;
+          path(stick,"#5f4054",depth*depth*.58+.8);
+          if(depth>1)at(0,-depth*.95,1,()=>path(stick,"#fffdfb",depth*1.25));
+          if(depth>0){
+            twig(x+dx,y+dy,length*rnd(.58,.82),a-rnd(.27,.68),depth-1);
+            twig(x+dx,y+dy,length*rnd(.52,.80),a+rnd(.15,.65),depth-1);
+          }
+        }
+        twig(198,139,96,-1.8,4);
+        twig(309,156,92,-.47,4);
+        twig(96,64,80,.06,3);
+        twig(21,349,64,-.65,4);
+        for(let x=-10;x<111;x+=31)pine(x,632,rnd(167,286),"#194766","#236d79");
+      }else{
+        for(let x=0;x<420;x+=55)crown(x,40-x*.26,rnd(70,120),green);
+        for(let i=0;i<12;i++)crown(rnd(-45,27),rnd(70,338),rnd(65,123));
+        path("M-10 822Q-70 518 33 315C37 180 158 227 271 62C149 176 152 82 63 158L-30 -80Z",sky(0,656,"#202548","#5b3741","#79443a","#192844"));
+        path("M-43 516C-2 284 -37 214 150 169Q10 197 -33 332Z","#bb6945");
+        path("M-40 381Q4 250 16 178Q-18 220 -40 273","#32273d");
+        path("M62 220Q126 210 248 92Q195 172 62 220","#d28342");
+        for(let k=0;k<8;k++) {
+          const a=rnd(56,305),l=rnd(23,148);
+          path("M"+a+" 0q-24 "+l*.7+" 0 "+l,"#204f47",2);
+          for(let z=0;z<l;z+=13)leaf(a-8*sin(z/l*PI),z,rnd(.35,.62),pick([2.3,-2.5]),true);
+        }
+        for(let x=340;x>=-50;x-=44)crown(x,85-x*.37,rnd(80,155),oak);
+        for(let x=0;x<405;x+=22)tuft(x,143-x*.39,rnd(.41,1),rnd()>.75);
       }
-      for(let x=340;x>=-50;x-=44)crown(x,85-x*.37,rnd(80,155),oak);
-      for(let x=0;x<405;x+=22)tuft(x,143-x*.39,rnd(.41,1),rnd()>.75);
       for(let i=0;i<9;i++)crown(rnd(-91,48),rnd(553,741),rnd(55,113));
       c.restore();
     }
@@ -249,12 +291,14 @@ function paint(stump) {
       path("M"+x+" 0h"+l+"l-390 720h"+(-l*1.7)+"Z",sky(0,720,"#ffffcb19","#fffca421","#fffeca00"));
     }
     glow(343,61,216,"#fff6bc73");
-    c.fillStyle=sky(620,1000,"#fff693","#bada3c","#8aca30","#3e9b43","#174d50");
+    c.fillStyle=ice?sky(620,1000,"#fffef7","#c3e8f4","#66afdc","#507ebc")
+      :fall?sky(620,1000,"#ffef91","#ffc75f","#f3993d","#a44439")
+      :sky(620,1000,"#fff693","#bada3c","#8aca30","#3e9b43","#174d50");
     const ground=x=>658+29*sin(x*.007-1)-Math.pow((x-770)/850,4)*80;
     for(let x=0;x<w;x++)c.fillRect(x,ground(x),2,600);
     for(let i=0;i<1800;i++){
       const x=rnd(0,w),y=ground(x)+rnd(1,312);
-      dot(x,y,rnd(2,43),rnd(1,6),pick(["#fef97559","#f4ff802c","#19844028","#44a23224"]));
+      dot(x,y,rnd(2,43),rnd(1,6),ice?pick(["#fffdfbaa","#ebfffc55","#5d9ece30"]):pick(["#fef97559","#f4ff802c","#19844028","#44a23224"]));
       if(i%5===0)grass(x,y,rnd(.21,.6),y<770);
     }
     for(let x=0;x<1600;x+=4)grass(x,ground(x)+7,rnd(.26,.9),true);
@@ -342,8 +386,10 @@ function paint(stump) {
   const browser = await chromium.launch({executablePath:process.env.CHROME || "/usr/bin/chromium"});
   try {
     const page=await browser.newPage();
-    for(const id of ["meadow","stump"]){
-      const pixels=await page.evaluate(paint,id==="stump");
+    for(const season of ["summer","winter","spring","autumn"])for(const stump of [false,true]){
+      if(stump&&season==="spring")continue;
+      const id=(stump?"stump":"meadow")+(season==="summer"?"":"-"+season);
+      const pixels=await page.evaluate(paint,{stump,season});
       fs.writeFileSync(path.join(__dirname,"../../games/craepets/art/"+id+".webp"),Buffer.from(pixels,"base64"));
     }
   } finally { await browser.close(); }

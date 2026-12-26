@@ -1,15 +1,16 @@
 import * as THREE from './vendor/three.module.min.js';
 import {dressSeating} from './cushions.mjs';
 import {createHearth} from './hearth.mjs';
-import {fillShelves,showValley} from './playroom.mjs';
+import {fillShelves,showValley} from './playroom.mjs?v=20261226-seasons';
 import {christmasWeek,onChristmasEnd} from './christmas-week.mjs';
 import {hangChristmasLights} from './christmas.mjs';
 import {WalkingWorld,Body} from './physics.mjs?v=20260925-motion';
-import {createHouseLife} from './house-life.mjs?v=20261222-valley';
+import {createHouseLife} from './house-life.mjs?v=20261226-seasons';
 import {rooms} from './rooms.mjs?v=20261129-grandma-detail';
 import {createHouseMaterial} from './materials.mjs?v=20260916-light';
-import {createHouseLighting} from './lighting.mjs?v=20261113-rochester';
-import {createJungle} from './jungle.mjs?v=20261222-valley';
+import {createHouseLighting} from './lighting.mjs?v=20261226-seasons';
+import {createJungle} from './jungle.mjs?v=20261226-seasons';
+import {createSeasonalYard} from './yard-seasons.mjs?v=20261226-seasons';
 import {createContactShadows} from './contact-shadows.mjs';
 import {createGpuTimer} from './gpu-timer.mjs';
 import {installPostPass} from './post-aa.mjs?v=20260916-use3';
@@ -23,7 +24,7 @@ import {createMonitor} from './monitor.mjs?v=20260916-use3';
 import {createMaraudersMap} from './marauders-map.mjs?v=20261129-grandma-detail';
 import {grandmaBoxes} from './grandma-layout.mjs?v=20261129-grandma-detail';
 import {loadGrandmaHouse,createGrandmaHouse} from './grandma-house.mjs?v=20261129-grandma-entry';
-import {createInteractions} from './interactions.mjs?v=20261222-valley';
+import {createInteractions} from './interactions.mjs?v=20261226-seasons';
 import {grandmaEntryBenchBox,withoutGrandmaEntryBench} from './grandma-entry-bench.mjs?v=20261129-grandma-entry';
 import {grandmaCurioWalkBoxes} from './grandma-curio.mjs?v=20261129-grandma-entry';
 import {grandmaFurnishingBoxes} from './grandma-furnishings.mjs?v=20261129-grandma-entry';
@@ -134,6 +135,7 @@ const weatherClient=createWeatherClient({storage:weatherStorage});
 const environment=createRochesterEnvironment({query,client:weatherClient});
 const precipitation=createPrecipitation(scene,{mobile:matchMedia('(pointer:coarse)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
 lighting.setClock(()=>environment.snapshot());
+let applyLandscape;
 function updateWeatherHud(){
   const state=environment.snapshot(),label=weatherLabel(state),icon=$('weather-status');
   // A clear night is not labelled with a sun icon. Moon geometry is not modelled.
@@ -144,6 +146,7 @@ function updateWeatherHud(){
   $('weather-report').textContent=label;
   $('weather-sun').textContent=state.phaseOverride?'Time of day is pinned for this preview.':`${state.local.season[0].toUpperCase()+state.local.season.slice(1)} in Rochester · Sun ${Math.abs(Math.round(state.sun.elevation))}° ${state.sun.elevation<0?'below':'above'} the horizon. The sun follows Rochester’s date and daylight. The moon is not modelled.`;
   precipitation.set(state);
+  applyLandscape?.(state.local.season);
 }
 async function refreshWeather(){if(document.hidden)return;const pending=environment.refresh();updateWeatherHud();await pending;updateWeatherHud();}
 const weatherTimer=setInterval(refreshWeather,60000);
@@ -187,9 +190,9 @@ function standingOn(){
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The follow camera: on the player's own sightline, walls only shorten the boom; see camera-guard.mjs.
 const followRig=createFollowRig({reducedMotion});let arrivalYaw=null;
-// The rainforest beyond the fences, the ground under it and the hills on the
+// The woodland beyond the fences, the ground under it and the hills on the
 // horizon (jungle.mjs). Built now so its two shaders compile with the house's.
-const jungle=createJungle(scene,{reducedMotion});
+const jungle=createJungle(scene,{reducedMotion,season:environment.snapshot().local.season});
 
 // Every way of putting the pet somewhere new — a jump, a family switch, a
 // reload or an imported save — comes through here, so the camera, room name
@@ -668,7 +671,18 @@ async function load(){
     monitor=createMonitor(scene,renderer,{x:.352,y:1.05,z:-.66,w:.56,h:.32,facing:[1,0,0]});
     dressSeating(scene);
     fillShelves(scene);
-    showValley(scene);
+    const setYard=createSeasonalYard(scene),setValley=showValley(scene);
+    let landscapeSeason;
+    applyLandscape=season=>{
+      if(season===landscapeSeason)return;
+      jungle.setSeason(season);
+      setYard(season);
+      setValley(season);
+      life?.setSeason(season);
+      if(landscapeSeason)lighting.refreshLandscape();
+      landscapeSeason=season;
+    };
+    applyLandscape(environment.snapshot().local.season);
     hearthTick=createHearth(scene,reducedMotion);
     if(christmasWeek){
       const decorations=new THREE.Group();

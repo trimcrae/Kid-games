@@ -362,6 +362,7 @@ export function createHouseLighting(scene,renderer,{mobile=false,camera=null,pet
   }
 
   return {load,setRoom,
+    refreshLandscape(){if(loaded)applyPhase();},
     tick(position,now,allowCapture=true){
       lastPosition={x:position.x,y:position.y,z:position.z};
       if(loaded){readClock(now);select(position,now);if(allowCapture)captureRoom(now);}

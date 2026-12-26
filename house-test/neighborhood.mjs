@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import {christmasWeek,onChristmasEnd} from './christmas-week.mjs';
 import {bulbMap} from './christmas-tree.mjs';
-import {flowerPatch,gardenShrub,mergePlantParts} from './jungle.mjs?v=20261222-valley';
+import {flowerPatch,gardenShrub,mergePlantParts,nativeTrees,turf} from './jungle.mjs?v=20261226-seasons';
 import {lots,neighborhoodBoxes,grandmaStreetGround} from './neighborhood-layout.mjs?v=20261129-grandma-west';
 import {disposeCreature} from './creatures.mjs?v=20261222-valley';
 import {furnishing} from './furnishings.mjs?v=20261222-valley';
@@ -22,7 +22,8 @@ function mergeParts(parts){
   let o=0;const c=new THREE.Color();
   for(const {g,color} of baked){
     const n=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);
-    if(color){c.set(color);for(let i=0;i<n;i++)col.set([c.r,c.g,c.b],(o+i)*3);}
+    if(g.attributes.color)col.set(g.attributes.color.array,o*3);
+    else if(color){c.set(color);for(let i=0;i<n;i++)col.set([c.r,c.g,c.b],(o+i)*3);}
     o+=n;g.dispose();
   }
   const geo=new THREE.BufferGeometry();
@@ -121,48 +122,32 @@ function project(geo,mode){
   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));return geo;
 }
 
-// Flowers, ground cover and the small trees are all double-sided and
-// merged into a single draw. Keep the sidewalk and front path clear.
-function cottageGarden(plants,props,x,front,i){
-  for(const side of [-1,1]){
-    const wx=x+side*1.48;
-    const hues=[2,1,0].map(offset=>FLOWERS[(i+offset)%FLOWERS.length]);
-    plants.push(flowerPatch(wx,.15,front-.19,.81,.13,.22,8,216*i+side,hues));
-    props.push(box(.91,.036,.24,wx,.14,front-.18,'#c78b53'),
-      box(.8,.025,.18,wx,.153,front-.17,'#493121'));
-    for(const b of [-1,1])props.push(box(.04,.18,.016,wx+b*.29,.064,front-.28,'#69422e'));
-
-    // Overlapping sprigs over a skirt of denser hedge.
-    for(let k=0;k<4;k++){
-      const s=.25+.11*Math.sin(i+side+k)**2;
-      const xx=x+side*(1.13+.35*k),zz=front-.56-.22*Math.cos(k+1);
-      props.push(ball(s*.82,xx,GROUND+s*.52,zz,'#385d30',.77));
-      plants.push(gardenShrub(xx,GROUND+s*.62,zz,s,['#6a9e39','#689049','#93b749','#699c5f'][k]));
+// Timber window boxes stay in the architecture batch. Planting can
+// change at a season boundary without touching houses, lights or saves.
+function cottageGarden(trees,season){
+  const plants=trees.leaves(season),flowers=season==='spring'||season==='summer';
+  lots.forEach(({x,z},i)=>{
+    const front=z-2.5,hues=[2,1,0].map(offset=>FLOWERS[(i+offset)%FLOWERS.length]);
+    for(const side of [-1,1]){
+      const wx=x+side*1.48;
+      if(flowers){
+        plants.push(flowerPatch(wx,.15,front-.19,.81,.13,.22,8,216*i+side,hues));
+        plants.push(flowerPatch(x+side*1.61,GROUND,front-1.05,1.4,.22,.39,10,i*91+side,hues));
+        plants.push(flowerPatch(x+side*1.86,GROUND,front-2.67,1.51,.35,.29,11,i*45+side,hues));
+        plants.push(flowerPatch(x+side*.82,GROUND,front-1.75,.17,.9,.13,5,i*51+side,['#eee48a','#fffddd']));
+      }
+      // Low evergreen foundation planting, muted in winter.
+      for(let k=0;k<4;k++){
+        const s=.25+.11*Math.sin(i+side+k)**2;
+        const xx=x+side*(1.13+.35*k),zz=front-.56-.22*Math.cos(k+1);
+        const c=season==='winter'?'#42634c':['#6a9e39','#689049','#93b749','#699c5f'][k];
+        plants.push(gardenShrub(xx,GROUND+s*.62,zz,s,c));
+      }
     }
-    plants.push(flowerPatch(x+side*1.61,GROUND,front-1.05,1.4,.22,.39,10,i*91+side,hues));
-    plants.push(flowerPatch(x+side*1.86,GROUND,front-2.67,1.51,.35,.29,11,i*45+side,hues));
-    // A few low grasses at the path's edge soften the straight border.
-    plants.push(flowerPatch(x+side*.82,GROUND,front-1.75,.17,.9,.13,5,i*51+side,['#eee48a','#fffddd']));
-  }
-}
-
-function streetTree(props,plants,x,z,i){
-  const h=2.25+(i%3)*.23;
-  const palette=i%3===0?['#e98591','#f9b4ab','#f7c6bb']:['#7daa4b','#539c65','#8fb75c'];
-  props.push(part(new THREE.CylinderGeometry(.069,.13,h,8),x,GROUND+h/2,z,'#704639'));
-  for(let k=0;k<5;k++){
-    const a=k*2.4+i*.7,dx=.64*Math.cos(a),dz=.64*Math.sin(a);
-    const top=new THREE.Vector3(x+dx,GROUND+h+.14*k,z+dz);
-    const bottom=new THREE.Vector3(x,GROUND+h*.56+.13*k,z);
-    const branch=top.clone().sub(bottom);
-    const twig=new THREE.CylinderGeometry(.025,.065,branch.length(),6);
-    twig.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),branch.normalize()));
-    bottom.lerp(top,.5);
-    props.push(part(twig,bottom.x,bottom.y,bottom.z,'#805442'));
-    props.push(ball(.54,top.x,top.y,top.z,i%3===0?'#b85767':'#365f35',.8));
-    plants.push(gardenShrub(top.x,top.y,top.z,.86,palette[k%3],.88));
-  }
-  plants.push(gardenShrub(x,GROUND+h+.74,z,1.07,palette[0],.95));
+  });
+  const garden=mergePlantParts(plants);
+  garden.deleteAttribute('sway');
+  return garden;
 }
 
 // Seven cottages share one batch of depth-tested halos. Cable and tinted
@@ -201,12 +186,12 @@ function lightStrings(group,props){
   return lights;
 }
 
-export function createNeighborhood(scene,world){
+export function createNeighborhood(scene,world,season='summer'){
   world.addBoxes(neighborhoodBoxes);
   const group=new THREE.Group();group.name='Craepet street';scene.add(group);
-  const props=[],glass=[],glow=[],plants=[];
+  const props=[],glass=[],glow=[],sites=[];
   const siding=surfaceTexture('siding'),slates=surfaceTexture('slates'),lawn=surfaceTexture('lawn');
-  const grass=new THREE.MeshStandardMaterial({color:'#7ba54c',roughness:1,map:lawn});
+  const grass=new THREE.MeshStandardMaterial({color:turf[season],roughness:1,map:lawn});
   const plain=color=>new THREE.MeshStandardMaterial({color,roughness:.9});
   function mesh(geo,material,{shadow=true}={}){const m=new THREE.Mesh(geo,material);m.castShadow=shadow;m.receiveShadow=true;group.add(m);return m;}
   // Street, pavement, curbs and a dashed centre line.
@@ -269,12 +254,15 @@ export function createNeighborhood(scene,world){
         const sw=wx+edge*.6;
         for(let k=0;k<6;k++)props.push(box(.23,.055,.033,sw,wy-.31+k*.124,wz-.02,door,.31));
       }
+      props.push(box(.91,.036,.24,wx,.14,front-.18,'#c78b53'),
+        box(.8,.025,.18,wx,.153,front-.17,'#493121'));
+      for(const b of [-1,1])props.push(box(.04,.18,.016,wx+b*.29,.064,front-.28,'#69422e'));
       // Side windows.
       const sxw=x+sx*2.39;
       glass.push(box(.02,.75,.9,sxw,wy,z+.4));
       props.push(box(.05,.06,1.02,sxw+sx*.01,wy+.41,z+.4,TRIM),box(.05,.06,1.02,sxw+sx*.01,wy-.41,z+.4,TRIM),box(.05,.82,.06,sxw+sx*.01,wy,z-.1,TRIM),box(.05,.82,.06,sxw+sx*.01,wy,z+.9,TRIM));
     }
-    cottageGarden(plants,props,x,front,i);
+
     // A glazed attic roundel and deep cream bargeboards under the eaves.
     for(const side of [-1,1]){
       props.push(box(run+.12,.14,.1,x+side*half/2,eave+rise/2+.03,z-2.91,TRIM,0,0,-side*pitch));
@@ -307,13 +295,21 @@ export function createNeighborhood(scene,world){
       part(new THREE.ConeGeometry(.23,.18,8),lx,GROUND+2.74,z,iron),ball(.05,lx,GROUND+2.86,z,'#b68a43'));
     for(const a of [0,1,2,3])props.push(cyl(.014,.34,lx+.14*Math.cos(a*Math.PI/2),GROUND+2.48,z+.14*Math.sin(a*Math.PI/2),iron));
     glow.push(cyl(.135,.33,lx,GROUND+2.48,z));
-    streetTree(props,plants,lx,30.6+(k%2)*.8,k);
-    if(k%2===0)streetTree(props,plants,lx,22.36,k+3);
+    sites.push({x:lx,z:30.6+(k%2)*.8,h:5.5+.33*(k%3),radius:1.82,street:true,seed:89+k,evergreen:k%4===2});
+    if(k%2===0)sites.push({x:lx,z:22.36,h:4+.25*(k%3),radius:1.26,street:true,seed:104+k});
   }
   for(let k=0;k<44;k++)props.push(box(.015,.003,1.48,-34.5+k*1.5,GROUND+.03,20.25,'#a49c91'));
-  const garden=mergePlantParts(plants);
-  garden.deleteAttribute('sway'); // Only the jungle uses the wind shader.
-  mesh(garden,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,side:THREE.DoubleSide}));
+  const trees=nativeTrees(sites);
+  props.push(trees.trunk);
+  const garden=mesh(cottageGarden(trees,season),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,side:THREE.DoubleSide}));
+  function setSeason(next){
+    if(next===season||!Object.hasOwn(turf,next))return;
+    const previous=garden.geometry;
+    garden.geometry=cottageGarden(trees,next);
+    previous.dispose();
+    grass.color.set(turf[next]);
+    season=next;
+  }
   const street=signBoard(2,.5,[-.85,.85],props,new THREE.Vector3(4.4,GROUND+.02,19.9));group.add(street.board);
   street.draw('Craepet Street →','Visit, decorate and give presents');
   // Keep seasonal wire and glass last so they can leave the static batch
@@ -327,7 +323,7 @@ export function createNeighborhood(scene,world){
   });
   mesh(mergeParts(glass),new THREE.MeshStandardMaterial({color:'#5b859e',roughness:.25,metalness:.16,emissive:'#fff4bf',emissiveIntensity:.04}),{shadow:false});
   mesh(mergeParts(glow),new THREE.MeshStandardMaterial({color:'#fff3cf',emissive:'#ffd98a',emissiveIntensity:1.2}),{shadow:false});
-  return {update(residents){for(const p of residents){const h=homes.get(p.id);if(!h)continue;const key=JSON.stringify([p.pet?.name,p.home,p.house?.id,p.style,p.items?.map(i=>i.id)]);if(key===h.key)continue;h.key=key;
+  return {setSeason,update(residents){for(const p of residents){const h=homes.get(p.id);if(!h)continue;const key=JSON.stringify([p.pet?.name,p.home,p.house?.id,p.style,p.items?.map(i=>i.id)]);if(key===h.key)continue;h.key=key;
     const wall=p.style?.wall.a||'#f0dbab';h.walls.forEach(m=>m.color.set(wall));h.lining.color.set(wall);h.lining.emissive.set(wall);
     h.floor.color.set(p.style?.floor.a||'#ceaa7f');h.roof.color.set(p.style?.wall.b||'#7c9b92');
     [...h.decor.children].forEach(disposeCreature);

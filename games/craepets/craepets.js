@@ -2051,6 +2051,8 @@
     if (loadPaused) { savedDataWarning(loadProblem || who, true); return; }
     if (!S) return;
     passTime();
+    var season = seasonNow();
+    document.body.dataset.season = season ? season.id : "summer";
     renderWho();
     var g = $("#game");
     if (!g) return;

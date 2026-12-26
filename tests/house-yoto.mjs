@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {WalkingWorld} from '../house-test/physics.mjs';
-import {yotoInteractions} from '../house-test/yoto.mjs';
+import {dailyEpisode,yotoInteractions} from '../house-test/yoto.mjs';
 
 const data=JSON.parse(fs.readFileSync(new URL('../house-test/house.json',import.meta.url),'utf8'));
 const world=new WalkingWorld(data.colliders,{height:1.05});
@@ -50,11 +50,13 @@ const jeannie=list.find(i=>i.id==='yoto-jeannie');
 jeannie.start();
 assert(jeannie.label()==='Pause the Yoto','pressing it did not switch it on');
 await new Promise(r=>setTimeout(r,10));
-if(!feed.title){
+const choice=dailyEpisode(feed);
+if(!choice){
   assert(said.some(t=>/No public Yoto Daily episode loaded/.test(t)),`no episode yet, but it said ${JSON.stringify(said)}`);
   assert(jeannie.label()==='Play a public Yoto Daily episode','with no episode it should not sit there "playing"');
 } else {
-  assert(said.some(t=>t.includes(feed.title.slice(0,20))),'it never said what the episode was');
+  assert(said.some(t=>t.includes(choice.title.slice(0,20))),'it never said what the episode was');
+  assert.match(said.at(-1),choice.replay?/^Yoto Daily replay/:/^New Yoto Daily/);
   // Only one at a time: starting Cory's stops Jeannie's.
   const cory=list.find(i=>i.id==='yoto-cory');cory.start();
   await new Promise(r=>setTimeout(r,10));
@@ -65,7 +67,7 @@ if(!feed.title){
 // Every frame runs without the players' displays complaining.
 for(let i=0;i<120;i++)for(const f of ticking)f(1/60);
 
-console.log(`PASS yoto: ${list.length} players placed on real shelves, all standable; yoto-daily.json parses (${feed.title?`episode "${feed.title}"`:'no episode yet'})`);
+console.log(`PASS yoto: ${list.length} players placed on real shelves, all standable; yoto-daily.json parses (${choice?`episode "${choice.title}"`:'no episode yet'})`);
 
 // Source date controls the label even in a non-UTC timezone. A missing or
 // malformed date must not lead to a misleading claim that this is today's.
@@ -78,6 +80,59 @@ function fixture(fetch){
   yotoInteractions({THREE,scene,world,list,life:{say:t=>said.push(t)},ticking:[]});
   return {list,said};
 }
+// The actual catalogue must give a full cycle of distinct public episodes
+// without relying on another workflow run. Start at noon after its latest item.
+{
+  const size=feed.episodes.length;
+  assert(size>=2);
+  const noon=Math.floor(Date.parse(feed.date)/864e5)*864e5+2*864e5+17*3600e3;
+  const picks=Array.from({length:size},(_,i)=>dailyEpisode(feed,noon+i*864e5));
+  assert(picks.every(e=>e.replay));
+  assert.equal(new Set(picks.map(e=>e.audio)).size,size);
+  assert.equal(dailyEpisode(feed,noon+size*864e5).audio,picks[0].audio);
+}
+const archive={episodes:[valid,{...valid,title:'Another show',audio:'https://example.test/b.mp3'}]};
+{
+  const today={title:'Just released',audio:'https://example.test/c.mp3',date:'2026-12-26T13:00:00Z'};
+  const release=Date.parse(today.date);
+  const mixed={episodes:[null,valid,valid,{...valid,date:'bad'},today,{...valid,audio:'http://example.test/d.mp3'},...archive.episodes]};
+  assert.deepEqual(dailyEpisode(mixed,release-1),dailyEpisode(archive,release-1),'never play a future episode');
+  assert.deepEqual(dailyEpisode(mixed,release),{...today,replay:false});
+  assert.notEqual(dailyEpisode(mixed,release+864e5).audio,today.audio,'do not immediately repeat a release');
+  assert.equal(dailyEpisode({episodes:[null,{...valid,date:''}]}),null);
+}
+// Rochester's spring and fall clock changes must each give one pick per day.
+for(const [start,hours] of [['2027-03-14T05:00:00Z',23],['2027-11-07T04:00:00Z',25]]){
+  const midnight=Date.parse(start),tomorrow=midnight+hours*3600e3;
+  const pick=ms=>dailyEpisode(archive,ms).audio;
+  assert.notEqual(pick(midnight-1),pick(midnight));
+  assert.equal(pick(midnight),pick(tomorrow-1));
+  assert.notEqual(pick(midnight),pick(tomorrow));
+}
+// A single tab, all four rooms, an unchanged feed and a failed refresh.
+{
+  const priorNow=Date.now;
+  let now=Date.parse('2026-12-27T04:59:00Z'),calls=0;
+  Date.now=()=>now;
+  try{
+    const {list,said}=fixture(async()=>{
+      if(++calls===3)throw Error('offline');
+      return loaded(archive);
+    });
+    for(const player of list){player.start();await flush();}
+    assert.equal(calls,1);
+    assert.equal(new Set(said).size,1,'all bedrooms should play the same pick');
+    assert.match(said[0],/^Yoto Daily replay/);
+    now+=120_000;
+    list[0].start();await flush();
+    assert.equal(calls,2);
+    assert.notEqual(said[0],said.at(-1),'a static feed should still advance at midnight');
+    now+=864e5;
+    list[1].start();await flush();
+    assert.match(said.at(-1),/^Last loaded public episode/);
+    assert.equal(said.at(-1).split('): ').pop(),said[0].split('): ').pop(),'rotate the cached catalogue too');
+  }finally{Date.now=priorNow;}
+}
 for(const fail of [
   async()=>{throw new TypeError('failed first network fetch');},
   async()=>({ok:false,json:async()=>{throw Error('HTTP failure should not parse');}}),
@@ -87,7 +142,7 @@ for(const fail of [
 ]){
   let calls=0;
   const {list,said}=fixture(async(url,options)=>{
-    assert.match(url,/^\.\/yoto-daily\.json\?v=\d+$/);
+    assert.equal(url,'./yoto-daily.json');
     assert.equal(options.cache,'no-store');
     return ++calls===1?fail():loaded(valid);
   });
@@ -130,7 +185,7 @@ for(const date of [null,'not a date']){
   const priorNow=Date.now;
   const older={...valid,title:'Early episode',audio:'https://example.test/early.mp3'};
   const newer={...valid,title:'Later episode',audio:'https://example.test/later.mp3'};
-  let now=Date.parse('2026-11-26T23:59:00Z'),calls=0;
+  let now=Date.parse('2026-11-27T04:59:00Z'),calls=0;
   Date.now=()=>now;
   try{
     const {list,said}=fixture(async()=>{

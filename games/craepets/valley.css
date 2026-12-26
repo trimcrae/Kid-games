@@ -14,9 +14,22 @@
   --shade: 0 4px 0 #69391e, 0 8px 12px #40251b4d;
 }
 body { background: #89dcef; font-weight: 450; }
+/* Select one local painting for the current season before the pet appears. */
+body[data-season="summer"] { --meadow: url(art/meadow.webp); }
+body[data-season="spring"] { --meadow: url(art/meadow-spring.webp); }
+body[data-season="autumn"] {
+  --meadow: url(art/meadow-autumn.webp);
+  --perch: url(art/stump-autumn.webp);
+  --ridge: #de9032;
+}
+body[data-season="winter"] {
+  --meadow: url(art/meadow-winter.webp);
+  --perch: url(art/stump-winter.webp);
+  --ridge: #c3e8f4;
+}
 .landscape {
   position: fixed; z-index: -1; inset: 0;
-  background: url(art/meadow.webp) center center / 100% 100% no-repeat;
+  background: var(--meadow, none) center center / 100% 100% no-repeat;
 }
 .cp-head {
   position: relative; z-index: 10; max-width: 1700px;
@@ -69,7 +82,7 @@ body:not(.valley) .cp-wrap {
 }
 .perch {
   position: absolute; width: 100%; aspect-ratio: 620 / 340; bottom: 0;
-  background: url(art/stump.webp) center bottom / contain no-repeat;
+  background: var(--perch, url(art/stump.webp)) center bottom / contain no-repeat;
 }
 .perch::before {
   content: ""; position: absolute; width: 55%; height: 17%; left: 22.5%; top: 17%;
@@ -357,12 +370,12 @@ body.valley { --bar: 78px; }
 @media (max-width: 800px), (max-aspect-ratio: 4/5) {
   body:not(.valley) { --bar: clamp(65px, 9svh, 105px); }
   body:not(.valley) .landscape {
-    background: url(art/meadow.webp) 17% top / auto max(440px,56svh) no-repeat,
-                url(art/meadow.webp) 40% bottom / auto 145svh no-repeat #26855d;
+    background: var(--meadow, none) 17% top / auto max(440px,56svh) no-repeat,
+                var(--meadow, none) 40% bottom / auto 145svh no-repeat #26855d;
   }
   body:not(.valley) .landscape::after {
     content: ""; position: absolute; inset: 0;
-    background: linear-gradient(transparent 43%, #44914e 55%, transparent 67%);
+    background: linear-gradient(transparent 43%, var(--ridge, #44914e) 55%, transparent 67%);
   }
   body:not(.valley) .cp-wrap { padding: 0 12px; }
   #game:not(.split) {

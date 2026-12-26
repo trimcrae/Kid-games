@@ -1,16 +1,8 @@
-// The kids' Yoto players: one little cream cube with two orange knobs in each
-// of the four bedrooms, drawn here out of boxes and cylinders (no textures, no
-// downloads). E next to one plays the newest publicly available Yoto Daily; E again
-// pauses it, and starting one stops whichever was already going — four of them
-// playing over each other would be a lot, in the house as in real life.
-//
-// The episode itself can't be looked up from the page: the podcast's RSS lives
-// on another host and a static site may not read it (CORS). So a workflow does
-// it once a day on a runner with real internet
-// (.github/workflows/yoto-daily.yml) and commits the newest episode to
-// yoto-daily.json; the browser lazily reads that little file on demand.
-// Everything in it is words and a URL — text for the
-// speech bubble, a src for an <audio> — never anything that runs.
+import {rochesterClock} from './rochester-weather.mjs?v=20261113-rochester';
+
+// The public Yoto Daily podcast only contains selected episodes. Refresh its
+// metadata using the workflow, and pick from that catalogue every Rochester
+// day, even when no new issue has been published or a tab stays open.
 const FEED='./yoto-daily.json';
 const FRESH_FOR=5*60*1000;
 // The 5x5 face on the front: a smiley sitting there waiting, a note playing.
@@ -37,15 +29,35 @@ const UTC_DATE=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year
 function publicEpisodeLabel(episode,offline=false){
   const time=typeof episode.date==='string'&&episode.date.trim()?Date.parse(episode.date):NaN;
   const date=Number.isFinite(time)?` (${UTC_DATE.format(time)})`:'';
-  return `${offline?'Last loaded public episode':'Most recent public episode'}${date}: ${episode.title.trim().slice(0,90)}`;
+  const label=episode.replay?'Yoto Daily replay':episode.replay===false?'New Yoto Daily':'Most recent public episode';
+  return `${offline?'Last loaded public episode':label}${date}: ${episode.title.trim().slice(0,90)}`;
 }
 
 function playableEpisode(j){
   if(!j||typeof j.title!=='string'||!j.title.trim()||typeof j.audio!=='string')return null;
   try{
     const url=new URL(j.audio);
-    return url.protocol==='http:'||url.protocol==='https:'?j:null;
+    return url.protocol==='https:'?j:null;
   }catch{return null;}
+}
+
+// Count calendar dates rather than elapsed hours. DST days are not all 24 h.
+const dayNumber=ms=>Date.parse(rochesterClock(ms).date)/86400000;
+export function dailyEpisode(catalogue,now=Date.now()){
+  if(!Array.isArray(catalogue?.episodes))return playableEpisode(catalogue);
+  const day=dayNumber(now),unique=new Map();
+  for(const item of catalogue.episodes){
+    if(!playableEpisode(item)||!(Date.parse(item.date)<=now))continue;
+    unique.set(item.audio,item);
+  }
+  const pool=[...unique.values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)||a.audio.localeCompare(b.audio));
+  if(!pool.length)return null;
+  const release=dayNumber(Date.parse(pool[0].date));
+  if(release===day)return {...pool[0],replay:false};
+  // Advance one place per day. If tomorrow's ordinary slot would repeat
+  // a new release on its second day, shift this catalogue's whole cycle.
+  const shift=(release+1)%pool.length===0?1:0;
+  return {...pool[(day+shift)%pool.length],replay:true};
 }
 
 export function yotoInteractions(ctx){
@@ -53,20 +65,20 @@ export function yotoInteractions(ctx){
   // One player at a time, one element between them all: switching rooms
   // switches the card rather than starting a second copy of the episode.
   const audio=new Audio();audio.preload='none';audio.volume=.85;
-  let playing=null,session=null,episode=null,pending=null,loadedAt=null;
+  let playing=null,session=null,catalogue=null,episode=null,pending=null,loadedAt=null;
   // Recheck on demand, including in a house tab left open overnight.
   // All four players share one in-flight fetch and a briefly fresh result.
   function freshEpisode(){
     const now=Date.now();
-    return episode&&now>=loadedAt&&now-loadedAt<FRESH_FOR&&UTC_DATE.format(now)===UTC_DATE.format(loadedAt)
+    return episode&&now>=loadedAt&&now-loadedAt<FRESH_FOR&&dayNumber(now)===dayNumber(loadedAt)
       ?episode:null;
   }
   function loadEpisode(){
-    return pending??=Promise.resolve().then(()=>fetch(FEED+'?v='+Date.now(),{cache:'no-store'}))
+    return pending??=Promise.resolve().then(()=>fetch(FEED,{cache:'no-store'}))
       .then(r=>r.ok?r.json():null)
-      .then(playableEpisode)
-      .then(current=>{
-        if(current){episode=current;loadedAt=Date.now();}
+      .then(data=>{
+        const now=Date.now(),current=dailyEpisode(data,now);
+        if(current){catalogue=data;episode=current;loadedAt=now;}
         return current;
       })
       .catch(()=>null)
@@ -135,7 +147,11 @@ export function yotoInteractions(ctx){
         }
         const ready=freshEpisode();
         if(ready)play(ready);
-        else loadEpisode().then(current=>play(current??episode,!current));
+        else loadEpisode().then(current=>{
+          if(session!==started)return;
+          episode=current??dailyEpisode(catalogue);
+          play(episode,!current);
+        });
       }});
     ticking.push(dt=>{
       if(playing!==p)return;
@@ -144,5 +160,5 @@ export function yotoInteractions(ctx){
     });
   }
   // For QA: which one is playing, and what it thinks the episode is.
-  try{window.houseYoto=()=>({playing:playing?.id??null,episode:episode?{title:episode.title,audio:episode.audio}:null,paused:audio.paused});}catch{}
+  try{window.houseYoto=()=>({playing:playing?.id??null,episode:episode?{title:episode.title,audio:episode.audio,date:episode.date,replay:episode.replay}:null,paused:audio.paused});}catch{}
 }
