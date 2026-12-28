@@ -28,21 +28,16 @@ export function contour(THREE, sections, rings=36, sides=28) {
 // Atlas: 512 rows of trunk from spine around to spine, then 128 of leg.
 // Leave a narrow gutter to prevent the other region bleeding into the mips.
 export function coatUV(geometry, id, part='body') {
-  const uv=geometry.attributes.uv, patterned=['zebra','giraffe','jaguar','snowleopard'].includes(id);
+  const uv=geometry.attributes.uv, patterned=['jaguar','snowleopard'].includes(id);
   for(let i=0;i<uv.count;i++){
     const u=uv.getX(i), v=uv.getY(i);
     if(part==='body') uv.setXY(i,u,.21+.78*v);
     else {
       // Fold the same dorsolateral sample around both sides of the neck.
       const across=1-Math.abs(2*v-1);
-      if(part==='face'&&id==='zebra'){
-        // Long fine bars converge toward the bridge of the nose.
-        uv.setXY(i,.52+across*(.45-.16*u),.96-.24*u);
-      } else {
-        const length=id==='giraffe' ? .95 : id==='zebra' ? .63 : patterned ? .26 : .33;
-        const end=id==='redpanda' ? .61 : patterned ? .99 : .92;
-        uv.setXY(i,end-length*(1-u),.756+.226*across);
-      }
+      const length=patterned ? .26 : .33;
+      const end=id==='redpanda' ? .61 : patterned ? .99 : .92;
+      uv.setXY(i,end-length*(1-u),.756+.226*across);
     }
   }
   return geometry;
@@ -53,12 +48,7 @@ export function limbUV(geometry,id,front) {
   for(let i=0;i<uv.count;i++) {
     // Shift the markings on the haunch, keep the ankle at the same height.
     const u=uv.getX(i), v=uv.getY(i);
-    let along=front?u:u+.045*(1-u);
-    if(id==='zebra'){
-      // Bars twist around the upper limb as they meet the flank.
-      const slope=(front?-.105:.062)*Math.max(0,1-u/.44);
-      along+=slope*Math.cos(v*2*Math.PI);
-    }
+    const along=front?u:u+.045*(1-u);
     uv.setXY(i,Math.max(0,along),.0125+.175*v);
   }
   return geometry;
@@ -69,8 +59,6 @@ export function limbUV(geometry,id,front) {
 export const pelts = {
   lion:        ['#a37443','#ca9b62','#f1dbb7','#c4935d'],
   elephant:    ['#84786c','#857e79','#756e68','#807973'],
-  giraffe:     ['#e0bc84','#ecc88e','#f5dfb5','#e5cfaa'],
-  zebra:       ['#e4dfd5','#edeae0','#f5eee2','#e3dfd5'],
   jaguar:      ['#b27431','#dc9e43','#f8ead0','#d8a559'],
   capybara:    ['#69472d','#906b49','#ba926a','#66432e'],
   polarbear:   ['#d1cbbf','#e7e4db','#cbbca2','#ddd5bc'],
@@ -97,73 +85,6 @@ function wash(g,x,y,w,h,col) {
   const f=g.createRadialGradient(0,0,0,0,0,1);
   f.addColorStop(0,col);f.addColorStop(.45,col);f.addColorStop(1,'transparent');
   g.fillStyle=f;g.fillRect(-1,-1,2,2);g.restore();
-}
-
-// Rump bars bend around the haunch. Withers and ribs have upright,
-// tapering stripes, occasionally branching. Legs carry transverse bands.
-function zebra(g,rnd,leg) {
-  const stride=leg?52:30, limit=leg?128:242;
-  g.fillStyle='#1e1a19';
-  for(let i=leg?-1:7;i*stride<600;i++){
-    const x=i*stride, width=stride*(.196+rnd()*.092), phase=rnd()*6.28;
-    const end=leg?limit:limit-rnd()*36;
-    g.beginPath();
-    for(const edge of [-1,1]) for(let k=0;k<=56;k++){
-      const t=edge<0?k/56:1-k/56, y=t*end;
-      const turn=leg?6*Math.sin(t*Math.PI*2):
-        -88*Math.max(0,1-(x-210)/95)**1.2*t*t + 15*Math.sin(x*.014)*Math.sin(t*3.5);
-      const wave=4*Math.sin(phase+t*7)+1.7*Math.sin(x*.045+y*.095);
-      const taper=leg?1:Math.min(1,(1-t)*4.6);
-      g.lineTo(x+turn+wave+edge*width*taper*(1+.2*Math.sin(t*9+phase)),y);
-    }
-    g.fill();
-  }
-  if(!leg){
-    // Sweep the rear stripes from the spine around the haunch. Nested
-    // curves turn horizontal at the tail without crossing one another.
-    g.strokeStyle=g.fillStyle;
-    for(let i=1;i<=6;i++){
-      const x=30*i, y=35*i;
-      g.lineWidth=12+i*1.4;
-      g.beginPath();g.moveTo(x,0);
-      g.bezierCurveTo(x+3,y*.62,x*.75,y*.92,-4,y);
-      g.stroke();
-    }
-    g.fillRect(0,0,512,11);
-  }
-}
-
-// A reticulated coat is a continuous pale network. Clip each cell to
-// the bisectors between it and its neighbours to keep the gaps even.
-function giraffe(g,rnd,leg) {
-  const step=leg?54:66, points=[];
-  for(let row=-1;row<=6;row++) for(let col=-1;col<=11;col++)
-    points.push([(col+.44*rnd()+.45*(row%2))*step,(row+.52*rnd())*step*.95]);
-  g.lineJoin='round';g.strokeStyle=leg?'#e9c893':'#eed29a';g.lineWidth=leg?4:5.4;
-  for(const [x,y] of points){
-    if(x<-step||x>512+step||y<-step||y>(leg?128:256)+step)continue;
-    let cell=[[-step,-step],[step,-step],[step,step],[-step,step]];
-    for(const [xx,yy] of points){
-      const dx=xx-x,dy=yy-y, bisector=.5*(dx*dx+dy*dy);
-      if(!bisector||bisector>2.2*step*step)continue;
-      const clipped=[];
-      let [a,b]=cell[cell.length-1], from=a*dx+b*dy-bisector;
-      for(const [u,v] of cell){
-        const to=u*dx+v*dy-bisector;
-        if((from<0)!==(to<0)){
-          const f=from/(from-to);
-          clipped.push([a+f*(u-a),b+f*(v-b)]);
-        }
-        if(to<=0)clipped.push([u,v]);
-        a=u;b=v;from=to;
-      }
-      cell=clipped;
-    }
-    g.fillStyle=['#82421d','#915022','#914919','#794323','#a45e29'][Math.floor(rnd()*5)];
-    g.beginPath();
-    for(const [u,v] of cell)g.lineTo(x+u,y+v);
-    g.closePath();g.fill();g.stroke();
-  }
 }
 
 function rosettes(g,rnd,leg,snow) {
@@ -230,13 +151,6 @@ function pigment(g,id,rnd,leg) {
     if(id==='polarbear')wash(g,375,70,204,156,'#faefd149');
     if(id==='arcticfox')wash(g,190,95,235,83,'#b8babd51');
   }
-  if(id==='zebra')zebra(g,rnd,leg);
-  if(id==='giraffe'){
-    g.save();if(leg)g.scale(1,.72);
-    giraffe(g,rnd,leg);g.restore();
-    if(leg)fade(g,0,0,512,0,[[0,'transparent'],[.55,'transparent'],[.83,feet],[1,feet]]);
-    else fade(g,0,143,0,233,[[0,'transparent'],[1,belly]]);
-  }
   if(id==='jaguar'||id==='snowleopard')rosettes(g,rnd,leg,id==='snowleopard');
 }
 
@@ -287,7 +201,7 @@ function surface(g,id,rnd) {
     }
   }
   if(!hide){
-    const long=id==='yak'||id==='bison', length=long?22:wool?15:id==='zebra'?4:8;
+    const long=id==='yak'||id==='bison', length=long?22:wool?15:8;
     const count=374000/Math.max(8,length);
     // Each guard hair takes its colour from the root, so markings break
     // into individual hairs at their edges. Flow down the flanks, towards
