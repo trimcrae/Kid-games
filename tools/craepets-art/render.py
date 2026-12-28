@@ -10,7 +10,7 @@ model: the shapes are code, the light is physics, and the result is
 reproducible from this file alone.
 
 Output (all under games/craepets/art/):
-    <species>.webp     one sprite sheet per creature: ten expression and gait frames
+    <species>.webp     one sprite sheet per creature: eleven expression and gait frames
                        in WHITE fur, and every wardrobe item rendered ON
                        that creature (body hidden but occluding) so hats
                        sit right on every head.
@@ -52,7 +52,7 @@ FRAME_W, FRAME_H = 16, 22     # a creature tile, in cells (two cells of extra ha
 PP_W, PP_H = 8, 8             # a petpet tile, in cells
 UNIT = 0.25                   # world units per cell  (a creature is ~3.5 wide)
 
-FRAMES = ["idle", "blink", "happy", "sleep", "walk", "happywalk", "stride", "pass", "step", "settle"]
+FRAMES = ["idle", "blink", "happy", "sleep", "walk", "happywalk", "stride", "pass", "step", "settle", "happystep"]
 
 # ---- palette of FIXED features (never re-tinted by the game) --------------
 COL = {
@@ -528,6 +528,9 @@ class Creature:
     foot_dx, foot_y, foot_r = .48, -.61, .286
     foot_scale = (1, 1.28, .61)
     iris = "#b27b3e"
+    pupil = .585
+    nose_size = (.115, .075, .070)
+    nose_colour = "#55333c"
     nose = True
     skin_rough = .87
     fur = {"body": .14, "chest": .22, "bib": .17, "hip": .18,
@@ -621,6 +624,7 @@ class Creature:
             "stride": (1.65, .02, .10, 0, -3),
             "pass": (1.25, .014, .035, 0, 4),
             "step": (-3.2, .038, 0, .21, 6),
+            "happystep": (-3.2, .038, 0, .21, 6),
             "settle": (-1.7, .021, 0, .092, -3)}
 
     def pose(self):
@@ -638,12 +642,21 @@ class Creature:
             if o.name in moving or o.name.startswith(("hip", "heel")): continue
             # Counterbalance the shoulders with delayed movement of the
             # soft appendages. Glasses follow the face, not the tips.
-            if o.name.startswith(("ear", "wing", "leaf", "tuft")):
+            if o.name.startswith(("ear", "wing", "leaf", "tuft", "midrib", "spar", "sparkle")):
                 anchor = Vector((o.location.x * .65, 0, o.location.z - .55))
                 rotate(o, anchor, math.radians(lag*.64), Vector((0,0,0)))
             rotate(o, pivot, angle, Vector((angle*.66, 0, rise)))
 
     def trim(self): pass
+
+    def flecks(self, marks):
+        """Flush, tapered markings follow the curve of the cheek."""
+        for side in (-1, 1):
+            for x, z, r in marks:
+                y = self.front(x,z)
+                self.body.append(self.S.sphere("fleck", (x*side,y,z), r, self.S.clay("accent"),
+                                   scale=(1,.38,.78), rot=(0,side*.22,side*.76)))
+
 
     # ---- the coat ----------------------------------------------------------
     def face_weight(self, x, y, z):
@@ -684,7 +697,7 @@ class Creature:
 
     def eyes(self):
         S = self.S
-        mode = {"blink": "closed", "sleep": "sleepy", "happy": "happy", "happywalk": "happy"}.get(self.frame, "open")
+        mode = {"blink": "closed", "sleep": "sleepy", "happy": "happy", "happywalk": "happy", "happystep": "happy"}.get(self.frame, "open")
         for sx in (-1, 1):
             x, z, r = sx * self.eye_dx, self.eye_z, self.eye_r
             y = self.front(x, z)
@@ -716,12 +729,12 @@ class Creature:
         for name, depth, radius, mat in [
             ("rim", .04, 1.02, S.mat("rim", srgb("#372230"), "eye", rough=.66)),
             ("iris", .18, .9, S.eye_iris(self.iris)),
-            ("pupil", .40, .651, S.eye_pupil())
+            ("pupil", .735-.52*self.pupil, self.pupil, S.eye_pupil())
         ]:
             self.face_objs.append(S.sphere(name, (x*(1-depth*.14), y-r*depth, z+r*depth*.3),
                                            r*radius, mat, scale=(1,.52,1.105),
                                            rot=(0,side*.11,side*.24)))
-        self.face_objs.append(S.sphere("glint", (x*.967 - r*.29, y-r*.713, z+r*.48),
+        self.face_objs.append(S.sphere("glint", (x*.967 - r*.29, y-r*.726, z+r*.455),
                                        r*.125, S.eye_glint()))
 
     def whiskers(self, reach):
@@ -738,12 +751,12 @@ class Creature:
         self.eyes()
         S = self.S
         m = S.fixed("lip", "#432833", rough=.84)
-        grin = self.frame in ("happy", "happywalk")
+        grin = self.frame in ("happy", "happywalk", "happystep")
         if self.nose:
             z = self.mouth_z + .165
             y = self.front(0, z) - self.snout
-            self.face_objs.append(S.petal("nose", (0, y, z), (.115, .075, .070), 180,
-                                          S.fixed("nose", "#55333c", rough=.71), .46))
+            self.face_objs.append(S.petal("nose", (0, y, z), self.nose_size, 180,
+                                          S.fixed("nose", self.nose_colour, rough=.71), .46))
             for side in (-1,1):
                 self.face_objs.append(S.tube("lip", [(0,y-.018,z-.04),(0,y-.019,z-.112),
                     (side*.054,y-.033,z-.177),(side*.13,y-.055,z-.195),
@@ -775,6 +788,7 @@ class Creature:
                 self.body.append(toe); self.feet_objs.append((toe, sx))
 
     def pose_feet(self):
+        from mathutils import Matrix
         if self.frame not in self.GAIT: return
         _, _, left, right, _ = self.GAIT[self.frame]
         for o, side in self.feet_objs:
@@ -782,6 +796,12 @@ class Creature:
             if o.name.startswith("paw"):
                 o.location += Vector((0, -up*.5, up*.44))
                 o.rotation_euler.x -= up*.78
+            elif o.name.startswith(("finger","pad")):
+                # The toes and pads rotate together about the foot.
+                pivot = Vector((side*self.foot_dx, -.72, .106))
+                o.matrix_world = (Matrix.Translation(pivot + Vector((0,-up*.78,up)))
+                                  @ Matrix.Rotation(-up*.43,4,"X") @ Matrix.Translation(-pivot)
+                                  @ o.matrix_world)
             else:
                 o.location += Vector((0, -up*.78, up))
                 o.rotation_euler.x -= up*.43
@@ -799,8 +819,7 @@ class Creature:
 
 
 class Blorb(Creature):
-    """Round, bouncy and permanently pleased. No ears at all — a ball of
-    fluff like a chinchilla."""
+    """A broad-faced tufted pet with a low, bouncy stance."""
     body_r = (1.15, .96, .91)
     eye_dx, eye_r = .487, .213
     chest, haunch = .91, 1.045
@@ -817,7 +836,10 @@ class Blorb(Creature):
 class Snorbit(Creature):
     """Two tall ears and enormous back feet."""
     body_r = (.962, .86, .866)
-    iris = "#6b4a2a"
+    iris = "#73523a"
+    nose_size = (.087, .056, .062)
+    nose_colour = "#ae5d65"
+    mouth_w = .147
     foot_dx, foot_y, foot_r, foot_scale = .425, -.68, .292, (1.07, 1.55, .63)
 
     def trim(self):
@@ -837,7 +859,8 @@ class Flarn(Creature):
     nose = False
     mouth_z, mouth_w = 1.86, .336
     eye_r = .18
-    iris = "#8fb63a"; skin_rough = 0.65; fur = {}
+    iris = "#8fb63a"; skin_rough = 0.84; fur = {}
+    pupil = .471
 
     def trim(self):
         S = self.S
@@ -868,19 +891,28 @@ class Flarn(Creature):
 class Twiggle(Creature):
     """A leafy little fawn from the deep woods."""
     body_r = (.917, .875, .98)
-    eye_dx, eye_r = .409, .175
     chest, leg, haunch = .665, .19, .76
     snout = .287
-    iris = "#5a3d22"
+    iris = "#74421c"
+    nose_size = (.153,.093,.091)
+    nose_colour = "#41262a"
+    mouth_z = 1.851
+    mouth_w = .169
+    eye_dx, eye_r = .448, .17
+
+    def cheek_width(self, u):
+        return 1 - .31 * max(-u, 0)**1.2 + .024 * math.exp(-((u-.19)/.30)**2)
+
     fur = dict(Creature.fur, body=0.18, belly=0.11)
     foot_dx, foot_r = .365, .215
 
     def trim(self):
         S = self.S
         leaf = S.clay("accent")
+        self.flecks([(.551,2.024,.049),(.659,2.1,.04),(.694,1.99,.056),(.576,1.918,.032)])
         for sx in (-1, 1):
             for pts in [[(0.43, 2.72), (0.74, 3.2), (0.61, 3.68)], [(0.65, 3.26), (0.95, 3.53)]]:
-                self.body.append(S.tube("antler", [(sx * x, 0, z) for x, z in pts], 0.115, leaf,
+                self.body.append(S.tube("antler", [(sx * x, 0, z) for x, z in pts], 0.091, S.fixed("antler","#c7a175",rough=.88),
                                         [1] * (len(pts) - 1) + [0.28]))
             self.body.append(S.petal("leaf", (sx * 1.13, -0.11, 2.94), (0.31, 0.155, 0.64),
                                      sx * 53, leaf, 0.64, 0.64))
@@ -891,7 +923,10 @@ class Twiggle(Creature):
 class Puddlepop(Creature):
     """Half kitten, half raindrop: pointed ears and a curl of tail."""
     body_r = (1.055, .891, .87)
-    iris = "#63b26a"
+    iris = "#61ad81"
+    nose_colour = "#ae5656"
+    nose_size = (.103,.074,.069)
+    pupil = .511
     eye_dx, eye_r = .442, .196
     foot_dx = .427
 
@@ -902,9 +937,11 @@ class Puddlepop(Creature):
             self.body.append(S.petal("earin", (sx * 0.765, -0.241, 2.984), (0.24, 0.12, 0.418),
                                      sx * 15, S.clay("accent")))
         self.whiskers(1.5)
+        self.flecks([(.52,2.05,.025),(.626,2.004,.021),(.568,1.971,.019)])
         self.body.append(S.tube("tail", [(0.75, 0.39, 0.56), (1.65, 0.28, 0.19), (1.93, 0.24, 0.69),
-                                          (1.76, 0.18, 1.41), (1.54, 0.18, 1.15)], 0.16, S.clay()))
-        self.body.append(S.sphere("tailtip", (1.56, 0.18, 1.18), 0.171, S.clay("accent")))
+                                          (1.76, 0.18, 1.41), (1.54, 0.18, 1.15)], 0.16, S.clay(), (1,1,1,1,.69)))
+        self.body.append(S.petal("tailtip", (1.518, .177, 1.105), (.145,.145,.207),
+                                 208, S.clay("accent"), .32))
 
 
 class Zibbit(Creature):
@@ -912,6 +949,7 @@ class Zibbit(Creature):
     smooth skin, no coat, and nostrils rather than a nose."""
     body_c = (0, 0, 1.78); body_r = (1.165, .972, .684)
     chest, haunch, leg = .85, 1.13, .181
+    pupil = .493
     iris = "#e0a83a"; skin_rough = 0.79; fur = {}; nose = False
     eye_dx, eye_z, eye_r = .651, 2.259, .253
     mouth_z, mouth_w = 1.616, .663
@@ -919,11 +957,25 @@ class Zibbit(Creature):
 
     def neck(self): return (1.12, .86, .92)
 
+    def make_feet(self):
+        S=self.S
+        for side in (-1,1):
+            def part(o):
+                self.body.append(o)
+                self.feet_objs.append((o,side))
+            part(S.sphere("foot",(side*self.foot_dx,-.72,.106),1,S.clay(),scale=(.227,.30,.101)))
+            for i in (-1,0,1):
+                x=side*self.foot_dx + i*.29
+                y=-1.31+.09*abs(i)
+                part(S.tube("finger",[(side*self.foot_dx+.115*i,-.802,.11),
+                     (x-.065*i,y+.176,.079),(x,y,.044)],.084,S.clay(),(1,.72,.42)))
+                part(S.sphere("pad",(x,y,.049),1,S.clay("accent"),scale=(.088,.106,.045)))
+
     def eyes(self):
         """Eyes that sit ON TOP of the flat head, like a frog's, with the
         pupils on the side of each eyeball that faces the camera."""
         S = self.S
-        mode = {"blink": "closed", "sleep": "sleepy", "happy": "happy", "happywalk": "happy"}.get(self.frame, "open")
+        mode = {"blink": "closed", "sleep": "sleepy", "happy": "happy", "happywalk": "happy", "happystep": "happy"}.get(self.frame, "open")
         EY = -0.66
         for sx in (-1, 1):
             x, z, r = sx * self.eye_dx, self.eye_z, self.eye_r
@@ -963,6 +1015,7 @@ class Glimmr(Creature):
     body_c = (0, 0, 2.34)
     body_r = (.897, .815, .93)
     iris = "#8175de"
+    pupil = .469
     eye_dx, eye_z, eye_r = .398, 2.35, .18
     mouth_z, mouth_w = 2.051, .187
     nose = False
@@ -981,6 +1034,7 @@ class Glimmr(Creature):
     def trim(self):
         S = self.S
         tuft = S.clay("accent")
+        self.flecks([(.54,2.102,.051),(.613,2.185,.03),(.654,2.096,.04)])
         self.body.append(S.sphere("tuft", (0.05, 0, 3.25), 0.3, tuft, scale=(0.55, 0.55, 0.95), rot=(0, math.radians(18), 0)))
         self.body.append(S.sphere("tuft2", (0.38, 0, 3.4), 0.2, tuft, scale=(0.55, 0.55, 0.8), rot=(0, math.radians(40), 0)))
         for sx in (-1, 1):
@@ -1181,14 +1235,14 @@ def wear_neck(S, c, style, colour, dark):
     z, rx, ry = c.neck()
     cx, cy = c.body_c[0], c.body_c[1]
     if style == "scarf":
-        m, d = S.fixed("sc", colour, rough=0.8), S.fixed("sd", dark, rough=0.8)
+        m, d = S.fixed("sc", colour, rough=0.94), S.fixed("sd", dark, rough=0.97)
         P.append(S.torus("wrap", (cx, cy, z), (rx + ry) / 2 + 0.02, 0.17, m, scale=(rx / ((rx + ry) / 2), ry / ((rx + ry) / 2), 1)))
         P.append(S.torus("wrap2", (cx, cy, z - 0.2), (rx + ry) / 2 + 0.06, 0.14, d, scale=(rx / ((rx + ry) / 2), ry / ((rx + ry) / 2), 1)))
         # a tail hanging down the left front
-        x0 = cx - rx * 0.45
-        P.append(S.tube("tail", [(x0, c.front(x0, z) - 0.1, z - 0.05), (x0 - 0.05, c.front(x0, z - 0.4) - 0.16, z - 0.45),
-                                 (x0 + 0.05, c.front(x0, z - 0.8) - 0.2, z - 0.85)], 0.13, m))
-        ty = c.front(x0, z - 0.8) - 0.2
+        x0 = cx - rx * 0.40
+        P.append(S.tube("tail", [(x0, c.front(x0, z) - 0.1, z - 0.05), (x0 - 0.05, min(-1.03, c.front(x0, z - 0.4) - 0.24), z - 0.45),
+                                 (x0 + 0.05, min(-1.04, c.front(x0, z - 0.8) - 0.26), z - 0.85)], 0.13, m))
+        ty = min(-1.04, c.front(x0, z - 0.8) - 0.26)
         for i in range(-2, 3):
             P.append(S.tube("fringe", [(x0 + 0.05 + i * 0.048, ty, z - 0.825),
                                        (x0 + 0.1 + i * 0.068, ty - 0.047, z - 1.02 + abs(i) * 0.017)], 0.029, d))
@@ -1346,12 +1400,16 @@ def build_petpet(S, pid):
         face((0, 0, 1.0), (0.22, 0.22, 0.4), 0.09, 1.1, 0.06)
     elif pid == "kit":
         fur, cream = clay("#f4b16f"), clay("#ffd7db")
-        coat(S.sphere("body", (0, 0.1, 0.5), 0.5, fur, scale=(1, 1.2, 0.9)), "#f4b16f", 0.14)
+        coat(S.sphere("body", (0, 0.1, 0.49), 0.5, fur, scale=(.86, 1.17, 0.958)), "#f4b16f", 0.14)
         coat(S.sphere("head", (0, -0.25, 1.1), 0.45, fur), "#f4b16f", 0.07)
         for sx in (-1, 1):
             S.petal("ear", (sx * 0.28, -0.21, 1.51), (0.143, 0.12, 0.22), sx * 17, fur)
             S.petal("earin", (sx * 0.28, -0.302, 1.52), (0.079, 0.054, 0.131), sx * 17, cream)
-            S.sphere("paw", (sx * 0.238, -0.31, 0.147), 0.154, cream)
+            S.petal("leg",(sx*.232,-.383,.388),(.117,.131,.309),sx*4,fur,-.24)
+            S.sphere("paw", (sx * 0.238, -0.472, 0.117), 0.137, cream,scale=(1,1.21,.84))
+            for i in range(3):
+                S.tube("whisker",[(sx*.095,-.695,1.013-i*.031),(sx*.322,-.73,1.036-i*.06),
+                        (sx*.622,-.43,1.093-i*.104)],.009,eyeK,(.72,1,.1))
         face((0, -0.25, 1.1), (0.45, 0.45, 0.45), 0.18, 1.15, 0.09)
         S.sphere("muzzle", (0, -0.62, 0.98), 0.14, cream, scale=(1.3, 0.5, 0.8))
         S.petal("nose", (0, -0.727, 1.024), (0.065, 0.044, 0.043), 180, clay("#963e43"))
@@ -1514,7 +1572,7 @@ def sheet_entry(base, tile_wh, where, masks=True, ref=None):
 
 def portrait_info(tiles, species):
     """Read the silhouette and eye centres from the untinted ID passes.
-    A single wardrobe layer follows the eyes on both walking expressions."""
+    A single wardrobe layer follows the eyes in every walking pose."""
     from PIL import Image
     paths = dict(tiles)
     if "idle-id" not in paths: return {}
