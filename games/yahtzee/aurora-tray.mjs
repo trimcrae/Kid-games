@@ -4,7 +4,7 @@ import {readBlenderRoom,discardBlenderRoom,projectMotion} from "./blender-room.m
 import * as T from '../../house-test/vendor/three.module.min.js';
 import {roomFor,skinFor,applyThemeVariables} from "./themes.mjs?v=20261213-winter1";
 import {stageFoundation} from "./stage-foundation.mjs?v=20261213-stages1";
-import {ivoryMesh} from './ivory-mesh.mjs?v=20261213-winter1';
+import {ivoryBody,pipWells} from './die-geometry.mjs?v=polish2';
 
 import {stations as positions,trayDimensions,holdZ} from './roll-physics.mjs?v=20261213-players1';
 const {widthScale:W,depthScale:D,dieEdge:size}=trayDimensions;
@@ -15,25 +15,6 @@ function rest(n,heading){
   const align=new T.Quaternion().setFromUnitVectors(new T.Vector3(...faces[n||1]),up);
   return new T.Quaternion().setFromAxisAngle(up,heading).multiply(align);
 }
-function unpack([v,i]){
-  const bytes=Uint8Array.from(atob(v),c=>c.charCodeAt(0));
-  const dv=new DataView(bytes.buffer),positions=[],normals=[];
-  for(let offset=0;offset<bytes.length;offset+=9){
-    for(let n=0;n<3;n++)positions.push(dv.getInt16(offset+n*2,true)/20000);
-    const n=new T.Vector3(dv.getInt8(offset+6),dv.getInt8(offset+7),dv.getInt8(offset+8)).normalize();
-    normals.push(n.x,n.y,n.z);
-  }
-  const ib=Uint8Array.from(atob(i),c=>c.charCodeAt(0));
-  const ix=new DataView(ib.buffer),indices=new Uint16Array(ib.length/2);
-  for(let k=0;k<indices.length;k++)indices[k]=ix.getUint16(k*2,true);
-  const g=new T.BufferGeometry();
-  g.setIndex(new T.BufferAttribute(indices,1));
-  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
-  g.computeBoundingSphere();
-  return g;
-}
-const [ivoryBody,pipWells]=ivoryMesh.map(unpack);
 function resin(){
   const m=new T.MeshPhysicalMaterial({
     color:0xc99357,roughness:.25,ior:1.49,clearcoat:.91,clearcoatRoughness:.14,
@@ -179,7 +160,12 @@ enamel.onBeforeCompile=shader=>{
     // Shade from the actual profile of the bore for a recessed, ivory
     // enamel centre and a darker seat where it meets the lacquer.
     float well=smoothstep(.003,.019,vDepth);
+    // Diffuse occlusion under the resin lip. A thin crescent reflected
+    // from the far wall follows the engraved cup as the die rolls.
+    float crescent=smoothstep(.006,.017,vDepth)*(1.-smoothstep(.017,.030,vDepth));
+    float bounce=max(0.,dot(n,normalize(vec3(.55,-.72,.38))));
     outgoingLight*=(.68+.61*light)*(.26+.74*well);
+    outgoingLight+=vec3(.18,.145,.098)*crescent*bounce*bounce;
     outgoingLight+=vec3(.19,.15,.09)*pow(light,19.)*(.39+.61*diffuseColor.g);
     #include <opaque_fragment>
   `);

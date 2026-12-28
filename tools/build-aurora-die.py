@@ -21,9 +21,18 @@ PITCH = .238
 LIP = .111
 INK = .103
 DEPTH = .044
-LIP_DROP = .0037
+# Match the derivative of the parabola to that of the round cup at INK.
+# With h = DEPTH - LIP_DROP this gives (DEPTH - h)(INK² - h²) = (LIP - INK) INK h.
+lo, hi = 0., DEPTH
+for _ in range(24):
+    h = (lo + hi) / 2
+    if (DEPTH - h) * (INK**2 - h**2) > (LIP - INK) * INK * h:
+        lo = h
+    else:
+        hi = h
+LIP_DROP = DEPTH - h
 BOWL_R = (INK**2 + (DEPTH - LIP_DROP)**2) / (2 * (DEPTH - LIP_DROP))
-STEPS = 20
+STEPS = 28
 # Face order and handedness match aurora-tray.mjs and the physics adapter.
 FACES = [
     ((0,1,0), (1,0,0), (0,0,1)), ((0,0,1), (1,0,0), (0,1,0)),
@@ -45,7 +54,7 @@ body = bpy.context.object
 body.name = 'Hand-polished die'
 bevel = body.modifiers.new('Rolled edges', 'BEVEL')
 bevel.width = ROUND
-bevel.segments = 8
+bevel.segments = 12
 bpy.ops.object.modifier_apply(modifier=bevel.name)
 
 # Weld on the same lattice that the browser decodes. A triangle on either
@@ -88,7 +97,8 @@ def bore(origin, n, u, v):
     # Parabolic rollover blends into a spherical enamel cup. The join has
     # the same tangent on both sides, carrying a glint along the inset.
     previous = None
-    for radius in (LIP, (LIP+INK)/2, INK, .071, .036):
+    # Sample the lip and the steep outer part of the cup most densely.
+    for radius in (LIP, (LIP+INK)/2, INK, .092, .076, .054, .028):
         if radius >= INK:
             t = (LIP-radius)/(LIP-INK)
             drop = LIP_DROP*t*t

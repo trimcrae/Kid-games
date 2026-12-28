@@ -10,7 +10,9 @@ the faces on the table, in the hold rack and on the scorecard.
 
 Both desktop and mobile WebGL use the indexed die built by
 `tools/build-aurora-die.py` in Blender. The body has rolled edges and
-21 concave enamel wells. The script exports two mesh groups with matching
+21 concave enamel wells. Both WebGL trays share the indexed mesh through
+`die-geometry.mjs`. Each well has a tangent-matched rolled lip and a
+densely sampled seat to carry reflections while rolling. The script exports two mesh groups with matching
 normals at the seams. Run it from the repository root to rebuild the die.
 
 ```sh
