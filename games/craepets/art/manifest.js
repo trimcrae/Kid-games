@@ -22,8 +22,20 @@ window.CPArt = {
   "blorb": {
    "file": "blorb.webp",
    "idfile": "blorb-id.webp",
-   "ref": 0.792,
-   "src": "25350b770f3e",
+   "portraitTop": 80,
+   "ref": 0.746,
+   "src": "4267c86aa23a",
+   "step": {
+    "angle": 0.06981317007977318,
+    "from": [
+     0.5,
+     0.53523
+    ],
+    "to": [
+     0.50156,
+     0.51136
+    ]
+   },
    "tile": [
     320,
     440
@@ -190,8 +202,8 @@ window.CPArt = {
   "egg": {
    "file": "egg.webp",
    "idfile": "egg-id.webp",
-   "ref": 0.84,
-   "src": "25350b770f3e",
+   "ref": 0.772,
+   "src": "4267c86aa23a",
    "tile": [
     320,
     440
@@ -226,8 +238,20 @@ window.CPArt = {
   "flarn": {
    "file": "flarn.webp",
    "idfile": "flarn-id.webp",
-   "ref": 0.832,
-   "src": "25350b770f3e",
+   "portraitTop": 53,
+   "ref": 0.761,
+   "src": "4267c86aa23a",
+   "step": {
+    "angle": 0.06981317007977318,
+    "from": [
+     0.5,
+     0.53295
+    ],
+    "to": [
+     0.5,
+     0.51023
+    ]
+   },
    "tile": [
     320,
     440
@@ -394,8 +418,9 @@ window.CPArt = {
   "glimmr": {
    "file": "glimmr.webp",
    "idfile": "glimmr-id.webp",
-   "ref": 0.822,
-   "src": "25350b770f3e",
+   "portraitTop": 68,
+   "ref": 0.792,
+   "src": "4267c86aa23a",
    "tile": [
     320,
     440
@@ -561,7 +586,7 @@ window.CPArt = {
   },
   "petpets": {
    "file": "petpets.webp",
-   "src": "25350b770f3e",
+   "src": "4267c86aa23a",
    "tile": [
     160,
     160
@@ -604,8 +629,20 @@ window.CPArt = {
   "puddlepop": {
    "file": "puddlepop.webp",
    "idfile": "puddlepop-id.webp",
-   "ref": 0.832,
-   "src": "25350b770f3e",
+   "portraitTop": 59,
+   "ref": 0.784,
+   "src": "4267c86aa23a",
+   "step": {
+    "angle": 0.06981317007977318,
+    "from": [
+     0.5,
+     0.53295
+    ],
+    "to": [
+     0.5,
+     0.51023
+    ]
+   },
    "tile": [
     320,
     440
@@ -772,8 +809,20 @@ window.CPArt = {
   "snorbit": {
    "file": "snorbit.webp",
    "idfile": "snorbit-id.webp",
-   "ref": 0.831,
-   "src": "25350b770f3e",
+   "portraitTop": 7,
+   "ref": 0.777,
+   "src": "4267c86aa23a",
+   "step": {
+    "angle": 0.06981317007977318,
+    "from": [
+     0.5,
+     0.53182
+    ],
+    "to": [
+     0.5,
+     0.50682
+    ]
+   },
    "tile": [
     320,
     440
@@ -940,8 +989,20 @@ window.CPArt = {
   "twiggle": {
    "file": "twiggle.webp",
    "idfile": "twiggle-id.webp",
-   "ref": 0.817,
-   "src": "25350b770f3e",
+   "portraitTop": 57,
+   "ref": 0.784,
+   "src": "4267c86aa23a",
+   "step": {
+    "angle": 0.06981317007977318,
+    "from": [
+     0.5,
+     0.53295
+    ],
+    "to": [
+     0.5,
+     0.51023
+    ]
+   },
    "tile": [
     320,
     440
@@ -1108,8 +1169,20 @@ window.CPArt = {
   "zibbit": {
    "file": "zibbit.webp",
    "idfile": "zibbit-id.webp",
-   "ref": 0.806,
-   "src": "25350b770f3e",
+   "portraitTop": 107,
+   "ref": 0.746,
+   "src": "4267c86aa23a",
+   "step": {
+    "angle": 0.06981317007977318,
+    "from": [
+     0.5,
+     0.44205
+    ],
+    "to": [
+     0.5,
+     0.41591
+    ]
+   },
    "tile": [
     320,
     440
