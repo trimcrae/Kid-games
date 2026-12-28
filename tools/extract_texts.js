@@ -3,7 +3,7 @@
    exact MP3 filename the runtime will ask for, into one JSON
    manifest on stdout:  [{ game, file, text }, ...]
 
-   build_audio.py reads this and renders each line with Piper.
+   Adventure uses the OpenAI story pipeline (--stories). Other lines use tools/build_audio.py.
    Run from the repo root:  node tools/extract_texts.js > manifest.json
 
    The runtime builds clip filenames from known tokens (never by
@@ -102,6 +102,7 @@ Object.keys(CP.T).forEach((tok) => {
   add("craepets", tok, CP.T[tok], fragment ? 0.12 : undefined);
 });
 
-process.stdout.write(JSON.stringify(out, null, 0));
-process.stderr.write("manifest: " + out.length + " clips across " +
-  [...new Set(out.map(o => o.game))].length + " games\n");
+const selected = process.argv.includes("--stories") ? out.filter(x => x.game === "adventure") : out.filter(x => x.game !== "adventure");
+process.stdout.write(JSON.stringify(selected));
+process.stderr.write("manifest: " + selected.length + " clips across " +
+  [...new Set(selected.map(o => o.game))].length + " games\n");

@@ -2552,7 +2552,7 @@
 
   /* -----------------------------------------------------------
      4. Narration — recorded clips with a browser-voice fallback
-     (warm Piper "lessac" voice, in audio/<storyId>-<page>.mp3),
+     (local AI readings, in audio/<storyId>-<page>.mp3),
      plus word-by-word highlighting timed to that voice so a new
      reader can follow along with their eyes while they listen.
      ----------------------------------------------------------- */
@@ -2682,7 +2682,7 @@
     clip.preload = "auto";
     currentClip = name;
     karaokeOn = !!karaoke;
-    const revision = CLIPS && CLIPS[name] && CLIPS[name].text;
+    const revision = CLIPS?.[name]?.revision || CLIPS?.[name]?.text;
     const failed = error => {
       if (!active()) return;
       if (error && (error.name === "NotAllowedError" || error.name === "AbortError")) {
@@ -2786,7 +2786,7 @@
   function endsSentence(t) { return ENDS_SENTENCE.test(String(t).replace(DECOR, "")); }
   function pausesAfter(t) { return PAUSE_MARK.test(String(t).replace(DECOR, "")); }
 
-  // the words grouped into sentences the same way build_audio.py splits them
+  // group words for recordings with separate sentence timings
   function sentenceGroups() {
     const groups = [];
     let g = [];

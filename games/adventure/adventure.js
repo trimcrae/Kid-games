@@ -192,7 +192,10 @@
   function narrate(storyId, nid, force) {
     if (!voiceAvailable) return;
     if (!force && !voiceOn) return;
-    if (window.Voice) Voice.play("audio/" + storyId + "-" + nid + ".mp3");
+    const name = storyId + "-" + nid;
+    const entry = window.ADVENTURE_NARRATION?.[name];
+    const version = entry?.revision ? "?v=" + entry.revision : "";
+    if (window.Voice) Voice.play("audio/" + name + ".mp3" + version);
   }
   function stopSpeak() { if (window.Voice) Voice.stop(); }
   function updateVoiceBtn() {
@@ -460,6 +463,8 @@
     }
 
     // Ellie's stories read each new page aloud.
+    document.getElementById("narrator-credit").hidden =
+      !window.ADVENTURE_NARRATION?.[current.id + "-" + nodeId]?.source;
     narrate(current.id, nodeId);
     try { textEl.focus({ preventScroll: true }); } catch (e) {}
   }

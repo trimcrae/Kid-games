@@ -2,7 +2,7 @@ name: Build game narration audio
 
 # Pre-renders the read-aloud lines for the games that speak — Craepets'
 # whole script (games/craepets/lines.js), Princess Dress-Up, Word Wizard,
-# Spelling Bee and the pre-reader Adventure stories — with Piper (neural
+# and Spelling Bee with Piper (neural
 # TTS) and commits the .mp3 clips back to the repo, plus Craepets'
 # audio/manifest.js so the page knows exactly which clips exist.
 #
@@ -10,7 +10,7 @@ name: Build game narration audio
 # model, which sandboxed dev environments often cannot. Runs automatically
 # when any spoken text changes, or by hand from the Actions tab. Clips
 # that already exist are kept; only missing ones are rendered.
-# (The Spooky Stories keep their own workflow: build-audio.yml.)
+# (Storybook and Adventure use OpenAI Sound and their own workflow: build-audio.yml.)
 
 on:
   workflow_dispatch:
@@ -23,8 +23,6 @@ on:
     paths:
       - "games/craepets/lines.js"
       - "games/word-wizard/word-wizard.js"
-      - "games/adventure/story-data.js"
-      - "games/adventure/stories-long.js"
       - "tools/extract_texts.js"
       - "tools/build_audio.py"
       - ".github/workflows/build-game-audio.yml"
@@ -65,7 +63,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add games/*/audio
+          git add games/{craepets,princess-dressup,word-wizard,spelling-bee}/audio
           if git diff --cached --quiet; then
             echo "No audio changes to commit."
           else

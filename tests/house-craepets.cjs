@@ -267,10 +267,13 @@ async function motionState(page,label){
     await page.keyboard.press('KeyE');await clickReal(page.locator('[data-choice="nest"]'));await page.locator('#activity-panel').waitFor({state:'visible'});
     await clickReal(f.locator('[data-do="wash"]'));await page.locator('#activity-panel').waitFor({state:'hidden'});
     const guided=await page.evaluate(()=>houseTest.state);assert.equal(guided.destination,'wash');assert(Math.abs(guided.position.x-walking.position.x)<.1,'Directions silently teleported the player');
-    const roamed=await page.evaluate(()=>houseTest.state.roamers);assert(roamed.some(r=>r.id==='ellie'),'Family pet did not join the house');// Companions live at their places (a bed, a rug, the veg bed…) doing something there.
-    // Only the family's own pets: Cory plays, so Ellie's is the one Craepet companion (no shopkeepers).
-    // The family's real cats, Bubba and Beebs (companions.mjs HOUSE_CATS), live there too.
-    assert.deepEqual(roamed.map(r=>r.id).filter(id=>!['bubba','beebs'].includes(id)),['ellie'],'Someone outside the family lives in the house: '+roamed.map(r=>r.id));
+    // Cory is playing. Ellie's is the only other adopted pet. The cats and
+    // Grandma's hosts have permanent routines independent of player saves.
+    const roamed=await page.evaluate(()=>houseTest.state.roamers);
+    const {HOUSE_CATS}=await import('../house-test/companions.mjs');
+    const {GRANDMA_RESIDENTS}=await import('../house-test/grandma-residents.mjs');
+    const permanent=[...HOUSE_CATS,...GRANDMA_RESIDENTS].map(r=>r.id);
+    assert.deepEqual(roamed.map(r=>r.id).sort(),['ellie',...permanent].sort(),'Unexpected or missing house companions');
     assert(roamed.every(r=>r.act&&r.mode),'Companions have no routine');
     await page.keyboard.press('KeyF');await clickReal(page.locator('[data-profile="ellie"]'));await page.waitForTimeout(1100);assert.equal((await page.evaluate(()=>houseTest.state)).pet,'Ellie Blossom');
     // Switching to someone with no pet offers adoption; leaving it without

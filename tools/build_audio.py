@@ -3,9 +3,8 @@
 
 Reads the manifest produced by extract_texts.js (a list of
 {game, file, text[, tail]}) and writes games/<game>/audio/<file>.mp3 using
-the warm Piper "lessac medium" voice — the same storyteller voice the
-Spooky Stories game uses — so every device sounds the same and nice,
-instead of the phone/tablet's robotic built-in voice.
+the Piper "lessac medium" voice for non-story lines. Story recordings
+are imported separately from OpenAI Sound.
 
 Setup, then run from the repo root:
 
@@ -13,7 +12,7 @@ Setup, then run from the repo root:
     node tools/extract_texts.js > manifest.json
     python3 tools/build_audio.py manifest.json          # add --force to rebuild
 
-How a clip is made (the same recipe as spooky-stories/audio/build_audio.py):
+How a game prompt is made:
 
   * Piper is fed ONE SENTENCE AT A TIME. Multi-sentence input can trip a
     bug where everything after the first sentence renders as loud white
@@ -52,7 +51,7 @@ VOICE = os.environ.get("PIPER_VOICE") or os.path.join(VOICE_DIR, "en-us-lessac-m
 VOICE_URL = ("https://github.com/rhasspy/piper/releases/download/"
              "v0.0.2/voice-en-us-lessac-medium.tar.gz")
 
-# Piper synthesis + MP3 settings, matched to spooky-stories/audio/build_audio.py
+# Piper synthesis + MP3 settings for game prompts
 LENGTH_SCALE = 1.12   # slightly slower, gentler pacing for kids
 NOISE_SCALE = 0.6     # calmer, less wobbly delivery
 DEFAULT_TAIL = 0.35   # seconds of trailing silence on a whole sentence
@@ -134,6 +133,8 @@ def main():
     manifest_path = args[0] if args else os.path.join(ROOT, "manifest.json")
     entries = json.load(open(manifest_path, encoding="utf-8"))
 
+    if any(e["game"] in ("adventure", "spooky-stories") for e in entries):
+        sys.exit("Use the OpenAI story importer for story recordings.")
     ensure_voice()
     from piper import PiperVoice, SynthesisConfig
     import imageio_ffmpeg

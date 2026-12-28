@@ -2,8 +2,8 @@
    Shared narration player for the McRae Family Arcade.
 
    Plays the PRE-RENDERED neural-voice clips that live in each
-   game's  audio/  folder (the warm Piper "lessac" storyteller
-   voice). Every game uses the same nice voice this way.
+   game's audio/ folder. Adventure uses OpenAI Sound readings.
+   Individual lesson prompts use the offline Piper voice.
 
    There is deliberately NO live / robotic speech fallback: if a
    clip is missing we simply stay quiet and the kids read the

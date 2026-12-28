@@ -1,27 +1,50 @@
-# Audio tools — pre-rendered narration
+# Audio tools
 
-Only **fully pre-written** game text gets a voice, and it's always the same
-warm neural "storyteller" voice (Piper `en_US-lessac-medium`) — never the
-phone/tablet's robotic built-in speech. Dynamic text (e.g. a Mad Lib filled
-with the kids' own words) gets **no** voice; the kids just read it.
+## Storybook and Adventure
 
-The clips live in each game's own `audio/` folder and are played by the shared
-player `assets/js/voice.js` (`Voice.play("audio/<clip>.mp3")`). If a clip is
-missing, the game stays silent — there is no robotic fallback.
+Generate the story readings in OpenAI Sound through the connected account.
+No application key or runtime service is needed. Keep the WAV and matching
+continuation privately. Only publish the page MP3s and manifests.
 
-## Which games have narration
+With Python 3, Node and ffmpeg installed, list missing or changed lines from
+the repository root.
+
+```sh
+python3 games/spooky-stories/audio/build_audio.py --plan
+```
+
+Group the returned `name` and `text` entries by story, keeping each game
+separate. Add `start` and `end` seconds to each row in a JSON array. Allow
+roughly 130 words per minute, a short lead-in, 1.25 seconds of quiet between
+pages and a final second for the voice to trail off. Send the timed text
+(without filenames) to Sound. Ask for an expressive, unhurried read to one
+child with distinct page pauses and a consistent close studio voice. Listen
+against the printed words. Adjust cue boundaries to fall in quiet gaps.
+Import each finished reading using the same timed array with filenames.
+
+```sh
+python3 games/spooky-stories/audio/build_audio.py --import-take reading.wav cues.json
+python3 games/spooky-stories/audio/build_audio.py --check
+node tests/storybook-library.cjs
+```
+
+The importer checks the script before writing, trims each page, normalizes
+loudness, measures speech intervals for word highlighting and gives each
+recording a content revision for offline caches. Verify page changes and
+replay in the browser. CI checks the committed readings. It never generates
+story audio. The original clips remain for stories without a full new reading.
+
+## Other game prompts
 
 | Game | Clips | What's spoken |
 |------|------:|---------------|
 | `princess-dressup` | 44 | "Can you find the letter/number X?", praise, etc. (Ellie, 3, is a pre-reader — this one matters most.) |
 | `word-wizard` | 49 | each spelling word + "You did it!" |
 | `spelling-bee` | 1 | "Pangram!" |
-| `spooky-stories` | — | has its **own** generator at `games/spooky-stories/audio/build_audio.py` |
-| `adventure` | 28 | only Ellie's pre-reader stories (rainbow, campout, pizza). The 6+/7+ epics for Cory & Jeannie stay silent — they'd be ~50 MB and those kids read. |
 | `mad-libs` | 0 | dynamic (kids' own words) — no voice by design |
 | `craepets` | ~800 | the whole script in `games/craepets/lines.js`: every question and lesson at the Tiny and Little levels, praise, the pet's chatter, the prize wheel, book facts, and every rival's lines (The Shade most of all). Numbers, letters and short fragments are stitched together at play time ("You have" + "9" + "berries, and you eat" + "3" + …), and `audio/manifest.js` (also generated) tells the page which clips exist so it never asks for a missing one. |
 
-## Regenerating the clips
+## Regenerating non-story clips
 
 Run from the repo root:
 
