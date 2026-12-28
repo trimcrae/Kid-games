@@ -11,7 +11,8 @@
    =========================================================== */
 export function createAmbience(biome) {
   let ctx = null, master = null, nodes = [], timers = [], muted = false, running = false, night = 0;
-  const kind = biome === "reef" ? "water" : (biome === "rainforest" ? "jungle" : (biome === "galapagos" || biome === "volcanic" || biome === "antarctic") ? "shore" : "open");
+  const forest = biome === "rainforest" || biome === "daintree";
+  const kind = biome === "reef" ? "water" : (forest ? "jungle" : (biome === "galapagos" || biome === "volcanic" || biome === "antarctic") ? "shore" : "open");
 
   function noiseBuffer(c, seconds, brown) {
     const b = c.createBuffer(1, c.sampleRate * seconds, c.sampleRate), d = b.getChannelData(0);
@@ -50,12 +51,13 @@ export function createAmbience(biome) {
         layer(ctx, true, "lowpass", 260, 0.7, 0.35, 0.07, 0.5);           // the deep hush
         every(700, 2600, () => { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) setTimeout(() => chirp(ctx, 700 + Math.random() * 900, 1400 + Math.random() * 800, 0.08, 0.05), i * 120); });
       } else {
-        const windy = biome === "arctic" || biome === "antarctic" || biome === "mountain" || biome === "desert";
+        const windy = biome === "arctic" || biome === "antarctic" || biome === "mountain" || biome === "desert" || biome === "outback";
         layer(ctx, false, "bandpass", windy ? 500 : 380, 0.6, windy ? 0.10 : 0.05, 0.05, 0.8);   // wind
         if (kind === "shore") layer(ctx, true, "lowpass", 600, 0.5, 0.25, 0.09, 0.9);          // surf swelling
-        if (biome === "rainforest") layer(ctx, false, "highpass", 5000, 0.5, 0.012, 0.3, 0.6);  // insects
-        if (biome === "yellowstone" || biome === "savanna" || biome === "rainforest" || biome === "mountain") {
-          const dense = biome === "rainforest";
+        if (forest) layer(ctx, false, "highpass", 5000, 0.5, 0.012, 0.3, 0.6);  // insects
+        if (biome === "daintree") layer(ctx, true, "lowpass", 1100, 0.55, 0.08, 0.07, 0.15);
+        if (biome === "outback" || biome === "yellowstone" || biome === "savanna" || forest || biome === "mountain") {
+          const dense = forest;
           every(dense ? 900 : 2500, dense ? 3500 : 9000, () => {
             if (night > 0.6) { for (let i = 0; i < 4; i++) setTimeout(() => chirp(ctx, 4200, 4400, 0.06, 0.02), i * 90); return; }   // crickets
             const base = 1800 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 4);

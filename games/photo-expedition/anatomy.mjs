@@ -149,19 +149,32 @@ export function fishBody(THREE,S) {
   return geo.scale(S.len,S.len,S.len);
 }
 
-export function morphoWing(THREE,side,len) {
+export function morphoWing(THREE,side,len,swallowtail=false) {
   const outline=new THREE.Shape();
   outline.moveTo(0,0);
-  outline.bezierCurveTo(.15,.29,.7,.74,.93,.57);
-  outline.bezierCurveTo(1.08,.42,.91,.02,.65,-.054);
-  outline.bezierCurveTo(.86,-.36,.46,-.6,.25,-.44);
-  outline.quadraticCurveTo(.09,-.34,0,0);
+  if (swallowtail) {
+    // Papilio ulysses has pointed forewings and a separate tapered tail
+    // on each scalloped hindwing. The black border follows the outline.
+    outline.bezierCurveTo(.25,.43,.7,.5,1,.59);
+    outline.quadraticCurveTo(.93,.18,.62,-.03);
+    outline.bezierCurveTo(.72,-.18,.64,-.22,.61,-.29);
+    outline.quadraticCurveTo(.59,-.36,.53,-.35);
+    outline.bezierCurveTo(.46,-.5,.52,-.65,.45,-.63);
+    outline.quadraticCurveTo(.415,-.48,.37,-.415);
+    outline.bezierCurveTo(.31,-.46,.26,-.445,.21,-.4);
+    outline.quadraticCurveTo(.08,-.4,0,0);
+  } else {
+    outline.bezierCurveTo(.15,.29,.7,.74,.93,.57);
+    outline.bezierCurveTo(1.08,.42,.91,.02,.65,-.054);
+    outline.bezierCurveTo(.86,-.36,.46,-.6,.25,-.44);
+    outline.quadraticCurveTo(.09,-.34,0,0);
+  }
   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
   const ctx=canvas.getContext('2d');
   ctx.setTransform(236,0,0,-184,0,134);
   const wash=ctx.createLinearGradient(0,0,.97,.23);
-  wash.addColorStop(0,'#20234e');wash.addColorStop(.41,'#179eff');
-  wash.addColorStop(.72,'#1e6bea');wash.addColorStop(1,'#233ca8');
+  wash.addColorStop(0,'#20234e');wash.addColorStop(.41,swallowtail?'#00cdff':'#179eff');
+  wash.addColorStop(.72,'#1e6bea');wash.addColorStop(1,swallowtail?'#060b22':'#233ca8');
   ctx.fillStyle=wash;ctx.fillRect(-.1,-.9,1.3,1.9);
   ctx.strokeStyle='#102c70';ctx.lineWidth=.009;
   for (let i=0;i<15;i++) {
@@ -171,9 +184,9 @@ export function morphoWing(THREE,side,len) {
   }
   const points=outline.getPoints(24);
   ctx.beginPath();for(const p of points)ctx.lineTo(p.x,p.y);
-  ctx.closePath();ctx.strokeStyle='#141728';ctx.lineWidth=.145;ctx.stroke();
+  ctx.closePath();ctx.strokeStyle='#141728';ctx.lineWidth=swallowtail ? .19 : .145;ctx.stroke();
   ctx.fillStyle='#ebe2c8';
-  for (let i=21;i<=35;i+=3) {
+  if(!swallowtail) for (let i=21;i<=35;i+=3) {
     const p=points[i];ctx.beginPath();ctx.arc(p.x*.96,p.y*.96,.014,0,Math.PI*2);ctx.fill();
   }
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;

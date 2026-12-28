@@ -2156,31 +2156,36 @@ const GAMES = {
     // pick Cory, land on the world map, tap the Serengeti pin
     await page.locator(".explorer-btn", { hasText: "Cory" }).click();
     await page.waitForSelector("#s-map.show");
-    // tap a spot on the map: scroll the (phone-width) map so it's on screen, then click fresh coordinates
-    const spot = async (lon, lat) => {
-      // the page scrolls smoothly, so bring the map into view first and measure once it has settled
-      await page.evaluate(([lon, lat]) => { const [x] = WorldMap.lonLatToXY(lon, lat); const c = document.getElementById("worldmap"); const sc = c.parentElement; sc.scrollLeft = Math.max(0, x - sc.clientWidth / 2); c.scrollIntoView({ block: "center", behavior: "instant" }); }, [lon, lat]);
-      await page.waitForTimeout(350);
-      const p = await page.evaluate(([lon, lat]) => { const [x, y] = WorldMap.lonLatToXY(lon, lat); const c = document.getElementById("worldmap"); const r = c.getBoundingClientRect(); return { x: r.left + x, y: r.top + y }; }, [lon, lat]);
-      await page.mouse.click(p.x, p.y); await page.waitForTimeout(200);
+    // Use the actual marker location. Nearby Australian pins are offset
+    // from their geographic coordinates so each has its own touch target.
+    const tapSite = async (id) => {
+      const [x, y] = await page.evaluate((id) => {
+        const map = document.getElementById("worldmap");
+        map.scrollIntoView({ behavior: "instant", block: "center" });
+        const site = WorldMap.siteById(id);
+        WorldMap.reveal(site);
+        const box = map.getBoundingClientRect();
+        const [x, y] = WorldMap.pinPosition(site);
+        return [box.left + x, box.top + y];
+      }, id);
+      await page.mouse.click(x, y);
     };
-    const tapSite = async (id) => { const st = await page.evaluate((id) => SITES.find((s) => s.id === id), id); await spot(st.lon, st.lat); };
     await tapSite("serengeti");
     await page.waitForSelector("#btn-brief");
     if (!/2°S 35°E/.test(await page.locator("#site-panel").textContent())) throw new Error("the Serengeti card does not show its coordinates");
 
-    // a locked site asks a map question; tapping the wrong continent is refused, the right one unlocks it
-    await page.evaluate(() => { PhotoExpedition.profile.stars.serengeti = { lion: 5, zebra: 5 }; });
-    await tapSite("amazon");
-    await page.waitForSelector("#btn-unlock");
-    await page.locator("#btn-unlock").click();
-    await page.waitForSelector("#map-question:not(.hidden)");
-    await spot(20, 5);     // Africa: wrong
-    if (!/❌/.test(await page.locator("#mq-feedback").textContent())) throw new Error("tapping the wrong continent was not refused");
-    await spot(-60, -10);  // South America: right
-    if (!/✅/.test(await page.locator("#mq-feedback").textContent())) throw new Error("tapping South America did not unlock the Amazon");
-    await page.waitForTimeout(1200);
-    if (!(await page.evaluate(() => PhotoExpedition.profile.unlocked.includes("amazon")))) throw new Error("the Amazon was not saved as unlocked");
+    // All pins and the keyboard/phone selector work on a zero-star profile.
+    const places = await page.evaluate(() => SITES.map(({id, name}) => ({id, name})));
+    for (const {id, name} of places) {
+      await page.locator("#destinations").selectOption(id);
+      if (await page.locator("#site-panel h2").textContent() !== name ||
+          !(await page.locator("#btn-brief").isVisible())) throw new Error("Unavailable destination " + id);
+    }
+    for (const id of ["outback", "daintree", "reef", "amazon"]) {
+      await tapSite(id);
+      if (await page.locator("#destinations").inputValue() !== id) throw new Error("Incorrect map pin " + id);
+    }
+    if (await page.locator("#total-stars").textContent() !== "0") throw new Error("Travel should be free");
 
     // the field guide lists every assignment with a fact
     await tapSite("serengeti");
@@ -2247,7 +2252,7 @@ const GAMES = {
     await page.waitForTimeout(600);
     const cover = await page.evaluate(() => document.getElementById("cover-save").href.length);
     if (cover < 5000) throw new Error("the magazine cover was not drawn");
-    return `7 continents; unlock question works; shot a ${aimed} (${title.trim()}, ${stars}★); treasure dug; album + cover work`;
+    return `7 continents; all destinations available immediately; shot a ${aimed} (${title.trim()}, ${stars}★); treasure dug; album + cover work`;
   },
 
   async "The Post Office"(page, g, d) {

@@ -17,6 +17,7 @@
 
 import { taperedCurve, blade, mergeForms } from './forms.mjs';
 import { barkMaterial, foliageMaterial, leafCloud, broadleafTree, pineTree } from './vegetation.mjs?v=20261001-visuals';
+import { outback, daintree, uluru, falls, addScrub, addRainforest } from './australia.mjs?v=1';
 
 export const SIZE = 480;          // metres across
 export const GRID = 8;            // squares per side
@@ -59,6 +60,7 @@ function makeNoise(seed) {
 /* Every biome answers: how high is the ground at (x, z)? what colour is it?
    where is the water? what grows? Heights in metres, x/z in −240…240.  */
 const BIOMES = {
+  outback, daintree,
   savanna: {
     seed: 11, water: 0.6, amp: 7, fog: 0.0016,
     colours: { grass: [0.78, 0.66, 0.34], dry: [0.62, 0.5, 0.25], dirt: [0.5, 0.36, 0.2], rock: [0.45, 0.42, 0.38] },
@@ -101,7 +103,8 @@ const BIOMES = {
     trees: [{ type: "kapok", count: 170 }, { type: "palm", count: 120 }, { type: "fern", count: 500 }, { type: "rock", count: 20 }],
     grass: 4000, grassColour: [0.25, 0.45, 0.15], sky: "humid",
     landmarks: [{ subject: "temple", x: 142, z: 172 }],
-    spawn: { player: [-120, 150] }
+    spawn: { player: [-120, 150] },
+    clear: (x, z) => Math.hypot(x - 148, z - 184) < 5 // Keep the temple steps accessible.
   },
   reef: {
     seed: 37, water: 30, amp: 6, fog: 0.011, underwater: true,
@@ -481,7 +484,8 @@ export function buildWorld(THREE, site, quality) {
   /* ---- vegetation, rocks & scatter ---- */
   const scatter = makeScatterLibrary(THREE, B, site);
   const placed = [];
-  function canPlace(x, z, r, tries) {
+  function canPlace(x, z, r, type) {
+    if (B.clear?.(x,z,type)) return false;
     if (Math.abs(x) > SIZE / 2 - 4 || Math.abs(z) > SIZE / 2 - 4) return false;
     const h = heightAt(x, z);
     if (!B.underwater && h < waterLevel + 0.4) return false;
@@ -500,7 +504,9 @@ export function buildWorld(THREE, site, quality) {
     group.add(obj.mesh);
     const lm = { subject: L.subject, pos: new THREE.Vector3(L.x, y + (obj.centreY || obj.radius * 0.5), L.z), radius: obj.radius, height: obj.height || obj.radius, mesh: obj.mesh, active: obj.active };
     landmarks.push(lm);
-    if (obj.collide !== false && L.subject !== "everest") colliders.push({ x: L.x, z: L.z, r: obj.collide || obj.radius * 0.7 });
+    if (obj.footprint) {
+      for(const {x,z,r} of obj.footprint) colliders.push({x:L.x+x, z:L.z+z, r});
+    } else if (obj.collide !== false && L.subject !== "everest") colliders.push({ x: L.x, z: L.z, r: obj.collide || obj.radius * 0.7 });
     if (obj.update) updaters.push(obj.update);
   }
   for (const T of B.trees) {
@@ -508,6 +514,7 @@ export function buildWorld(THREE, site, quality) {
     const count = Math.round(T.count * q);
     for (const part of lib.parts) if(part.mat.userData.wind) updaters.push((dt,t)=>{part.mat.userData.wind.value=t});
     const m = new THREE.Matrix4(), pos = new THREE.Vector3(), rot = new THREE.Euler(), scl = new THREE.Vector3(), quat = new THREE.Quaternion();
+    const nearLimit = site.biome==='daintree' ? 63 : 100;
     // Spatial batches let both the camera and shadow camera skip trees behind
     // them. One world-sized instance batch kept drawing the entire forest.
     const batches = new Map();
@@ -515,11 +522,13 @@ export function buildWorld(THREE, site, quality) {
     while (n < count && tries < count * 30) {
       tries++;
       let x, z;
-      if (T.near) { const a = N.rnd() * Math.PI * 2, r = Math.sqrt(N.rnd()) * T.near[2]; x = T.near[0] + Math.cos(a) * r; z = T.near[1] + Math.sin(a) * r; }
+      const fixed = T.fixed?.[tries-1];
+      if (fixed) [x,z] = fixed;
+      else if (T.near) { const a = N.rnd() * Math.PI * 2, r = Math.sqrt(N.rnd()) * T.near[2]; x = T.near[0] + Math.cos(a) * r; z = T.near[1] + Math.sin(a) * r; }
       else { x = (N.rnd() - 0.5) * SIZE * 0.96; z = (N.rnd() - 0.5) * SIZE * 0.96; }
-      if (lib.where && !lib.where(x, z, heightAt(x, z), slopeAt(x, z), N)) continue;
-      if (!canPlace(x, z, lib.spacing, tries)) continue;
-      const s = lib.scale[0] + N.rnd() * (lib.scale[1] - lib.scale[0]);
+      if (!fixed && lib.where && !lib.where(x, z, heightAt(x, z), slopeAt(x, z), N)) continue;
+      if (!fixed && !canPlace(x, z, lib.spacing, T.type)) continue;
+      const s = fixed ? fixed[2] : lib.scale[0] + N.rnd() * (lib.scale[1] - lib.scale[0]);
       const h = heightAt(x, z);
       const y = B.underwater ? h : h - 0.15;
       rot.set(0, N.rnd() * Math.PI * 2, 0); quat.setFromEuler(rot); pos.set(x, y, z); scl.set(s, s, s);
@@ -545,7 +554,7 @@ export function buildWorld(THREE, site, quality) {
         updaters.push((dt,t,env,p)=>{
           if(!p||t-last<.35)return;last=t;
           let nearCount=0,farCount=0;
-          for(const matrix of matrices){const e=matrix.elements,near=Math.hypot(e[12]-p.x,e[14]-p.z)<100;meshes[near?0:1].setMatrixAt(near?nearCount++:farCount++,matrix)}
+          for(const matrix of matrices){const e=matrix.elements,near=Math.hypot(e[12]-p.x,e[14]-p.z)<nearLimit;meshes[near?0:1].setMatrixAt(near?nearCount++:farCount++,matrix)}
           meshes[0].count=nearCount;meshes[1].count=farCount;
           for(const im of meshes)im.instanceMatrix.needsUpdate=true;
         });
@@ -568,7 +577,7 @@ export function buildWorld(THREE, site, quality) {
         transformed.x+=sin(expeditionWind*1.6+phase)*uv.y*uv.y*.12;`);
     };
     updaters.push((dt,t)=>{wind.value=t});
-    const grassH=site.biome==='savanna'?1.15:.85;
+    const grassH=B.bladeHeight || (site.biome==='savanna'?1.15:.85);
     const g1 = new THREE.PlaneGeometry(1.1, grassH); g1.translate(0, grassH*.5, 0);
     const g2 = g1.clone(); g2.rotateY(Math.PI / 2);
     const im1 = new THREE.InstancedMesh(g1, gmat, count), im2 = new THREE.InstancedMesh(g2, gmat, count);
@@ -640,7 +649,11 @@ export function buildWorld(THREE, site, quality) {
     hemi.intensity = (B.underwater ? 1.6 : .95 + .72 * above) * (1 - env.night * 0.86) + 0.12;
     scene.fog.color.copy(B.underwater ? skyCol.horizon : skyCol.horizon);
     sky.set(sd, skyCol, env.night, day);
-    if (water) water.material.color.copy(skyCol.horizon).multiplyScalar(0.5).add(tmpC.set(0x123a55).multiplyScalar(0.5));
+    if (water) {
+      const river = site.biome==='daintree';
+      water.material.color.copy(skyCol.horizon).multiplyScalar(river ? .09 : .5)
+        .add(tmpC.set(river ? 0x167969 : 0x123a55).multiplyScalar(river ? .91 : .5));
+    }
     if (particles && particles.setNight) particles.setNight(env.night);
   }
 
@@ -665,7 +678,8 @@ function skyColours(B, above, night) {
   const c = (r, g, b) => ({ r, g, b });
   const k = B.sky;
   let zen, hor, grd;
-  if (k === "cold") { zen = c(0.35, 0.55, 0.85); hor = c(0.78, 0.86, 0.95); grd = c(0.75, 0.78, 0.82); }
+  if (k === "outback") { zen=c(.14,.45,.81);hor=c(.98,.805,.63);grd=c(.825,.41,.205); }
+  else if (k === "cold") { zen = c(0.35, 0.55, 0.85); hor = c(0.78, 0.86, 0.95); grd = c(0.75, 0.78, 0.82); }
   else if (k === "humid") { zen = c(0.45, 0.62, 0.85); hor = c(0.82, 0.86, 0.85); grd = c(0.25, 0.32, 0.18); }
   else if (k === "sea") { zen = c(0.05, 0.3, 0.55); hor = c(0.1, 0.42, 0.62); grd = c(0.1, 0.35, 0.5); }
   else if (k === "clear") { zen = c(0.28, 0.5, 0.9); hor = c(0.78, 0.86, 0.95); grd = c(0.4, 0.42, 0.28); }
@@ -697,7 +711,7 @@ function buildSky(THREE, B) {
     zenith: { value: new THREE.Color(0.3, 0.5, 0.9) },
     horizon: { value: new THREE.Color(0.9, 0.85, 0.7) },
     night: { value: 0 }, time: { value: 0 }, aurora: { value: B.aurora ? 1 : 0 }, underwater: { value: B.underwater ? 1 : 0 },
-    cloudCover: { value: B.sky==='humid'?.57:B.sky==='clear'?.28:.43 }
+    cloudCover: { value: B.sky === 'outback' ? .26 : B.sky === 'humid' ? .57 : B.sky === 'clear' ? .28 : .43 }
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -801,7 +815,7 @@ function dotTexture(THREE) {
 
 function buildParticles(THREE, B, site) {
   let kind = null;
-  if (B.underwater) kind = "bubbles"; else if (site.biome === "arctic" || site.biome === "antarctic" || site.biome === "mountain") kind = "snow"; else if (site.biome === "rainforest") kind = "fireflies";
+  if (B.underwater) kind = "bubbles"; else if (site.biome === "arctic" || site.biome === "antarctic" || site.biome === "mountain") kind = "snow"; else if (B.sky === "humid") kind = "fireflies";
   if (!kind) return null;
   const n = kind === "snow" ? 900 : 260;
   const geo = new THREE.BufferGeometry();
@@ -863,6 +877,7 @@ function makeScatterLibrary(THREE, B, site) {
     const col = B.colours.rock;
     lib.rock = { parts: [{ geo: g, mat: mineralMaterial(THREE, new THREE.Color(col[0], col[1], col[2]), 112) }], scale: [0.4, 2.6], spacing: 3, collide: 0.9 };
   }
+  if(site.biome==="outback") return addScrub(THREE,lib,makeNoise(B.seed+8));
   // ice chunk
   {
     const g = bumpy(THREE, new THREE.DodecahedronGeometry(1.4, 1), 0.3, 13); g.scale(1.4, 0.7, 1); g.translate(0, 0.4, 0);
@@ -906,6 +921,8 @@ function makeScatterLibrary(THREE, B, site) {
     parts.push({ geo, mat: std({ color: 0x65a246, vertexColors:true, side: THREE.DoubleSide }), shadow: false });
     lib.fern = { parts, scale: [0.6, 1.6], spacing: 1.5 };
   }
+  if (site.biome==="daintree") addRainforest(THREE,lib);
+  if (B.sky==="humid") return lib;
   // Galápagos prickly pear: joined, flattened pads instead of two open tubes.
   {
     const pads=[];
@@ -1007,6 +1024,12 @@ function buildLandmark(THREE, id, site, N) {
     batch(brass,0xe1b55d).position.set(x,y,z);
   }
 
+  if (id === "uluru") {
+    const stone = mineralMaterial(THREE,0xffffff,73);
+    stone.flatShading=false;
+    return uluru(THREE,N,stone);
+  }
+  if (id === "falls") return falls(THREE,N,mineralMaterial(THREE,0xffffff,124),dotTexture(THREE));
   if (id === "baobab") {
     const trunk = bumpy(THREE, new THREE.CylinderGeometry(2.2, 4.2, 16, 12, 6), 0.06, 5); trunk.translate(0, 8, 0);
     const wood=[trunk],crowns=[];

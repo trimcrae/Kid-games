@@ -94,7 +94,7 @@ async function check() {
     await page.tap('#dress');
     await page.tap('#step');
     await page.tap('#wild');
-    assert.equal(await page.locator('#names option').count(), 35);
+    assert.equal(await page.locator('#names option').count(), 43);
     await page.tap('#next');
     assert.equal(await page.locator('#names').inputValue(), 'elephant');
     await page.tap('#prev');
@@ -175,6 +175,13 @@ async function check() {
       await page.tap('a[href="#compare"]');
     }
     console.log('PASS', engine, 'giraffe and zebra links, close-up, feeding and reset');
+    for (const id of ['kangaroo', 'emu', 'dingo', 'galah', 'cassowary', 'kookaburra', 'treefrog', 'ulysses']) {
+      await page.evaluate((id) => { location.hash = id; }, id);
+      await page.waitForFunction((id) => document.querySelector('#names').value === id, id);
+      await page.tap('#step');
+      assert.equal(await page.getAttribute('#wild', 'aria-pressed'), 'true');
+    }
+    console.log('PASS', engine, 'Australian field guide links and animation step');
     await page.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {

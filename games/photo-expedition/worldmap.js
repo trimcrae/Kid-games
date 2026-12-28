@@ -9,12 +9,11 @@
 
    The map is built once into an off-screen "atlas" (ocean, land
    tinted by climate, hill shading, graticule and labels); pins,
-   routes, the pulsing current site and question highlights are
-   drawn on top every frame.
+   routes, and the pulsing current site are drawn on top every frame.
 
-     WorldMap.init(canvas, { onPick(site), onTap(lon, lat) })
-     WorldMap.setState({ unlocked:Set, stars:{id:n}, done:Set,
-                         current:id, route:[ids], question:{...} })
+     WorldMap.init(canvas, { onPick(site) })
+     WorldMap.setState({ stars:{id:n}, done:Set,
+                         current:id, route:[ids] })
      WorldMap.lonLatToXY(lon, lat) / xyToLonLat(x, y)
      WorldMap.distanceKm(a, b)
    =========================================================== */
@@ -23,7 +22,7 @@ const WorldMap = (function () {
 
   let canvas, ctx, atlas = null, atlasW = 0, atlasH = 0, dpr = 1;
   let W = 0, H = 0;            // css pixels
-  let state = { unlocked: new Set(), stars: {}, done: new Set(), current: null, route: [], question: null, hover: null };
+  let state = { stars: {}, done: new Set(), current: null, route: [] };
   let opts = {};
   let raf = 0, active = false, t0 = performance.now();
   let rings = null;            // decoded [[lon,lat],...] rings
@@ -218,21 +217,6 @@ const WorldMap = (function () {
     if (atlas) ctx.drawImage(atlas, 0, 0, W, H);
     const now = (performance.now() - t0) / 1000;
 
-    // question mode: highlight a 10° grid to tap
-    const q = state.question;
-    if (q && q.type === "coord") {
-      ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 1;
-      for (let lon = -180; lon <= 180; lon += 10) { const [x] = lonLatToXY(lon, 0); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-      for (let lat = -90; lat <= 90; lat += 10) { const [, y] = lonLatToXY(0, lat); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      if (state.hover) {
-        const [lon, lat] = state.hover;
-        const cl = Math.floor(lon / 10) * 10, ct = Math.ceil(lat / 10) * 10;
-        const [x0, y0] = lonLatToXY(cl, ct), [x1, y1] = lonLatToXY(cl + 10, ct - 10);
-        ctx.fillStyle = "rgba(255,209,102,0.35)"; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-        ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-      }
-    }
-
     // travel route between the sites in the order they were visited
     const route = state.route || [];
     if (route.length > 1) {
@@ -253,15 +237,23 @@ const WorldMap = (function () {
       ctx.stroke(); ctx.restore();
     }
 
-    // pins
+    // Daintree and the reef are less than ten pixels apart at phone scale.
+    // Leave the geographic dots and route in place and fan out their pins.
+    for (const site of SITES) {
+      if (!markers[site.id]) continue;
+      const [x, y] = lonLatToXY(site.lon, site.lat);
+      const [px, py] = pinPosition(site);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(px, py);
+      ctx.lineWidth = 3; ctx.strokeStyle = "#173534"; ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#fffdf0"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 2 * Math.PI);
+      ctx.fillStyle = "#fffdf0"; ctx.fill();
+    }
     for (const s of SITES) {
-      const [x, y] = lonLatToXY(s.lon, s.lat);
-      const unlocked = state.unlocked.has(s.id);
+      const [x, y] = pinPosition(s);
       const done = state.done.has(s.id);
       const stars = state.stars[s.id] || 0;
       const cur = state.current === s.id;
-      const hidden = q && q.hideSite === s.id;
-      if (hidden) continue;
       if (cur) {
         const pulse = 1 + 0.25 * Math.sin(now * 4);
         ctx.beginPath(); ctx.arc(x, y, PIN_R * 1.5 * pulse, 0, Math.PI * 2);
@@ -270,20 +262,21 @@ const WorldMap = (function () {
       // shadow + pin body
       ctx.beginPath(); ctx.arc(x + 1.5, y + 3, PIN_R, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fill();
       ctx.beginPath(); ctx.arc(x, y, PIN_R, 0, Math.PI * 2);
-      ctx.fillStyle = unlocked ? (done ? "#ffd166" : "#ffffff") : "#8b8f96"; ctx.fill();
-      ctx.strokeStyle = unlocked ? s.color : "#5c6067"; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = (unlocked ? 20 : 16) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = done ? "#ffd166" : "#ffffff"; ctx.fill();
+      ctx.strokeStyle = s.color; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = "20px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillStyle = "#000";
-      ctx.fillText(unlocked ? s.emoji : "🔒", x, y + 1);
+      ctx.fillText(s.emoji, x, y + 1);
       // label + stars
       ctx.font = "bold 12px " + getComputedStyle(document.body).fontFamily;
-      const label = s.name.replace(/^The /, "");
+      const label = markers[s.id]?.label || s.name.replace(/^The /, "");
       const tw = ctx.measureText(label).width + 12;
-      const ly = s.lat < -70 ? y - PIN_R - 12 : y + PIN_R + 12;   // Antarctica's label goes above its pin
-      ctx.fillStyle = "rgba(20,24,30,0.78)";
-      roundRect(ctx, x - tw / 2, ly - 9, tw, 18, 9); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.fillText(label, x, ly);
-      if (unlocked && stars) {
+      const ly = y + (s.lat < -70 || markers[s.id]?.above ? -30 : 30);
+      const lx = Math.max(4 + tw / 2, Math.min(W - 4 - tw / 2, x));
+      ctx.fillStyle = "rgba(20,24,30,0.82)";
+      roundRect(ctx, lx - tw / 2, ly - 9, tw, 18, 9); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(label, lx, ly);
+      if (stars) {
         ctx.font = "11px system-ui, sans-serif";
         ctx.fillStyle = "#ffd166";
         const st = "★" + stars;
@@ -306,29 +299,44 @@ const WorldMap = (function () {
     const p = e.touches ? e.touches[0] : e;
     return [((p.clientX - r.left) / r.width) * W, ((p.clientY - r.top) / r.height) * H];
   }
+  const markers = {
+    daintree: { dx: -3, dy: -34, label: "Daintree", above: true },
+    reef: { dx: 31, dy: 7, label: "Barrier Reef" },
+    outback: { dx: -27, dy: 26, label: "Outback" }
+  };
+  function pinPosition(site) {
+    const [x, y] = lonLatToXY(site.lon, site.lat);
+    const marker = markers[site.id];
+    return marker ? [x + marker.dx, y + marker.dy] : [x, y];
+  }
+  function reveal(site) {
+    const [x] = pinPosition(site);
+    const scroller = canvas.parentElement;
+    if (x < scroller.scrollLeft + 75 || x > scroller.scrollLeft + scroller.clientWidth - 75)
+      scroller.scrollLeft = x - scroller.clientWidth / 2;
+  }
   function pinAt(x, y) {
     let best = null, bd = 1e9;
     for (const s of SITES) {
-      const [px, py] = lonLatToXY(s.lon, s.lat);
-      const d = Math.hypot(px - x, py - y);
+      const [px, py] = pinPosition(s);
+      let d = Math.hypot(px - x, py - y);
+      if (markers[s.id]) {
+        const [gx, gy] = lonLatToXY(s.lon, s.lat);
+        const exact = Math.hypot(gx - x, gy - y);
+        if (exact <= 7) d = Math.min(d, exact);
+      }
       if (d < PIN_R + 6 && d < bd) { bd = d; best = s; }
     }
     return best;
   }
   function onClick(e) {
     const [x, y] = pointer(e);
-    if (state.question) {
-      const [lon, lat] = xyToLonLat(x, y);
-      opts.onTap && opts.onTap(lon, lat);
-      return;
-    }
     const s = pinAt(x, y);
     if (s) opts.onPick && opts.onPick(s);
   }
   function onMove(e) {
     const [x, y] = pointer(e);
-    state.hover = xyToLonLat(x, y);
-    canvas.style.cursor = (state.question || pinAt(x, y)) ? "pointer" : "default";
+    canvas.style.cursor = pinAt(x, y) ? "pointer" : "default";
   }
 
   function resize() {
@@ -346,10 +354,6 @@ const WorldMap = (function () {
     const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(h));
-  }
-  function continentAt(lon, lat) {
-    for (const b of CONTINENT_BOXES) if (lon >= b[1] && lon <= b[2] && lat >= b[3] && lat <= b[4]) return b[0];
-    return null;
   }
   function fmtCoord(lat, lon) {
     return Math.abs(lat).toFixed(0) + "°" + (lat < 0 ? "S" : "N") + " " + Math.abs(lon).toFixed(0) + "°" + (lon < 0 ? "W" : "E");
@@ -374,5 +378,5 @@ const WorldMap = (function () {
     if (active && !document.hidden) { refresh(); draw(); }
   }
 
-  return { init, setState, setActive, refresh, lonLatToXY, xyToLonLat, distanceKm, continentAt, fmtCoord, siteById };
+  return { init, setState, setActive, refresh, lonLatToXY, xyToLonLat, distanceKm, reveal, pinPosition, fmtCoord, siteById };
 })();

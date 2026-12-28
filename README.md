@@ -39,16 +39,16 @@ no logins.
 
 > **📸 Photo Expedition** is Cory's dream job: explorer and wildlife
 > photographer. A real world map (Natural Earth coastlines, a latitude and
-> longitude grid you can actually read) with nine expeditions, one on every
-> continent; each is a walk-around 3D world built entirely from code with
+> longitude grid you can actually read) gives every explorer immediate access
+> to 11 expeditions across all seven continents. Australian destinations include
+> the Outback, Daintree Rainforest and Great Barrier Reef. Each is a 3D world built with
 > three.js (vendored in `assets/vendor/three/`) — terrain, trees, water, sky,
-> a day that turns golden and then dark, and animals put together from
-> spheres and cylinders that graze, flock, fly, swim and run away if you're
-> clumsy. You raise the camera, zoom 24–300 mm and every shot is scored the
+> a day that turns golden and then dark, and animated animals that
+> graze, flock, fly, swim and flee. You raise the camera, zoom 24–300 mm and every shot is scored the
 > way a photo editor would (size in the frame, rule of thirds, eye contact,
 > light direction, holding still). A grid minimap, a compass in degrees and a
 > buried treasure per expedition teach map reading; the field guide shows
-> **real, free-licensed Featured photographs from Wikimedia Commons** with a
+> **real, free-licensed photographs from Wikimedia Commons** with a
 > true fact for every animal — those are fetched by
 > `.github/workflows/fetch-expedition-photos.yml` (see `tools/fetch-expedition-photos.mjs`
 > and `games/photo-expedition/photos-manifest.json`) and committed back with

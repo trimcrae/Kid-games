@@ -6,11 +6,10 @@
    demand from expedition.mjs) → the album and the magazine cover.
 
    Saves per explorer in localStorage:
-     unlocked   which expeditions are open
      stars      { siteId: { subjectId: bestStars } }
      treasures  [siteId…]
      route      the order the sites were visited (drawn on the map)
-     photos     up to 48 shots, newest first, as small JPEG data URLs
+     photos     up to 40 shots, newest first, as small JPEG data URLs
    =========================================================== */
 (function () {
   "use strict";
@@ -20,7 +19,7 @@
 
   let save = load();
   let explorer = null, tier = null, prof = null;       // current explorer & their profile
-  let currentSite = null, expedition = null, question = null;
+  let currentSite = null, expedition = null;
 
   /* ---------------- saving ---------------- */
   function load() {
@@ -35,7 +34,7 @@
     }
   }
   function profile(id) {
-    if (!save.explorers[id]) save.explorers[id] = { unlocked: ["serengeti"], stars: {}, treasures: [], route: [], photos: [], visits: {} };
+    if (!save.explorers[id]) save.explorers[id] = { stars: {}, treasures: [], route: [], photos: [], visits: {} };
     const p = save.explorers[id];
     p.visits = p.visits || {};
     return p;
@@ -46,9 +45,8 @@
   const WHENS = ["dawn", "day", "dusk"];
   function todayKey() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
   function dailyAssignment() {
-    const open = SITES.filter(isUnlocked); if (!open.length) return null;
     let h = 0; for (const c of todayKey() + explorer.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    const site = open[h % open.length]; const subs = site.subjects.filter((id) => SUBJECTS[id].kind !== "moment");
+    const site = SITES[h % SITES.length]; const subs = site.subjects.filter((id) => SUBJECTS[id].kind !== "moment");
     // Keep the unsigned date hash unsigned, so array indices cannot go negative.
     const id = subs[(h >>> 3) % subs.length]; const sub = SUBJECTS[id];
     const when = sub.when === "any" || sub.when === "day" ? WHENS[(h >>> 7) % WHENS.length] : sub.when;
@@ -58,7 +56,7 @@
   function renderDaily() {
     const d = dailyAssignment(); const el = $("daily"); if (!d) { el.classList.add("hidden"); return; }
     el.classList.remove("hidden");
-    el.innerHTML = `📌 <b>Today's assignment:</b> photograph a ${d.sub.emoji} <b>${d.sub.name}</b> ${whenWord(d.when)} in ${d.site.name} — <b>+3 ★</b>${d.done ? ' <span class="okay">✅ done!</span>' : ""}`;
+    el.innerHTML = `📌 <b>Today's assignment:</b> photograph ${d.sub.emoji} <b>${d.sub.name}</b> ${whenWord(d.when)} · ${d.site.name} — <b>+3 ★</b>${d.done ? ' <span class="okay">✅ done!</span>' : ""}`;
   }
   function checkDaily(photo) {
     const d = dailyAssignment(); if (!d || d.done || !photo.subject) return false;
@@ -69,7 +67,6 @@
   function siteDone(site) { return site.subjects.every((id) => ((prof.stars[site.id] || {})[id] || 0) >= tier.passStars) && prof.treasures.includes(site.id); }
   function kmFlown() { let km = 0; for (let i = 1; i < prof.route.length; i++) { const a = WorldMap.siteById(prof.route[i - 1]), b = WorldMap.siteById(prof.route[i]); if (a && b) km += WorldMap.distanceKm(a, b); } return km; }
   function rankFor(stars) { let r = RANKS[0]; for (const x of RANKS) if (stars >= x[0]) r = x; return r; }
-  function isUnlocked(site) { return !tier.gates || prof.unlocked.includes(site.id); }
 
   /* ---------------- screens ---------------- */
   function show(id) {
@@ -84,7 +81,7 @@
     const grid = $("explorer-picker"); grid.innerHTML = "";
     for (const e of EXPLORERS) {
       const p = save.explorers[e.id];
-      const stars = p ? SITES.reduce((a, s) => a + Object.values(p.stars[s.id] || {}).reduce((x, y) => x + y, 0) + (p.treasures.includes(s.id) ? 3 : 0), 0) : 0;
+      const stars = p ? SITES.reduce((a, s) => a + Object.values(p.stars[s.id] || {}).reduce((x, y) => x + y, 0) + (p.treasures.includes(s.id) ? 3 : 0), p.bonus || 0) : 0;
       const b = document.createElement("button");
       b.className = "explorer-btn";
       b.innerHTML = `<span class="e">${e.emoji}</span><span class="n">${e.name}</span><span class="t">${TIERS[e.tier].name}</span><span class="s">${p ? "★ " + stars + " · " + rankFor(stars)[1] : "New explorer"}</span>`;
@@ -96,15 +93,41 @@
     explorer = e; tier = TIERS[e.tier]; prof = profile(e.id);
     save.last = e.id; persist();
     $("who-name").textContent = e.name;
+    currentSite = null;
+    $("site-panel").classList.add("hidden");
     show("s-map");
+    // An expedition link works for both a returning player and a first visit.
+    if (linkedSite) {
+      openBrief(linkedSite);
+      linkedSite = null;
+    }
   }
 
   /* ---------------- the world map ---------------- */
-  WorldMap.init($("worldmap"), { onPick: openSite, onTap: answerTap });
+  WorldMap.init($("worldmap"), { onPick: openSite });
+  let linkedSite = SITES.find(s => s.id === location.hash.slice(1));
+  const destinations = $("destinations");
+  for (const site of SITES) {
+    const option = document.createElement("option");
+    option.value = site.id;
+    option.textContent = site.emoji + "  " + site.name.replace(/^The /, "");
+    destinations.appendChild(option);
+  }
+  destinations.addEventListener("change", () => {
+    const site = WorldMap.siteById(destinations.value);
+    if (site) openSite(site);
+  });
+  window.addEventListener("hashchange", () => {
+    const site = WorldMap.siteById(location.hash.slice(1));
+    if (!site || expedition) return;
+    if (prof && !$("s-start").classList.contains("show")) openBrief(site);
+    else linkedSite = site;
+  });
   function refreshMapState() {
     const stars = {}; for (const s of SITES) stars[s.id] = siteStars(s.id);
     const done = new Set(SITES.filter(siteDone).map((s) => s.id));
-    WorldMap.setState({ unlocked: new Set(tier.gates ? prof.unlocked : SITES.map((s) => s.id)), stars, done, current: currentSite ? currentSite.id : null, route: prof.route, question });
+    destinations.value = currentSite?.id || "";
+    WorldMap.setState({ stars, done, current: currentSite?.id, route: prof.route });
     const total = totalStars(); const r = rankFor(total);
     $("rank-emoji").textContent = r[2]; $("rank-name").textContent = r[1]; $("total-stars").textContent = total;
     const km = kmFlown();
@@ -114,74 +137,29 @@
   }
   function fmtKm(km) { return Math.round(km).toLocaleString("en-US") + " km (" + Math.round(km * 0.621).toLocaleString("en-US") + " miles)"; }
   function openSite(site) {
-    if (question) return;
     currentSite = site;
     const panel = $("site-panel");
-    const unlocked = isUnlocked(site);
+    panel.classList.remove("hidden");
     const stars = siteStars(site.id);
     const from = prof.route.length ? WorldMap.siteById(prof.route[prof.route.length - 1]) : null;
     const dist = from && from.id !== site.id ? WorldMap.distanceKm(from, site) : null;
     const chips = site.subjects.map((id) => { const s = SUBJECTS[id]; const b = (prof.stars[site.id] || {})[id] || 0; return `<span class="chip ${b >= tier.passStars ? "done" : ""}">${s.emoji} ${s.name}${b ? ` <span class="st">${"★".repeat(b)}</span>` : ""}</span>`; }).join("") +
       `<span class="chip ${prof.treasures.includes(site.id) ? "done" : ""}">${site.treasure.emoji} ${site.treasure.name}</span>`;
-    let gate = "";
-    if (!unlocked) {
-      const need = site.gate.stars, have = totalStars();
-      gate = `<div class="locked">🔒 <b>Locked.</b> ${have >= need ? "You have enough stars! Answer a map question to unlock it." : `Earn <b>${need - have}</b> more ★ on the expeditions you've unlocked (you have ${have} of ${need}).`}</div>`;
-    }
     panel.innerHTML = `
       <div class="site-head"><span class="big">${site.emoji}</span><div><h2>${site.name}</h2><div class="place">${site.flag} ${site.place}</div></div></div>
       <div><span class="coords">${WorldMap.fmtCoord(site.lat, site.lon)}</span><span class="coords">${CONTINENTS[site.continent].name}</span>${dist != null ? `<span class="coords">✈️ from ${from.name.replace(/^The /, "")}: ${fmtKm(dist)} · about ${Math.max(1, Math.round(dist / 850))} h flying</span>` : ""}</div>
       <p>${site.intro}</p>
       <div class="site-facts"><span>★ ${stars} earned here</span><span>${site.subjects.length} photo assignments</span><span>${site.treasure.emoji} 1 treasure</span></div>
       <div class="subject-chips">${chips}</div>
-      ${gate}
-      ${unlocked ? `<button class="btn-big" id="btn-brief">📓 Open the field guide</button>` : (totalStars() >= site.gate.stars ? `<button class="btn-big" id="btn-unlock">🔑 Unlock it</button>` : "")}
+      <button class="btn-big" id="btn-brief">📓 Open the field guide</button>
       ${hasFlyIn(site) ? `<div class="row"><button class="btn-small" id="btn-flyin">🛰️ See it from space</button></div>` : ""}`;
-    const bb = $("btn-brief"); if (bb) bb.addEventListener("click", () => openBrief(site));
-    const bu = $("btn-unlock"); if (bu) bu.addEventListener("click", () => askQuestion(site));
+    $("btn-brief").addEventListener("click", () => openBrief(site));
     const bf = $("btn-flyin"); if (bf) bf.addEventListener("click", () => flyIn(site, () => openBrief(site)));
     refreshMapState();
-    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    WorldMap.reveal(site);
+    // Don't let a scroll animation carry the next pin away during a tap.
+    panel.scrollIntoView({ behavior: "instant", block: "nearest" });
   }
-  /* unlocking: tap the continent (Explorer) or the 10° grid square (Pro) */
-  function askQuestion(site) {
-    const pro = tier.name === "Pro";
-    question = { type: pro ? "coord" : "continent", site, hideSite: pro ? site.id : null, tries: 0 };
-    const q = $("map-question"); q.classList.remove("hidden");
-    $("mq-text").textContent = pro
-      ? `🧭 ${site.name} is at ${WorldMap.fmtCoord(site.lat, site.lon)}. Tap the 10° grid square on the map that contains it.`
-      : `🧭 ${site.name} is in ${CONTINENTS[site.continent].name}. Tap ${CONTINENTS[site.continent].name} on the map to unlock the expedition!`;
-    $("mq-feedback").textContent = ""; $("mq-feedback").className = "feedback";
-    refreshMapState();
-    q.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-  function answerTap(lon, lat) {
-    if (!question) return;
-    const site = question.site; let ok;
-    if (question.type === "coord") ok = Math.floor(lon / 10) === Math.floor(site.lon / 10) && Math.floor(lat / 10) === Math.floor(site.lat / 10);
-    else ok = WorldMap.continentAt(lon, lat) === site.continent;
-    const fb = $("mq-feedback");
-    if (ok) {
-      fb.textContent = "✅ That's it! " + site.name + " is unlocked."; fb.className = "feedback ok";
-      prof.unlocked.push(site.id); persist();
-      window.SFX && SFX.win(); window.Confetti && Confetti.burst({ count: 90 });
-      question = null;
-      setTimeout(() => { $("map-question").classList.add("hidden"); openSite(site); }, 900);
-    } else {
-      question.tries++;
-      const where = WorldMap.continentAt(lon, lat);
-      fb.textContent = question.type === "coord"
-        ? `❌ That square is around ${WorldMap.fmtCoord(Math.floor(lat / 10) * 10 + 5, Math.floor(lon / 10) * 10 + 5)}. ${site.lat < 0 ? "S means SOUTH of the equator" : "N means NORTH of the equator"}, ${site.lon < 0 ? "W means WEST of the 0° line" : "E means EAST of the 0° line"}.`
-        : `❌ That's ${where ? CONTINENTS[where].name : "the ocean"}. ${hintFor(site.continent)}`;
-      fb.className = "feedback no";
-      window.SFX && SFX.nope();
-      refreshMapState();
-    }
-  }
-  function hintFor(c) {
-    return { africa: "Africa is the big continent under Europe, with the Sahara at the top.", asia: "Asia is the biggest continent, on the right-hand side of the map.", europe: "Europe is the small continent above Africa.", namerica: "North America is at the top left, above the equator.", samerica: "South America is the long continent at the bottom left, under the equator.", oceania: "Oceania is Australia and its islands, at the bottom right.", antarctica: "Antarctica is the white continent along the very bottom of the map." }[c];
-  }
-
   /* ---------------- the field guide ---------------- */
   function photoBlock(id, emoji, big) {
     const m = window.PHOTO_MANIFEST && PHOTO_MANIFEST[id];
@@ -203,10 +181,12 @@
     $("brief-meta").innerHTML = `<span>📍 ${site.country}, ${CONTINENTS[site.continent].name}</span><span>🌐 ${WorldMap.fmtCoord(site.lat, site.lon)}</span><span>🎯 Pass mark: ${"★".repeat(tier.passStars)} per assignment (${tier.name})</span>`;
     $("guide").innerHTML = site.subjects.map((id) => {
       const s = SUBJECTS[id]; const b = (prof.stars[site.id] || {})[id] || 0;
+      const model = ["animal", "bird", "swimmer", "flutter"].includes(s.kind)
+        ? `<a class="model-link" href="../../creature-studio/#${id}" target="_blank" rel="noopener" aria-label="See ${s.name} in 3D in a new tab">See in 3D ↗</a>` : "";
       return `<div class="guide-card"><div class="guide-photo">${photoBlock(id, s.emoji)}</div><div class="guide-body">
         <h4><span>${s.emoji} ${s.name}</span><span class="st">${b ? "★".repeat(b) : (b >= tier.passStars ? "" : "")}</span></h4>
         <span class="when">🕒 ${whenLabel(s.when)}</span>${s.rare >= 3 ? `<span class="when rare">💎 rare</span>` : s.rare === 2 ? `<span class="when">🔍 shy</span>` : ""}
-        <p>${s.fact}</p><p class="tip">📷 ${s.tip}</p></div></div>`;
+        <p>${s.fact}</p><p class="tip">📷 ${s.tip}</p>${model}</div></div>`;
     }).join("");
     $("brief-treasure").innerHTML = `<h3>${site.treasure.emoji} Treasure: ${site.treasure.name} ${prof.treasures.includes(site.id) ? "✅ found" : ""}</h3><p>${tier.name === "Pro" ? site.treasure.pro : site.treasure.clue}</p><p class="muted">Open the map with <b>M</b> in the expedition to read the clue again and plant a waypoint.</p>`;
     show("s-brief");
@@ -276,7 +256,7 @@
     show("s-world");
     root.classList.add("loading");
     try {
-      const [THREE, mod] = await Promise.all([import("../../assets/vendor/three/three.module.min.js"), import("./expedition.mjs?v=wildlife-4")]);
+      const [THREE, mod] = await Promise.all([import("../../assets/vendor/three/three.module.min.js"), import("./expedition.mjs?v=australia-1")]);
       const starsBefore = totalStars(), rankBefore = rankFor(starsBefore)[1], bestBefore = Object.assign({ __treasure: prof.treasures.includes(site.id) }, prof.stars[site.id] || {});
       if (!prof.route.length || prof.route[prof.route.length - 1] !== site.id) prof.route.push(site.id);
       prof.visits[site.id] = (prof.visits[site.id] || 0) + 1; persist();
@@ -299,7 +279,6 @@
           if (summary.treasureFound && !(bestBefore.__treasure)) lines.push(`${site.treasure.emoji} Found ${site.treasure.name}!`);
           const gained = totalStars() - starsBefore; if (gained > 0) lines.push(`⭐ ${gained} new star${gained === 1 ? "" : "s"} — ${totalStars()} in all`);
           if (siteDone(site)) lines.push(`🏆 ${site.name} is complete!`);
-          const next = SITES.find((x) => !isUnlocked(x)); if (next && tier.gates) lines.push(`🔒 Next: ${next.name} unlocks at ${next.gate.stars} ★ (${Math.max(0, next.gate.stars - totalStars())} to go)`);
           const rankNow = rankFor(totalStars())[1];
           $("sum-title").textContent = "🏕️ Back at camp — " + site.name;
           $("sum-lines").innerHTML = lines.map((l) => `<li>${l}</li>`).join("") || "<li>Nothing in the bag this time. Try sneaking closer!</li>";
@@ -423,6 +402,7 @@
   $("brief-go").addEventListener("click", go);
   $("brief-go2").addEventListener("click", go);
 
+  $("expedition-count").textContent = SITES.length;
   $("start-photo").innerHTML = photoBlock("elephant", "🐘", true);
   renderPicker();
   // straight back in for whoever played last

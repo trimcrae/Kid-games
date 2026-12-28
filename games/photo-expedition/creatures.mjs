@@ -15,6 +15,8 @@
      bird      anything that flies (wings flap, feet tuck)
      fish      turtle, shark, clownfish, manta, whale
      flutter   butterflies
+     outback   bounding marsupials, running birds and the dingo
+     frog      crouching, springing and landing
 
    Then a little brain: wander, graze, follow the herd, and RUN if
    the photographer gets too close. The shyness is the tier's
@@ -24,7 +26,10 @@
 
 import { taperedCurve, blade, mergeForms } from './forms.mjs';
 import { contour, coat, coatUV, hide } from './wildlife-surfaces.mjs?v=wildlife-4';
-import { colouredForms, eyes, paint, flipper, carapace, reptileHead, fishBody, morphoWing } from './anatomy.mjs?v=wildlife-4';
+import { colouredForms, eyes, paint, flipper, carapace, reptileHead, fishBody, morphoWing } from './anatomy.mjs?v=australia-1';
+import { outbackAnimal, animateOutback } from './outback-animals.mjs?v=australia-1';
+import { australianBird } from './australian-birds.mjs?v=australia-1';
+import { treefrog, animateFrog } from './treefrog.mjs?v=australia-1';
 import { createWalkRig, updateWalk } from './locomotion.mjs?v=wildlife-4';
 import { portrait, shoulder } from './portraits.mjs?v=wildlife-4';
 import { makeGrazer, bindGrazer, animateGrazer } from './savanna.mjs?v=wildlife-4';
@@ -81,12 +86,23 @@ export const SPECIES = {
   clownfish: { rig: "fish", shape: "fish", len: 0.12, colour: "#ff7a1a", pattern: ["bands", "#ffffff"], speed: 0.6, flee: 1.5, alert: 2.5, herd: 6, habitat: "coral", tiny: true },
   reefshark: { rig: "fish", shape: "shark", len: 1.5, colour: "#8a9aa0", belly: "#e0e8e8", speed: 2.2, flee: 4, alert: 8, herd: 1, habitat: "water" },
   manta:     { rig: "fish", shape: "manta", len: 4.5, colour: "#2a2a30", belly: "#e8e8ea", speed: 2.4, flee: 3.5, alert: 6, herd: 1, habitat: "water", rare: true },
-  humpback:  { rig: "fish", shape: "whale", len: 14, colour: "#2a2f38", belly: "#c8ccd0", speed: 3, flee: 3, alert: 10, herd: 1, habitat: "sea", breach: true, rare: true }
+  humpback:  { rig: "fish", shape: "whale", len: 14, colour: "#2a2f38", belly: "#c8ccd0", speed: 3, flee: 3, alert: 10, herd: 1, habitat: "sea", breach: true, rare: true },
+  kangaroo:  { rig: "outback", len: 1.95, sh: 1.13, w: .49, speed: 1.72, flee: 5.8, alert: 20, herd: 4, graze: .44, habitat: "dry" },
+  emu:       { rig: "outback", len: 1.08, sh: 1.24, w: .56, speed: 1.2, flee: 4.35, alert: 20, herd: 3, graze: .45, habitat: "dry" },
+  dingo:     { rig: "outback", len: 1.11, sh: .59, w: .24, speed: 1, flee: 2.65, alert: 23, herd: 2, graze: .28, habitat: "dry" },
+  galah:     { rig: "bird", len: .37, span: .77, speed: 5, flee: 6, alert: 6, herd: 4, perch: "ground", habitat: "dry" },
+  cassowary: { rig: "outback", len: 1.1, sh: 1.14, w: .58, speed: 1.04, flee: 4.1, alert: 12, herd: 2, graze: .55, habitat: "any" },
+  kookaburra:{ rig: "bird", len: .44, span: .83, speed: 4.2, flee: 6, alert: 5, herd: 2, perch: "ground", habitat: "any" },
+  treefrog:  { rig: "frog", len: .13, sh: .055, w: .07, speed: .3, flee: .76, alert: 1, herd: 2, tiny: true, graze: .65, habitat: "riverbank" },
+  ulysses:   { rig: "flutter", len: .079, colour: "#1f91fd", speed: 1.12, alert: 2, herd: 3, habitat: "riverbank", tiny: true }
 };
 
 /* ---------------- builders ---------------- */
 export function makeCreature(THREE, id, materials = new Map()) {
   const S = { ...SPECIES[id] };
+  if (S.rig === "outback") return outbackAnimal(THREE, id, S);
+  if (S.rig === "frog") return treefrog(THREE, S);
+  if (id === "galah" || id === "kookaburra") return australianBird(THREE, id, S);
   if(id==='giraffe'||id==='zebra') return makeGrazer(THREE,id,S);
   if (S.rig === 'quad') {
     const feline=['lion','jaguar','snowleopard','arcticfox','fennec','redpanda'].includes(id);
@@ -510,7 +526,7 @@ export function makeCreature(THREE, id, materials = new Map()) {
   else if (S.rig === "flutter") {
     const body=[contour(THREE,[[-.4,0,0,0,0],[-.23,.04,.04,.04,0],[.12,.055,.055,.055,0],[.24,0,0,0,0]],14,10)];
     for (const sx of [-1,1]) {
-      const w=morphoWing(THREE,sx,S.len);
+      const w=morphoWing(THREE,sx,S.len,id === "ulysses");
       g.add(w);parts.wings.push(w);
       body.push(taperedCurve(THREE,[[0,0,.16],[sx*.051,.06,.3],[sx*.15,.075,.39]],.008,.005,7,4));
     }
@@ -524,6 +540,8 @@ export function makeCreature(THREE, id, materials = new Map()) {
 /* ---------------- animation ---------------- */
 export function animate(cr, t, moving, dt) {
   const P = cr.parts, S = cr.spec, gait = moving ? 1 : 0;
+  if (S.rig === "outback") return animateOutback(cr, t, moving, dt);
+  if (S.rig === "frog") return animateFrog(cr, t, moving, dt);
   if(P.spine)return animateGrazer(cr,t,moving,dt);
   const f = S.rig === "quad" ? (2.6 + 6 / (S.len + 1)) * (cr.fleeing ? 1.8 : 1) : 4;
   if (S.rig === "quad" || S.rig === "shelled" || S.rig === "lizard") {
@@ -557,17 +575,21 @@ export function animate(cr, t, moving, dt) {
     P.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.15 + Math.sin(t * 5) * 0.25 * gait); });
     if (P.head) P.head.rotation.y = Math.sin(t * 0.9 + cr.seed) * 0.4 * (1 - gait);
   } else if (S.rig === "bird") {
-    const flying = cr.flying;
+    const flying = cr.flying || cr.landing;
     const flap = flying ? Math.sin(t * (cr.gliding ? 1.2 : 9)) * (cr.gliding ? 0.12 : 0.8) : 0.05;
     // Fold the primaries along the back while perching.
     const fold = 1 - Math.exp(-dt*9);
     P.wings.forEach((w,i)=>{
       const side=i?1:-1;
       w.rotation.y+=((flying?0:side*1.51)-w.rotation.y)*fold;
-      w.rotation.z=-side*flap;
+      if (P.folded) {
+        w.rotation.x += ((flying ? 0 : 1.24) - w.rotation.x) * fold;
+        w.rotation.z = -side * (flying ? flap : .18);
+      } else w.rotation.z=-side*flap;
       w.scale.x+=((flying?1:.54)-w.scale.x)*fold;
       w.scale.z+=((flying?1:.49)-w.scale.z)*fold;
     });
+    if (P.crest) P.crest.rotation.x = .47 * Math.max(0, Math.sin(t * 1.3 + cr.seed)) ** 6;
     P.fins.forEach((f) => { f.visible = !flying; });
     if (P.head) P.head.rotation.y = flying ? 0 : Math.sin(t * 1.5 + cr.seed) * 0.5;
   } else if (S.rig === "fish") {
@@ -611,7 +633,6 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
   const list = [];
   const materials = new Map();
   const shy = tier.shy;
-  const tmp = new THREE.Vector3();
 
   function habitatOK(kind, x, z) {
     if (Math.abs(x) > 230 || Math.abs(z) > 230) return false;
@@ -641,6 +662,19 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
     return null;
   }
 
+  // One family within sight of each Australian trailhead. Other groups
+  // still roam the whole map. Verify shore and obstacle clearance even at
+  // reduced detail, where the set of trees and rocks can be different.
+  const trailheads = {
+    outback: { kangaroo: [3,124], dingo: [-15,113], emu: [14,104], galah: [-3,141] },
+    daintree: { cassowary: [-14.35,34.3], kookaburra: [-14.4,38.8], treefrog: [-12.6,40.6], ulysses: [-13,38.7] }
+  }[site.id];
+  function trailSpot(S, x, z) {
+    const centre = new THREE.Vector3(x, 0, z);
+    return habitatOK(S.habitat, x, z) ? centre :
+      pickSpot(S.habitat, centre, 2) || pickSpot(S.habitat, centre, 8);
+  }
+
   /* spawn one group per subject */
   for (const id of subjectIds) {
     const S = SPECIES[id]; if (!S) continue;
@@ -648,7 +682,9 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
     let model;
     const groups = S.tiny ? 5 : (S.herd >= 4 ? 2 : (S.rare ? 1 : 2));
     for (let gi = 0; gi < groups; gi++) {
-      const home = pickSpot(S.habitat); if (!home) continue;
+      const start = gi === 0 && trailheads?.[id];
+      const home = (start && trailSpot(S, ...start)) || pickSpot(S.habitat);
+      if (!home) continue;
       const n = S.herd;
       let leader = null;
       for (let i = 0; i < n; i++) {
@@ -657,9 +693,22 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
         cr.id = id; cr.info = info; cr.seed = N.rnd() * 100;
         cr.home = home.clone(); cr.leader = leader;
         cr.target = null; cr.state = "wander"; cr.timer = N.rnd() * 3; cr.speed = 0; cr.turn = 0; cr.heading = N.rnd() * Math.PI * 2;
-        cr.pos = home.clone().add(new THREE.Vector3((N.rnd() - 0.5) * 12, 0, (N.rnd() - 0.5) * 12));
+        if (trailheads) {
+          const spacing = S.tiny ? .83 : S.rig === 'bird' ? 1.6 : 3.55;
+          const dx = (i%2 ? -1 : 1) * Math.ceil(i/2) * spacing;
+          cr.pos = (i && trailSpot(S, home.x + dx, home.z + Math.sin(i*4)*spacing)) || home.clone();
+          if (start) {
+            cr.timer += 7;
+            cr.heading = dx < 0 || id === 'cassowary' ? 1.11 : -.91;
+          }
+        } else {
+          cr.pos = home.clone().add(new THREE.Vector3((N.rnd() - 0.5) * 12, 0, (N.rnd() - 0.5) * 12));
+        }
         cr.flying = S.rig === "bird" && S.perch === "sky"; cr.alt = 0; cr.present = true;
-        if(S.rig==='bird'&&!cr.flying){cr.perchAt=home.clone();cr.y=world.heightAt(home.x,home.z)+(S.perch==='tree'?7:.05)}
+        if (S.rig === 'bird' && !cr.flying) {
+          cr.perchAt = (trailheads ? cr.pos : home).clone();
+          cr.y = world.heightAt(cr.perchAt.x, cr.perchAt.z) + (S.perch === 'tree' ? 7 : S.len*.32);
+        }
         cr.scale = 0.85 + N.rnd() * 0.3; cr.group.scale.setScalar(cr.scale);
         cr.when = info.when; cr.rare = info.rare;
         if (S.rig === "fish" || S.rig === "bird") cr.alt = S.rig === "fish" ? (world.underwater ? 6 + N.rnd() * 10 : -2) : 20 + N.rnd() * 20;
@@ -701,12 +750,21 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
         if (cr.flying) {
           if (!cr.target || cr.pos.distanceTo(cr.target) < 6) {
             cr.target = pickSpot("any", cr.home, 70) || cr.home.clone();
-            cr.alt = S.perch === "sky" ? 25 + N.rnd() * 25 : 12 + N.rnd() * 12;
+            cr.alt = S.perch === "sky" ? 25 + N.rnd() * 25 : trailheads ? 3 + N.rnd() * 6 : 12 + N.rnd() * 12;
             cr.gliding = N.rnd() < 0.5;
           }
           cr.circle = (cr.circle || 0) + dt * 0.5;
           // land sometimes
-          if (S.perch !== "sky" && cr.state !== "flee" && cr.timer <= 0 && N.rnd() < 0.3) { cr.flying = false; cr.timer = 8 + N.rnd() * 14; cr.target = null; cr.perchAt = pickSpot(S.perch === "tree" ? "trees" : "shore", cr.home, 50) || cr.home.clone(); }
+          if (S.perch !== "sky" && cr.state !== "flee" && cr.timer <= 0 && N.rnd() < 0.3) {
+            const perch = trailheads ? pickSpot(S.habitat, cr.pos, 3)
+              : pickSpot(S.perch === "tree" ? "trees" : "shore", cr.home, 50) || cr.home.clone();
+            if (perch) {
+              cr.flying = false;
+              cr.timer = 8 + N.rnd() * 14;
+              cr.target = null;
+              cr.perchAt = perch;
+            }
+          }
           if (S.perch === "sky" && cr.timer <= 0) cr.timer = 4 + N.rnd() * 6;
           // Landing clears the flight target. Do not steer toward that null
           // target on the transition frame; the perch branch takes over next.
@@ -729,6 +787,8 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
         cr.group.position.set(cr.pos.x, cr.y || 0, cr.pos.z);
         cr.group.rotation.y = cr.heading;
         cr.group.rotation.z = cr.flying ? -cr.turn * 0.6 : 0;
+        cr.landing = !!(trailheads && !cr.flying && cr.perchAt &&
+          cr.y > world.heightAt(cr.perchAt.x, cr.perchAt.z) + S.len*.55);
         animate(cr, t, cr.flying, dt);
         continue;
       }
@@ -763,7 +823,7 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
 
       /* ---- butterflies ---- */
       if (S.rig === "flutter") {
-        if (!cr.target || cr.timer <= 0) { cr.target = pickSpot("any", cr.home, 12) || cr.home.clone(); cr.timer = 2 + N.rnd() * 3; }
+        if (!cr.target || cr.timer <= 0) { cr.target = pickSpot("any", cr.home, S.tiny ? 4 : 12) || cr.home.clone(); cr.timer = 2 + N.rnd() * 3; }
         steer(cr, cr.target, S.speed, dt, 5);
         const gy = world.heightAt(cr.pos.x, cr.pos.z) + 1 + Math.sin(t * 3 + cr.seed) * 0.5 + N.rnd() * 0.1;
         cr.y = cr.y == null ? gy : cr.y + (gy - cr.y) * Math.min(1, dt * 3);
@@ -782,7 +842,7 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
             const near = cr.leader && cr.leader !== cr ? cr.leader.pos : cr.home;
             // now and then the herd leader walks the herd down to the water to drink
             const thirsty = !world.underwater && world.waterLevel > -3 && (!cr.leader || cr.leader === cr) && S.rig === "quad" && r > 1 - 0.18;
-            cr.target = (thirsty && pickSpot("riverbank", null, 0)) || pickSpot(S.habitat, near, cr.leader && cr.leader !== cr ? 10 : 45);
+            cr.target = (thirsty && pickSpot("riverbank", null, 0)) || pickSpot(S.habitat, near, S.tiny ? 3 : cr.leader && cr.leader !== cr ? 10 : 45);
             if (thirsty && cr.target) cr.timer = 14 + N.rnd() * 10;
           }
         }
@@ -791,7 +851,7 @@ export function createCreatureManager(THREE, world, site, tier, subjectIds) {
       if (cr.target && cr.state !== "graze") {
         const sp = S.speed * (cr.state === "flee" ? S.flee / S.speed : 1);
         moving = steer(cr, cr.target, sp, dt, cr.state === "flee" ? 3 : 1.5, true);
-        if (cr.target && cr.pos.distanceTo(cr.target) < 1.5) { cr.target = null; if (cr.state !== "flee") cr.timer = Math.min(cr.timer, 0.5); }
+        if (cr.target && cr.pos.distanceTo(cr.target) < (S.tiny ? .18 : 1.5)) { cr.target = null; if (cr.state !== "flee") cr.timer = Math.min(cr.timer, 0.5); }
       }
       const gy = world.heightAt(cr.pos.x, cr.pos.z);
       cr.fleeing = cr.state === 'flee'; cr.grazing = cr.state === 'graze';
