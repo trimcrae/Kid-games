@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex" />
     <title>Creature studio · McRae Family Arcade</title>
     <link rel="icon" href="../assets/icons/icon-192.png" />
-    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="studio.css?v=wildlife-4" />
   </head>
   <body>
     <main>
@@ -47,6 +47,10 @@
               <button id="play">Pause</button>
             </div>
           </div>
+          <div id="field" hidden>
+            <button id="feed">Graze</button>
+            <button id="portrait" aria-pressed="false">Close-up</button>
+          </div>
           <div id="poses">
             <button id="sit">Sit</button><button id="stretch">Stretch</button> <button id="sniff">Sniff</button
             ><button id="sleep">Sleep</button>
@@ -75,21 +79,35 @@
           <h2 id="video-title">Animals in motion</h2>
           <a href="#viewer">Back to 3D ↑</a>
         </div>
-        <p>Four silent clips. Tap play to watch or scrub through a movement.</p>
+        <p>Five silent clips. Tap play to watch or scrub through a movement.</p>
         <div class="grid">
           <article id="safari">
-            <h3>Safari walk cycles <small>12 sec</small></h3>
+            <h3>Zebra &amp; giraffe <small>12 sec</small></h3>
             <video
               controls
               playsinline
               preload="none"
-              poster="media/safari.jpg"
+              poster="media/safari.jpg?v=4"
               width="960"
               height="540"
-              src="media/safari.mp4"
-              aria-label="Lion, elephant, zebra and giraffe walking on the savanna"
+              src="media/safari.mp4?v=4"
+              aria-label="Close-ups and walk cycles of a zebra and a giraffe on the savanna"
             ></video>
-            <p>Four <a href="../games/photo-expedition/">Photo Expedition</a> animals in a staged savanna.</p>
+            <p>Watch each animal in profile and up close in a staged <a href="../games/photo-expedition/">Photo Expedition</a> savanna.</p>
+          </article>
+          <article id="herd">
+            <h3>Lion &amp; elephant <small>6 sec</small></h3>
+            <video
+              controls
+              playsinline
+              preload="none"
+              poster="media/herd.jpg"
+              width="960"
+              height="540"
+              src="media/herd.mp4"
+              aria-label="Lion and elephant walking on the savanna"
+            ></video>
+            <p>Follow the lion’s paws and the swing of the elephant’s trunk.</p>
           </article>
           <article id="nest">
             <h3>Meet the Craepets <small>18 sec</small></h3>
@@ -142,7 +160,21 @@
           <h2 id="picture-title">Before &amp; after</h2>
           <a href="#viewer">Back to 3D ↑</a>
         </div>
-        <p>The first pass is on the left and the revised models are on the right. Tap a sheet to enlarge it.</p>
+        <p>Compare the previous giraffe and zebra with the new models. Tap a name to rotate the animal or see it feed.</p>
+        <div class="grid" id="savanna">
+          <article>
+            <h3><a href="#giraffe">Giraffe in 3D ↗</a></h3>
+            <img loading="lazy" src="media/giraffe.jpg" width="1280" height="1344"
+              alt="The previous giraffe on the left and the rebuilt giraffe on the right, in portrait and full length" />
+          </article>
+          <article>
+            <h3><a href="#zebra">Zebra in 3D ↗</a></h3>
+            <img loading="lazy" src="media/zebra.jpg" width="1280" height="1160"
+              alt="The previous zebra on the left and the rebuilt zebra on the right, in portrait and full length" />
+          </article>
+        </div>
+        <h3>Across the arcade</h3>
+        <p>The first pass is on the left and the current models are on the right. Tap a sheet to enlarge it.</p>
         <div class="grid">
           <a href="media/craepets.jpg"
             ><img
@@ -152,13 +184,13 @@
               height="2863"
               alt="First and revised models for all seven Craepets"
           /></a>
-          <a href="media/wildlife.jpg"
+          <a href="media/wildlife.jpg?v=4"
             ><img
               loading="lazy"
-              src="media/wildlife.jpg"
+              src="media/wildlife.jpg?v=4"
               width="1380"
               height="3141"
-              alt="Eight safari animals before and after the second modelling pass"
+              alt="Eight safari animals before and after modelling updates"
           /></a>
         </div>
       </section>
@@ -188,8 +220,13 @@
       function showClips() {
         stage.hidden = true;
         document.querySelectorAll('a[href="#viewer"]').forEach((link) => (link.hidden = true));
+        document.querySelectorAll('#savanna h3 a').forEach((link) => {
+          link.replaceWith(link.textContent.split(' in 3D')[0]);
+        });
+        document.querySelector('#compare p').textContent = 'Compare the previous giraffe and zebra with the new models.';
+        if (['#giraffe', '#zebra'].includes(location.hash)) document.getElementById('safari').scrollIntoView();
         const status = document.createElement('p');
-        status.textContent = 'The 3D viewer couldn’t start. You can still watch all four clips below.';
+        status.textContent = 'The 3D viewer couldn’t start. You can still watch all five clips below.';
         stage.after(status);
       }
       const media = document.querySelectorAll('audio,video');
@@ -208,7 +245,7 @@
           { once: true },
         );
       }
-      import('./studio.mjs').catch(showClips);
+      import('./studio.mjs?v=wildlife-4').catch(showClips);
     </script>
   </body>
 </html>

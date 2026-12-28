@@ -276,7 +276,7 @@ input {
     font-size: 12px;
   }
 }
-#poses {
+:is(#poses, #field) {
   display: flex;
   justify-content: center;
   gap: 4px;
@@ -287,20 +287,20 @@ input {
 #poses[hidden] {
   display: none;
 }
-#poses button {
+:is(#poses, #field) button {
   padding: 6px 14px;
   min-height: 42px;
   font-size: 16px;
 }
-#poses button:not(:hover):not([aria-pressed='true']) {
+:is(#poses, #field) button:not(:hover):not([aria-pressed='true']) {
   background: #eef2e9;
 }
 @media (max-width: 600px) {
-  #poses button {
+  :is(#poses, #field) button {
     padding: 6px 9px;
     font-size: 15px;
   }
-  #poses {
+  :is(#poses, #field) {
     padding: 0 6px 10px;
   }
   canvas {
@@ -415,6 +415,9 @@ summary {
   gap: 24px;
   margin-top: 28px;
 }
+#savanna {
+  margin-bottom: 28px;
+}
 article {
   min-width: 0;
 }
@@ -488,7 +491,7 @@ audio {
   .title h2 {
     font-size: 23px;
   }
-  #poses button {
+  :is(#poses, #field) button {
     padding-inline: 6px;
   }
 }

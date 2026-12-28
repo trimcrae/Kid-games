@@ -1,9 +1,11 @@
 // A single continuous surface runs from the scapula or haunch down to the
 // foot. Three articulated segments deform it between the shoulder and foot. Distances
 // use the same world metres as the body and the terrain sampler.
-import { colouredForms } from './anatomy.mjs?v=wildlife-3';
+import { colouredForms } from './anatomy.mjs?v=wildlife-4';
 import { taperedCurve } from './forms.mjs';
-import { limbUV, pelts } from './wildlife-surfaces.mjs?v=wildlife-3';
+import { limbUV, pelts } from './wildlife-surfaces.mjs?v=wildlife-4';
+
+import { savannaLeg, legMap } from './savanna-legs.mjs?v=wildlife-4';
 
 // Fore shin radius, behind-knee radius and paw width as multiples of the
 // species' base leg radius. The last two columns are elbow and hock offsets
@@ -19,8 +21,6 @@ const proportions = {
   grizzly:     [.63, .62, .71, .051, .068],
   capybara:    [.45, .44, .55, .061, .082],
   elephant:    [.75, .73, .84, .028, .034],
-  giraffe:     [.31, .30, .51, .038, .064],
-  zebra:       [.33, .31, .45, .059, .094],
   reindeer:    [.38, .36, .57, .057, .105],
   elk:         [.34, .34, .51, .055, .094],
   yak:         [.41, .37, .45, .056, .094],
@@ -47,20 +47,18 @@ function footGeometry(T, id, S, front, hoofed, width, height) {
     }
   } else if (hoofed && id!=='camel') {
     // The horny wall widens downwards and slopes forward to the toe.
-    // Zebras have one hoof, the other ungulates have two separate claws.
-    const split = id!=='zebra';
-    for(const s of split ? [-1,1] : [0]) {
+    for(const s of [-1,1]) {
       const geo=new T.CylinderGeometry(.7,1,1.73,16,6,false);
       const p=geo.attributes.position;
       for(let i=0;i<p.count;i++) {
         const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
         const flare=.5-y*.5;
-        p.setXYZ(i,x*(split?.475:1)+s*(.39+flare*.116),y-.13,z*1.27+.42*flare);
+        p.setXYZ(i,x*.475+s*(.39+flare*.116),y-.13,z*1.27+.42*flare);
       }
       geo.computeVertexNormals();
       pieces.push([geo,id==='reindeer'?'#42372e':'#302924']);
     }
-    if(split) for(const s of [-1,1]) oval(s*.31,.85,-.76,.145,.27,.22,'#463a2d');
+    for(const s of [-1,1]) oval(s*.31,.85,-.76,.145,.27,.22,'#463a2d');
   } else {
     const bear = id==='grizzly'||id==='polarbear', camel=id==='camel';
     const digits = camel ? 2 : bear ? 5 : S.boxHead && !front ? 3 : 4;
@@ -133,9 +131,11 @@ function crossSections(L, bh, thigh, shin, w, joint, distal, front, S, hasHooves
   return rows;
 }
 
-function legGeometry(T, rows, L, elbow, wrist, sole) {
+const legSides=16;
+
+function legGeometry(T, rows, L, elbow, wrist, sole, grazer) {
   const positions=[], uv=[], indices=[], skinIndices=[], skinWeights=[];
-  const sides=16, rings=3*(rows.length-1);
+  const sides=legSides, rings=3*(rows.length-1);
   // Evaluate all five coordinates with the same spline parameter so the
   // positions, weights and texture coordinates travel together.
   const sample=(i,t,k)=>{
@@ -148,7 +148,7 @@ function legGeometry(T, rows, L, elbow, wrist, sole) {
     const i=Math.min(rows.length-2,Math.floor(n/3)), t=n/3-i;
     const [d,w,f,r,offset]=[0,1,2,3,4].map(k=>sample(i,t,k));
     const blend=(mid,rad)=>T.MathUtils.smoothstep(d,mid-rad,mid+rad);
-    const arm=blend(.123,.228), shank=blend(elbow,.136), leg=blend(wrist,.103);
+    const arm=grazer?blend(.169,.211):blend(.123,.228), shank=blend(elbow,.136), leg=blend(wrist,.103);
     const pad=blend(1-sole*.92,sole*.79);
     for(let j=0;j<=sides;j++) {
       const a=Math.PI*2*j/sides, z=-Math.cos(a);
@@ -221,7 +221,7 @@ function flankSampler(T,body,bh) {
 // At the top of a limb, project the flank colour across the shoulder or
 // haunch. Sample the body once in the bind pose so the coat travels with
 // the leg. Left/right limbs share geometry, as the torso atlas is mirrored.
-function projectCoat(T,geometry,flank,top,z,bw,bh,thigh) {
+function projectCoat(T,geometry,flank,top,z,x,bh,thigh,grazer) {
   const {position,normal,uv}=geometry.attributes;
   const atlas=[], n=new T.Vector3(), target=new T.Vector3();
   const smooth=T.MathUtils.smoothstep;
@@ -230,8 +230,10 @@ function projectCoat(T,geometry,flank,top,z,bw,bh,thigh) {
     if(y>top-bh) {
       const hit=flank(y,position.getZ(i)+z);
       if(hit) {
-        const amt=smooth(y,top-bh*.9,top-bh*.32)*smooth(hit.normal.x,.15,.62);
-        const distance=Math.abs(position.getX(i))+bw-thigh*.937-hit.x;
+        const cut=z>0?.6-.23*position.getZ(i)/bh:.39+.15*position.getZ(i)/bh;
+        const amt=grazer?smooth(y,top-bh*(cut+.11),top-bh*(cut-.04))*smooth(hit.normal.x,.24,.46)
+          :smooth(y,top-bh*.9,top-bh*.32)*smooth(hit.normal.x,.15,.62);
+        const distance=Math.abs(position.getX(i))+x-hit.x;
         const soft=amt*(1-smooth(distance,0,thigh*.51));
         target.copy(hit.normal);
         target.x*=Math.sign(position.getX(i));
@@ -241,53 +243,73 @@ function projectCoat(T,geometry,flank,top,z,bw,bh,thigh) {
         continue;
       }
     }
-    atlas.push(uv.getX(i),uv.getY(i),0);
+    // Keep a missing sample from pulling unrelated UVs across the coat.
+    const prev=i-legSides-1;
+    if(grazer&&prev>=0)atlas.push(atlas[prev*3],atlas[prev*3+1],0);
+    else atlas.push(uv.getX(i),uv.getY(i),0);
   }
   geometry.setAttribute('flank',new T.Float32BufferAttribute(atlas,3));
 }
 
-function limbMaterial(skin) {
+function limbMaterial(skin,map) {
   const material=skin.clone();
+  const grazer=map!==skin.map;
+  material.map=map;
+  material.customProgramCacheKey=()=>grazer?'grazer-legs':'animal-legs';
   material.onBeforeCompile=shader=>{
+    if(grazer)shader.uniforms.bodyMap={value:skin.map};
     shader.vertexShader='attribute vec3 flank; varying vec3 vFlank;\n'+shader.vertexShader
       .replace('#include <uv_vertex>','#include <uv_vertex>\nvFlank = flank;');
-    shader.fragmentShader='varying vec3 vFlank;\n'+shader.fragmentShader
+    const uniform=grazer?'uniform sampler2D bodyMap;':'';
+    shader.fragmentShader=uniform+'varying vec3 vFlank;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
         vec4 markings = texture2D(map, vMapUv);
-        vec4 flankMarkings = texture2D(map, vFlank.xy);
-        diffuseColor *= mix(markings, flankMarkings, vFlank.z);
+        vec4 flankMarkings = texture2D(${grazer?'bodyMap':'map'}, vFlank.xy);
+        diffuseColor *= mix(markings, flankMarkings, ${grazer?'smoothstep(.27,.73,vFlank.z)':'vFlank.z'});
       `);
   };
   return material;
 }
 
-export function makeLegs(T,id,S,skin,body,bodyY,bw,bh,bl,hoofed) {
-  const coat=limbMaterial(skin), flank=flankSampler(T,body,bh);
+function standardLeg(T,id,S,bodyY,bw,bh,bl,front,hoofed) {
   const [fore,hind,paw,bend,heel]=proportions[id];
   const width=S.legs*paw;
   const heavy=S.trunk||id==='grizzly'||id==='polarbear'||S.boxHead;
   const hasHooves=hoofed && id!=='camel';
+  const sign=front ? 1 : -1;
+  const footH=width*(S.trunk?.47:hasHooves?.74:.528);
+  const top=bodyY+sign*(S.slope||0)*bl*.378;
+  const L=top-footH;
+  const elbow={t:front?.35:.39,z:L*(front?-bend:bend*1.29)};
+  const wrist={t:hoofed?.61:heavy?.647:front?.745:.661,z:L*(front?bend*.12:-heel)};
+  const wide=id==='bison' && front;
+  const thigh=Math.max(S.legs*(front?.96:1.12),bw*(wide?.51:front?.39:.435));
+  const shin=S.legs*(front?fore:hind);
+  const rows=crossSections(L,bh,thigh,shin,width,elbow,wrist,front,S,hasHooves,heavy,footH/L);
+  const feet=footGeometry(T,id,S,front,hoofed,width,footH);
+  const z=sign*bl*(front?.57:.605);
+  const flex=S.trunk?.023:heavy?.052:hoofed?.087:.111;
+  return {x:bw-thigh*.937,top,z,footH,rows,feet,flex,elbow,wrist,thigh};
+}
+
+export function makeLegs(T,id,S,skin,body,bodyY,bw,bh,bl,hoofed) {
+  const grazer=id==='zebra'||id==='giraffe';
+  const coat=limbMaterial(skin,grazer?legMap(T,id,skin.map.image):skin.map), flank=flankSampler(T,body,bh);
   const footMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.81});
   const legs=[];
   for(const front of [true,false]) {
-    const sign=front ? 1 : -1;
-    const footH=width*(S.trunk?.47:hoofed && id!=='camel'?.74:.528);
-    const top=bodyY+sign*(S.slope||0)*bl*.378;
+    const {x,top,z,footH,rows,feet,flex,elbow,wrist,thigh=bw-x}=grazer?
+      savannaLeg(T,id,front):standardLeg(T,id,S,bodyY,bw,bh,bl,front,hoofed);
     const L=top-footH;
-    const elbow={t:front?.35:.39,z:L*(front?-bend:bend*1.29)};
-    const wrist={t:hoofed?.61:heavy?.647:front?.745:.661,z:L*(front?bend*.12:-heel)};
-    const wide=id==='bison' && front;
-    const thigh=Math.max(S.legs*(front?.96:1.12),bw*(wide?.51:front?.39:.435));
-    const shin=S.legs*(front?fore:hind);
-    const rows=crossSections(L,bh,thigh,shin,width,elbow,wrist,front,S,hasHooves,heavy,footH/L);
-    const geometry=legGeometry(T,rows,L,elbow.t,wrist.t,footH/L);
-    limbUV(geometry,id,front);
-    const feet=footGeometry(T,id,S,front,hoofed,width,footH);
-    const z=sign*bl*(front?.57:.605);
-    projectCoat(T,geometry,flank,top,z,bw,bh,thigh);
+    const geometry=legGeometry(T,rows,L,elbow.t,wrist.t,footH/L,grazer);
+    if(grazer) {
+      const {uv,position}=geometry.attributes;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,-position.getY(i)/L,(front?.996:.496)-uv.getY(i)*.492);
+    } else limbUV(geometry,id,front);
+    projectCoat(T,geometry,flank,top,z,x,bh,thigh,grazer);
     for(const side of [-1,1]){
       const mesh=new T.SkinnedMesh(geometry,coat);
-      mesh.position.set(side*(bw-thigh*.937),top,z);
+      mesh.position.set(side*x,top,z);
       mesh.castShadow=true;
       const [anchor,upper,shank,lower]=['root','upper','shank','lower'].map(name=>{
         const bone=new T.Bone();bone.name=name;return bone;
@@ -298,11 +320,11 @@ export function makeLegs(T,id,S,skin,body,bodyY,bw,bh,bl,hoofed) {
       foot.add(digits);
       mesh.add(anchor,upper,shank,lower,foot);
       legs.push({
-        hip:mesh.position.clone(),upper,lower,foot,front,footH,pace:id==='camel',
+        hip:mesh.position.clone(),upper,lower,foot,front,footH,pace:id==='camel',grazer,long:id==='giraffe',
         length:L,upperLength:Math.hypot(elbow.t*L,elbow.z),
         middleLength:Math.hypot((wrist.t-elbow.t)*L,wrist.z-elbow.z),
         lowerLength:Math.hypot((1-wrist.t)*L,wrist.z),
-        heel:wrist.z,flex:S.trunk?.023:heavy?.052:hoofed?.087:.111
+        heel:wrist.z,flex
       });
     }
   }

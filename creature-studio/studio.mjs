@@ -1,7 +1,7 @@
 import * as T from '../house-test/vendor/three.module.min.js';
 import { creature, disposeCreature, petpet } from '../house-test/creatures.mjs';
-import { updateWalk } from '../games/photo-expedition/locomotion.mjs?v=joints-2';
-import { makeCreature, SPECIES, animate } from '../games/photo-expedition/creatures.mjs?v=studio1';
+import { updateWalk } from '../games/photo-expedition/locomotion.mjs?v=wildlife-4';
+import { makeCreature, SPECIES, animate } from '../games/photo-expedition/creatures.mjs?v=wildlife-4';
 // Share the arcade's skinned characters and their animation code. Only the
 // camera, lighting and simulated flat ground belong to the studio.
 const $ = (id) => document.getElementById(id),
@@ -74,6 +74,7 @@ if ('IntersectionObserver' in window) {
 }
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let dress = false,
+  portrait = false,
   ids,
   wild = false,
   model,
@@ -95,6 +96,12 @@ const press = (id, b) => $(id).setAttribute('aria-pressed', String(!!b));
 function show() {
   $('play').textContent = run ? 'Pause' : 'Play';
   $('poses').hidden = wild;
+  $('field').hidden = !wild || !cr?.parts.spine;
+  $('hint').hidden = portrait;
+  $('tag').hidden = portrait || (cr?.parts.browse && motion === 'feed');
+  $('feed').textContent = cr?.parts.browse ? 'Browse' : 'Graze';
+  press('portrait', portrait);
+  press('feed', motion === 'feed');
   $('dress').hidden = names.selectedIndex > 6;
   press('dress', dress);
   press('wild', wild);
@@ -103,6 +110,7 @@ function show() {
   for (const key of ['walk', 'special', 'idle', 'sit', 'stretch', 'sniff', 'sleep']) press(key, motion === key);
 }
 function reset() {
+  portrait = false;
   az = wild ? 1.13 : 0.48;
   el = wild ? 0.16 : 0.1;
   spin = false;
@@ -113,9 +121,10 @@ function reset() {
 function tick(dt) {
   age += dt;
   if (spin) az += dt * 0.66;
-  const active = motion !== 'idle';
+  const active = motion !== 'idle' && motion !== 'feed';
   if (wild) {
     const s = cr.spec;
+    cr.grazing = motion === 'feed';
     cr.fleeing = motion === 'special';
     cr.flying = cr.gliding = false;
     if (type === 'quad' && active)
@@ -143,7 +152,14 @@ function draw() {
   // Follow the character so that real distance travelled drives each footfall.
   const c = focus.clone();
   c.z += model.position.z;
-  const height = Math.max(size.y * 1.52, (Math.hypot(size.z, size.x) * 1.26) / aspect, size.z * 0.62) / zoom;
+  const field = cr?.parts.spine;
+  let height = Math.max(size.y * (field ? 1.22 : 1.52), (Math.hypot(size.z, size.x) * 1.26) / aspect, size.z * 0.62) / zoom;
+  if (portrait) {
+    // Follow the skull as the animal reaches up or lowers its head to feed.
+    c.set(0, cr.parts.browse ? 0.064 : -0.069, 0.13);
+    cr.parts.head.localToWorld(c);
+    height = (cr.parts.browse ? 0.96 : 0.9) * Math.max(1, 1.1 / aspect) / zoom;
+  }
   const radius = Math.max(size.y, size.z, size.x);
   cam.left = -height * aspect * 0.5;
   cam.right = -cam.left;
@@ -151,7 +167,7 @@ function draw() {
   cam.bottom = -cam.top;
   cam.far = radius * 14;
   cam.updateProjectionMatrix();
-  c.y += Math.max(0, zoom - 1) * size.y * (wild ? 0.09 : 0.135);
+  if (!portrait) c.y += Math.max(0, zoom - 1) * size.y * (wild ? 0.09 : 0.135);
   cam.position
     .set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
     .multiplyScalar(radius * 4)
@@ -240,13 +256,13 @@ function load() {
   show();
   draw();
 }
-function group(useWild) {
+function group(useWild, initial) {
   wild = useWild;
   ids = wild ? Object.keys(SPECIES) : pets;
   names.replaceChildren(
     ...ids.map((id) => new Option(animalNames[id] || id.charAt(0).toUpperCase() + id.slice(1), id)),
   );
-  names.selectedIndex = 0;
+  names.selectedIndex = Math.max(0, ids.indexOf(initial));
   load();
 }
 function motionSet(key) {
@@ -256,6 +272,14 @@ function motionSet(key) {
   if (rig && key === 'special') rig.hop(0.73);
   show();
 }
+$('portrait').onclick = () => {
+  portrait = !portrait;
+  zoom = 1;
+  $('zoom').value = 100;
+  draw();
+  show();
+};
+$('feed').onclick = () => motionSet('feed');
 $('dress').onclick = () => {
   const m = motion,
     old = [az, el, zoom, spin];
@@ -354,7 +378,15 @@ document.addEventListener('keydown', (e) => {
 });
 addEventListener('resize', resize);
 resize();
-group(location.hash === '#wild');
+function showLinkedAnimal() {
+  const id = location.hash.slice(1);
+  if (id !== 'giraffe' && id !== 'zebra') return false;
+  group(true, id);
+  $('viewer').scrollIntoView();
+  return true;
+}
+if (!showLinkedAnimal()) group(location.hash === '#wild');
+addEventListener('hashchange', showLinkedAnimal);
 let last = performance.now();
 function loop(t) {
   let dt = Math.max(0, Math.min(0.09, (t - last) * 0.001)) * Number($('speed').value) * 0.01;

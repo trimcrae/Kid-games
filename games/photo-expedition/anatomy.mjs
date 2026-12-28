@@ -1,7 +1,7 @@
 // Small, rigid details are batched by the joint they follow. Lengths are
 // relative to the head, foot or body so the same profiles fit every scale.
 import { taperedCurve, mergeForms } from './forms.mjs';
-import { contour } from './wildlife-surfaces.mjs?v=wildlife-3';
+import { contour } from './wildlife-surfaces.mjs?v=wildlife-4';
 
 export function paint(THREE, geo, colourAt) {
   const p = geo.attributes.position, colours = [];

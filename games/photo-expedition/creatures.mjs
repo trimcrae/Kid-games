@@ -23,11 +23,12 @@
    =========================================================== */
 
 import { taperedCurve, blade, mergeForms } from './forms.mjs';
-import { contour, coat, coatUV, hide } from './wildlife-surfaces.mjs?v=wildlife-3';
-import { colouredForms, eyes, paint, flipper, carapace, reptileHead, fishBody, morphoWing } from './anatomy.mjs?v=wildlife-3';
-import { createWalkRig, updateWalk } from './locomotion.mjs?v=joints-2';
-import { portrait, shoulder } from './portraits.mjs?v=wildlife-3';
-import { makeLegs } from './limbs.mjs?v=joints-2';
+import { contour, coat, coatUV, hide } from './wildlife-surfaces.mjs?v=wildlife-4';
+import { colouredForms, eyes, paint, flipper, carapace, reptileHead, fishBody, morphoWing } from './anatomy.mjs?v=wildlife-4';
+import { createWalkRig, updateWalk } from './locomotion.mjs?v=wildlife-4';
+import { portrait, shoulder } from './portraits.mjs?v=wildlife-4';
+import { makeGrazer, bindGrazer, animateGrazer } from './savanna.mjs?v=wildlife-4';
+import { makeLegs } from './limbs.mjs?v=wildlife-4';
 
 /* ---------------- textures ---------------- */
 function scales(THREE, colour) {
@@ -48,8 +49,8 @@ function scales(THREE, colour) {
 export const SPECIES = {
   lion:      { rig: "quad", len: 1.9, sh: 1.05, w: 0.6, colour: "#c9a15c", belly: "#e0c48e", head: 0.42, snout: 0.5, neck: [0.35, 0.3], legs: 0.22, ears: 0.12, tail: [1.0, 0.06, "tuft"], mane: true, speed: 1.2, flee: 5.5, alert: 26, herd: 3, graze: 0.5, habitat: "dry" },
   elephant:  { rig: "quad", len: 4.2, sh: 3.1, w: 1.8, colour: "#8a8583", head: 0.9, snout: 0, neck: [0.2, 0.1], legs: 0.45, ears: 0.9, bigEars: true, tail: [1.4, 0.05], trunk: true, tusks: true, speed: 1.0, flee: 4.5, alert: 22, herd: 4, graze: 0.5, habitat: "any" },
-  giraffe:   { rig: "quad", len: 2.6, sh: 3.0, w: 0.9, slope: 0.28, colour: "#e0a95c", pattern: ["patches", "#8a5a2a"], head: 0.4, snout: 0.5, neck: [2.3, 1.05], legs: 0.2, ears: 0.14, ossicones: true, tail: [1.0, 0.04, "tuft"], speed: 1.4, flee: 6, alert: 24, herd: 3, graze: 0.4, browse: true, habitat: "any" },
-  zebra:     { rig: "quad", len: 2.1, sh: 1.35, w: 0.65, colour: "#f4f4f2", pattern: ["stripes", "#1a1a1a"], head: 0.36, snout: 0.5, neck: [0.7, 0.75], legs: 0.16, ears: 0.14, maneRidge: true, tail: [0.7, 0.04, "tuft"], speed: 1.6, flee: 7, alert: 28, herd: 6, graze: 0.6, habitat: "dry" },
+  giraffe:   { rig: "quad", len: 2.36, sh: 3.05, w: 0.9, speed: 1.4, flee: 6, alert: 24, herd: 3, graze: 0.4, browse: true, habitat: "any" },
+  zebra:     { rig: "quad", len: 1.74, sh: 1.4, w: 0.65, speed: 1.6, flee: 7, alert: 28, herd: 6, graze: 0.6, habitat: "dry" },
   jaguar:    { rig: "quad", len: 1.6, sh: 0.7, w: 0.5, colour: "#d9a441", pattern: ["rosettes", "#2a1a0a"], belly: "#f0e0c0", head: 0.34, snout: 0.4, neck: [0.3, 0.2], legs: 0.16, ears: 0.1, tail: [1.0, 0.05], speed: 1.3, flee: 7, alert: 34, herd: 1, graze: 0.2, habitat: "riverbank", rare: true },
   capybara:  { rig: "quad", len: 1.2, sh: 0.55, w: 0.5, colour: "#8a6a3a", head: 0.3, snout: 0.45, boxHead: true, neck: [0.15, 0.1], legs: 0.12, ears: 0.08, tail: null, speed: 0.8, flee: 3.5, alert: 12, herd: 4, graze: 0.6, habitat: "riverbank" },
   polarbear: { rig: "quad", len: 2.5, sh: 1.35, w: 0.9, colour: "#f3f1ea", head: 0.4, snout: 0.5, neck: [0.5, 0.15], legs: 0.28, ears: 0.1, tail: null, hump: 0.3, speed: 1.1, flee: 5.5, alert: 40, herd: 1, graze: 0.3, habitat: "any" },
@@ -86,6 +87,7 @@ export const SPECIES = {
 /* ---------------- builders ---------------- */
 export function makeCreature(THREE, id, materials = new Map()) {
   const S = { ...SPECIES[id] };
+  if(id==='giraffe'||id==='zebra') return makeGrazer(THREE,id,S);
   if (S.rig === 'quad') {
     const feline=['lion','jaguar','snowleopard','arcticfox','fennec','redpanda'].includes(id);
     S.head *= S.trunk ? .94 : feline ? .72 : .84;
@@ -115,7 +117,7 @@ export function makeCreature(THREE, id, materials = new Map()) {
     g.rotation.order='YXZ';
     const bodyY = S.sh * 0.78;
     // body radii: a real body is deeper than it is wide and never rounder than it is long,
-    // so the depth is capped by the length (a giraffe is tall, not a ball on stilts)
+    // so the depth is capped by the length.
     const bw = S.w * 0.58, bh = Math.min(S.sh * (id==='capybara'?.41:id==='grizzly'?.36:.3), S.len * 0.23), bl = S.len * 0.5;
     const cat = ['lion','jaguar','snowleopard','arcticfox','fennec','redpanda'].includes(id);
     const heavy = S.trunk || ['capybara','polarbear','grizzly','yak','bison'].includes(id);
@@ -138,7 +140,7 @@ export function makeCreature(THREE, id, materials = new Map()) {
       bodyGeo.computeVertexNormals();
     }
     // Each limb is a continuous skin from shoulder or hip to the foot.
-    const hoofed = ['giraffe','zebra','reindeer','yak','camel','bison','elk'].includes(id);
+    const hoofed = ['reindeer','yak','camel','bison','elk'].includes(id);
     const walkLegs = makeLegs(THREE,id,S,skin,body,bodyY,bw,bh,bl,hoofed);
     for(const leg of walkLegs) {
       const limb=leg.upper.parent;
@@ -156,15 +158,6 @@ export function makeCreature(THREE, id, materials = new Map()) {
     neck.add(M(shoulder(THREE,id,S,skin,bw,bh),skin));
     head.position.set(0,nl,0);
     head.rotation.x=-neck.rotation.x+parts.headPitch;
-    if (S.maneRidge || S.ossicones) {
-      const locks = [];
-      for(let i=0;i<40;i++) {
-        const t=i/41, z=-h*(1.24-.66*t)-nl*.02*Math.sin(t*Math.PI);
-        locks.push([taperedCurve(THREE,[[0,nl*t,z*.76],[0,nl*t,z],[0,nl*t+.035,z-h*(S.maneRidge?.59:.41)]],.047,.018,4,5),
-          S.maneRidge && i%4===0?'#ded7c2':'#2a211b']);
-      }
-      neck.add(M(colouredForms(THREE,locks),std({vertexColors:true})));
-    }
     if (S.trunk) {
       // Curl the tip clear of the ground, with narrowing folds along the trunk.
       const points=[[0,-.15,.73],[0,-1.1,1.06],[.12,-2.2,1.07],[.31,-2.56,1.39],[.39,-2.45,1.67]];
@@ -222,7 +215,7 @@ export function makeCreature(THREE, id, materials = new Map()) {
         tail.add(M(taperedCurve(THREE,points,tr*.73,tr*.36,24,10),plain));
         if(style==='tuft') {
           const locks=[];
-          const length=id==='zebra'?.28:id==='giraffe'?.21:.127;
+          const length=.127;
           for(let i=0;i<15;i++) {
             const a=i*2.39996, w=tr*Math.sqrt(i/15), x=w*Math.cos(a), z=w*Math.sin(a);
             const tip=[tl*.193+x*.8,-reach*(.86-length*(1-i/28))+z*.49,tl*(-.5-length*.74)+z*.66];
@@ -531,6 +524,7 @@ export function makeCreature(THREE, id, materials = new Map()) {
 /* ---------------- animation ---------------- */
 export function animate(cr, t, moving, dt) {
   const P = cr.parts, S = cr.spec, gait = moving ? 1 : 0;
+  if(P.spine)return animateGrazer(cr,t,moving,dt);
   const f = S.rig === "quad" ? (2.6 + 6 / (S.len + 1)) * (cr.fleeing ? 1.8 : 1) : 4;
   if (S.rig === "quad" || S.rig === "shelled" || S.rig === "lizard") {
     if(S.rig!=='quad')P.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*f+(i%2?Math.PI:0))*.3*gait});
@@ -608,6 +602,7 @@ function herdMember(THREE, model) {
     } else if(Array.isArray(value)) parts[key]=value.map(node=>nodes.get(node));
     else parts[key]=value?.isObject3D ? nodes.get(value) : value;
   }
+  if(parts.spine)bindGrazer(THREE,parts);
   return {...model,group,parts};
 }
 

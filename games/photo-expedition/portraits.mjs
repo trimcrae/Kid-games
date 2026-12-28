@@ -1,7 +1,7 @@
 // Quadruped portraits. Sculpt in local head units, with the bridge of the
 // nose along +Z. The skull, eyes, pinnae and jaw share a single head pivot.
-import { contour, coatUV, pelts } from './wildlife-surfaces.mjs?v=wildlife-3';
-import { colouredForms, paint } from './anatomy.mjs?v=wildlife-3';
+import { contour, coatUV, pelts } from './wildlife-surfaces.mjs?v=wildlife-4';
+import { colouredForms, paint } from './anatomy.mjs?v=wildlife-4';
 import { taperedCurve } from './forms.mjs';
 
 // Poll, cheeks, orbital arch, bridge, nostrils and chin. The top and
@@ -16,9 +16,6 @@ const heads = {
     [.58,.86,.7,.71,-.05],[.83,.57,.44,.48,-.16],[1.08,.33,.21,.28,-.21],[1.18,0,0,0,-.21]],
   bear: [[-1,0,0,0,0],[-.63,.74,.77,.6,0],[0,.89,.89,.77,0],[.53,.74,.64,.64,0],
     [.85,.57,.37,.49,-.07],[1.2,.44,.32,.38,-.14],[1.53,.39,.29,.35,-.15],[1.71,.26,.2,.22,-.13],[1.77,0,0,0,-.13]],
-  horse: [[-1,0,0,0,0],[-.7,.54,.9,.72,0],[-.33,.69,1,.93,0],[.19,.68,.91,.94,.03],
-    [.63,.55,.69,.59,.06],[1.04,.47,.56,.39,.04],[1.52,.41,.45,.37,0],
-    [1.83,.48,.47,.47,-.01],[2.03,.39,.33,.4,-.06],[2.18,0,0,0,-.08]],
   deer: [[-.93,0,0,0,0],[-.59,.64,.86,.7,0],[-.2,.75,.96,.87,0],[.33,.7,.83,.78,0],
     [.72,.58,.58,.55,0],[1.23,.4,.38,.34,-.08],[1.7,.4,.33,.35,-.13],[1.9,.28,.22,.24,-.12],[1.98,0,0,0,-.11]],
   camel: [[-1,0,0,0,0],[-.6,.66,.8,.69,0],[0,.76,.91,.78,0],[.55,.64,.7,.68,.01],
@@ -43,10 +40,8 @@ const portraits = {
   fennec:      ['fox',.06,.13,.19,.69,.155],
   elephant:    ['elephant',.83,.012,-.015,.711,.084],
   capybara:    ['rodent',.164,.045,.41,.35,.122],
-  giraffe:     ['deer',.275,.31,.19,.38,.153],
   reindeer:    ['deer',.164,.34,.21,.45,.14],
   elk:         ['deer',.19,.37,.21,.45,.138],
-  zebra:       ['horse',.219,.68,.26,.42,.137],
   camel:       ['camel',.224,.16,.25,.31,.129],
   bison:       ['ox',.381,.68,.13,.65,.10],
   yak:         ['ox',.286,.47,.13,.65,.108]
@@ -77,13 +72,13 @@ function guardHairs(T){
 
 function skullMesh(T, id, skin, kind, ey, ez, M, std) {
   const skull = contour(T,heads[kind],SPECKLED.has(id)?56:40,SPECKLED.has(id)?56:36);
-  if(kind==='elephant'||id==='zebra')coatUV(skull,id,'face');
+  if(kind==='elephant')coatUV(skull,id,'face');
   if(kind==='elephant')return M(skull,skin);
   const [back,flank] = pelts[id], cat = kind==='cat', patterned=id==='jaguar'||id==='snowleopard';
   const cream = new T.Color(id==='lion'||id==='jaguar'?'#ffe6bf':'#f8f3e5');
   const dark = new T.Color(id==='redpanda'?'#42241c':'#2c211e');
-  const base = new T.Color(id==='zebra'?'white':id==='bison'?'#4c3426':flank);
-  const shade = new T.Color(id==='zebra'?'white':back);
+  const base = new T.Color(id==='bison'?'#4c3426':flank);
+  const shade = new T.Color(back);
   const p=skull.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
@@ -118,19 +113,18 @@ function skullMesh(T, id, skin, kind, ey, ez, M, std) {
     }else if(kind==='rodent'){
       c.lerp(dark,clamp((z-1.05)*.99)).lerp(cream,chin*.24);
     }else{
-      if(id!=='zebra')c.lerp(cream,.43*clamp((-y-.13)*1.74)+.34*brow);
+      c.lerp(cream,.43*clamp((-y-.13)*1.74)+.34*brow);
       if(kind==='ox')c.lerp(dark,clamp(z-.56));
-      if(id==='giraffe')c.lerp(new T.Color('#ac7348'),clamp((.82-z)*1.42)*clamp(.4+y));
     }
     return c.multiplyScalar(1-.74*eye);
   });
-  return M(skull,std({vertexColors:true,map:id==='zebra'?skin.map:guardHairs(T),bumpMap:skin.bumpMap,bumpScale:.012,roughness:.91}));
+  return M(skull,std({vertexColors:true,map:guardHairs(T),bumpMap:skin.bumpMap,bumpScale:.012,roughness:.91}));
 }
 
 // Cupped pinnae. A raised rim wraps around the dark, concave inner surface.
 // Elephant ears use a broad folded fan with an asymmetric lower lobe.
 function ear(T,id,kind,side,skin,M,std){
-  const long=['deer','horse','camel','ox'].includes(kind);
+  const long=['deer','camel','ox'].includes(kind);
   const fennec=id==='fennec', fan=kind==='elephant', panda=kind==='panda';
   const pointed=fennec||long||panda;
   const w=fan?.98:fennec?.49:panda?.41:long?.33:kind==='rodent'?.199:.29;
@@ -155,7 +149,7 @@ function ear(T,id,kind,side,skin,M,std){
   geo.computeVertexNormals();
   const e=M(geo,fan?skin:std({vertexColors:true,roughness:.92}));
   const lateral=kind==='deer'||kind==='ox';
-  const lean=fan?.24:lateral?1.08:fennec?.32:kind==='horse'?.22:.46;
+  const lean=fan?.24:lateral?1.08:fennec?.32:.46;
   const y=fan?.07:lateral?.49:id==='lion'?.778:kind==='cat'?.71:.65;
   e.position.set(side*(fan?1.21:(lateral?.55:.52)+h*.66*Math.sin(lean)),y+(fan?0:h*.62*Math.cos(lean)),fan?-.16:id==='lion'?.17:kind==='rodent'?.01:-.21);
   e.rotation.order='YXZ';e.rotation.z=-side*lean;e.rotation.y=side*(fan?.98:.54);
@@ -221,11 +215,11 @@ function facialFeatures(T,id,kind,skull,ey,ez,r){
       line([[0,-.23,1.767],[s*.29,-.26,1.726],[s*.526,-.22,1.624]],.021,.007,black);
     }
   }else{
-    const horse=kind==='horse', camel=kind==='camel', ox=kind==='ox';
-    const z=horse?1.957:camel?2.023:ox?1.645:1.775;
-    const w=horse?.48:camel?.463:ox?.576:.396;
-    const c=({giraffe:'#ab7548',camel:'#ac794f',zebra:'#383332'})[id]||'#39302b';
-    const y=horse||camel?-.023:-.109;
+    const camel=kind==='camel', ox=kind==='ox';
+    const z=camel?2.023:ox?1.645:1.775;
+    const w=camel?.463:ox?.576:.396;
+    const c=camel?'#ac794f':'#39302b';
+    const y=camel?-.023:-.109;
     oval(0,y,z,w,w*.792,w*.655,c);
     for(const s of [-1,1]){
       oval(s*w*.661,y+w*.252,z+w*.449,w*.159,w*(camel?.069:.213),w*.096,black,-s*.59);
@@ -265,14 +259,6 @@ export function portrait(T, id, S, skin, parts, M, std){
   if(id==='lion')head.add(lionRuff(T,skin,M,std));
   parts.ears=[-1,1].map(s=>ear(T,id,kind,s,skin,M,std));
   head.add(...parts.ears);
-  if(S.ossicones) {
-    const knobs=[];
-    for(const s of [-1,1]){
-      knobs.push([taperedCurve(T,[[s*.32,.7,-.24],[s*.39,1.15,-.32],[s*.395,1.49,-.34]],.18,.107),'#81532d']);
-      knobs.push([new T.SphereGeometry(.15,10,8).translate(s*.395,1.49,-.34),'#442e22']);
-    }
-    head.add(M(colouredForms(T,knobs),std({vertexColors:true})));
-  }
   if(kind==='ox'){
     const fringe=[];
     for(let i=-8;i<=8;i++){
@@ -287,17 +273,17 @@ export function portrait(T, id, S, skin, parts, M, std){
 
 // A broad root immersed in the shoulder narrows towards the atlas joint.
 // The dorsal arch and throat follow separate contours, including the
-// dropped base of a camel's neck and the deep throat of a grazing zebra.
+// dropped base of a camel's neck.
 export function shoulder(T,id,S,skin,bw,bh){
   const [,h]=portraits[id],len=S.neck[0];
-  const camel=id==='camel', tall=camel||id==='giraffe',horse=id==='zebra';
-  const w=Math.min(bw*.92,h*(tall?1.47:1.21)),depth=Math.min(bh*1.01,h*(tall?1.77:1.36));
+  const camel=id==='camel';
+  const w=Math.min(bw*.92,h*(camel?1.47:1.21)),depth=Math.min(bh*1.01,h*(camel?1.77:1.36));
   const profile=[[-.49,0,0,0,0],[-.28,.81,.73,.76,0],[-.04,1,.85,.95,-.016],
     [.23,.94,.89,.91,camel?-.66:.01],[.51,.78,.78,.79,camel?-.77:.02],
     [.78,.66,.66,.72,camel?-.26:0],[1,.56,.47,.54,0],[1.11,0,0,0,0]];
   const segments=profile.map(([z,x,top,bot,offset])=>{
     const near=z<0, f=near?0:clamp(z);
-    const end=h*(horse?.61:.668), root=depth*(horse?1.21:1);
+    const end=h*.668, root=depth;
     return [z*(near?Math.max(len,bh*1.95):len), x*(w+f*(end/.56-w)),
       top*(root+f*(h*1.16-root)),bot*(root+f*(h*1.21-root)),offset*h];
   });

@@ -115,6 +115,7 @@ async function check() {
     await shot('movies');
     for (const [selector, duration] of [
       ['#safari video', 12],
+      ['#herd video', 6],
       ['#nest video', 18],
       ['#playback video', 9],
       ['#walkthrough video', 8],
@@ -159,6 +160,21 @@ async function check() {
     await page.locator('#compare').scrollIntoViewIfNeeded();
     await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())));
     await shot('sheets');
+    for (const [id, action] of [['giraffe', 'Browse'], ['zebra', 'Graze']]) {
+      await page.tap('a[href="#' + id + '"]');
+      await page.waitForFunction((id) => document.querySelector('#names').value === id, id);
+      assert.equal(await page.locator('#feed').textContent(), action);
+      await page.tap('#portrait');
+      assert(await page.locator('#hint').isHidden());
+      await page.tap('#feed');
+      await page.tap('#step');
+      assert.equal(await page.getAttribute('#feed', 'aria-pressed'), 'true');
+      await shot(id);
+      await page.tap('#reset');
+      assert.equal(await page.getAttribute('#portrait', 'aria-pressed'), 'false');
+      await page.tap('a[href="#compare"]');
+    }
+    console.log('PASS', engine, 'giraffe and zebra links, close-up, feeding and reset');
     await page.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {
