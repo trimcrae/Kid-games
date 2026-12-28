@@ -306,8 +306,8 @@ window.CPPets = (function () {
        - in the shade the colour leans towards the palette's own shade
          colour (usually deeper and a little more saturated, like real
          paint in shadow) instead of just going dark;
-       - past the brightest clay (the glaze's highlight) it lifts through
-         the palette's highlight colour towards white.
+       - at grazing angles keep the coat's own colour, lifting it gently
+         towards the palette highlight so the fibres stay visible.
      REF is the linear light of fully lit clay in the render; each sheet
      carries its own measured value in the manifest (a furry coat renders
      darker than smooth skin), and this is the fallback. */
@@ -341,16 +341,69 @@ window.CPPets = (function () {
     var base = cols[0], sh = cols[1], hi = cols[2];
     var s = Math.max(0, Math.min(1, (1 - k) * 1.3));          // how deep in the shade
     var light = Math.min(1, k);
-    var glow = k > 1 ? Math.min(1, (k - 1) / 0.3) : 0;        // the glaze highlight
+    var glow = Math.min(0.52, Math.max(0, k - 1) * 1.25);
     for (var c = 0; c < 3; c++) {
       var v = (base[c] + (sh[c] - base[c]) * s) * light;
-      if (glow > 0) {
-        v = v + (hi[c] - v) * Math.min(1, glow * 2);
-        v = v + (1 - v) * glow * 0.2;
-      }
+      if (glow > 0) v += (hi[c] - v) * glow;
       out[c] = v;
     }
     return out;
+  }
+
+  // These markings follow the eye line measured on the rig. The local
+  // axes move with the coat, even when the head rocks onto a lifted paw.
+  // Keep them inside the tintable region so the eyes and whiskers stay clear.
+  function headPose(sheet, frame) {
+    if (!sheet) return null;
+    if (!sheet.poses) return frame === "walk" || frame === "happywalk" ? sheet.step : null;
+    // A smile curls the eyelids upward without moving the skull. Measure
+    // the same pose with open eyes so hats and markings stay put.
+    return sheet.poses[frame === "happywalk" ? "walk" : frame === "happystep" ? "step" : frame];
+  }
+  function coatAxes(id, frame, w, h) {
+    var sheet = ART.sheets[id];
+    if (!sheet.poses || !sheet.poses.walk) return null;
+    var pose = headPose(sheet, frame), centre = pose ? pose.to : sheet.poses.walk.from;
+    var angle = pose ? pose.angle : 0;
+    return { x: centre[0]*w, y: centre[1]*h, cos: Math.cos(angle)/CELL, sin: Math.sin(angle)/CELL };
+  }
+
+  function taper(v) {
+    v = Math.min(1, Math.max(0, v));
+    return v * v * (3 - 2 * v);
+  }
+
+  // Signed strength. Positive exposes the accent colour. Negative deepens
+  // the underlying shade, preserving the player's patterns in both cases.
+  function marking(id, x, y) {
+    if (y < -4 || y > 2.2 || x > 4.6) return 0;
+    if (id === "twiggle") {
+      var width = 0.38 + Math.max(0, -y-0.7)*0.16 + Math.max(0, y)*0.2;
+      return 0.8 * taper((width-x)*3.4) * taper((y+3.6)*1.9) * taper((2-y)*2);
+    }
+    if (id === "puddlepop") {
+      // Tabby forehead stripes taper towards an M, with two cheek bars.
+      if (y < -0.87) {
+        var f = -y-0.87, bend = Math.sin(f*1.7)*0.12;
+        var central = taper((0.19+0.156*f-x)*4.2) * taper((f-0.22)*1.6);
+        var outer = taper((0.135+0.14*f-Math.abs(x-0.75-0.41*f-bend))*4.3);
+        return -0.56 * Math.max(central,outer) * taper(3.04-f) * taper(f*1.87);
+      }
+      if (x > 2.6) {
+        var bars = Math.abs(y + 0.29*(x-3) - 0.41);
+        var ink = taper((0.07+(x-2.6)*0.117-Math.abs(bars-.33))*5.4);
+        return -0.53 * ink * taper((x-2.6)*1.65);
+      }
+    }
+    if (id === "snorbit") {
+      var cheek = (x-1.05)*(x-1.05)*0.5 + (y-1.35)*(y-1.35)*1.46;
+      return 0.64 * taper(1.1-cheek);
+    }
+    if (id === "blorb") {
+      var mask = (x-1.96)*(x-1.96)*0.58 + y*y*0.69;
+      return -0.41 * taper(1.19-mask);
+    }
+    return 0;
   }
 
   /* Paint one tile of white clay in a palette: returns a canvas the size
@@ -360,6 +413,7 @@ window.CPPets = (function () {
     if (!lit || !id) return null;
     var L = pixelsOf(lit), M = pixelsOf(id);
     var w = L.width, h = L.height, d = L.data, m = M.data;
+    var axes = /^(twiggle|puddlepop|snorbit|blorb)$/.test(sheetId) && coatAxes(sheetId, name, w, h);
     var ref = (ART.sheets[sheetId] && ART.sheets[sheetId].ref) || REF;
     var colsB = null, colsA = null, cb = [0, 0, 0], ca = [0, 0, 0];
     var fnB = typeof pal.B === "function" || typeof pal.b === "function" || typeof pal.L === "function";
@@ -373,18 +427,26 @@ window.CPPets = (function () {
         // the class weights are read relative to that coverage
         var ma = m[i + 3];
         if (ma < 24) continue;                             // the floor shadow: as rendered
-        var body = m[i] / ma, acc = m[i + 1] / ma;
+        // getImageData returns unpremultiplied channels. Dividing them
+        // by alpha again puts a bright fringe around individual hairs.
+        var body = m[i] / 255, acc = m[i + 1] / 255;
         // The blue part of the mask is the glossy eye. Deepen the pupil
         // while preserving the reflected light and the original iris hue.
-        if (m[i + 2] > ma * 0.8) {
+        if (m[i + 2] > 204) {
           var exposure = Math.min(1, Math.max(d[i], d[i+1], d[i+2]) / 195);
-          var gain = 0.12 + 0.88 * exposure * exposure;
+          var gain = 0.36 + 0.64 * exposure * exposure;
           d[i] *= gain; d[i+1] *= gain; d[i+2] *= gain;
           continue;
         }
         if (body + acc <= 0.002) continue;                // nose, mouth: as rendered
         var fixed = Math.max(0, 1 - body - acc);
         var k = (0.2126 * LIN[d[i]] + 0.7152 * LIN[d[i + 1]] + 0.0722 * LIN[d[i + 2]]) / ref;
+        if (axes && body > 0) {
+          var dx = x - axes.x, dy = y - axes.y;
+          var t = marking(sheetId, Math.abs(dx*axes.cos + dy*axes.sin), dy*axes.cos - dx*axes.sin);
+          if (t < 0) k *= 1 + t * body;
+          else { acc += t * body; body *= 1 - t; }
+        }
         var r = LIN[d[i]] * fixed, g = LIN[d[i + 1]] * fixed, b = LIN[d[i + 2]] * fixed;
         if (body > 0) {
           if (!colsB || fnB) colsB = paintColours(pal, "B", x, y, w, h);
@@ -546,8 +608,8 @@ window.CPPets = (function () {
     // The 3D rig rocks onto one foot. Rotate the fitted wardrobe around
     // the eyes measured in the matching Blender masks, including when mirrored.
     var sheet = ART && ART.sheets && ART.sheets[speciesId];
-    var step = sheet && sheet.step;
-    if (step && (opts.frame === "walk" || opts.frame === "happywalk")) {
+    var step = headPose(sheet, opts.frame);
+    if (step) {
       g.translate(x + w * step.to[0], y + h * step.to[1]);
       g.rotate(step.angle);
       g.translate(-x - w * step.from[0], -y - h * step.from[1]);
@@ -555,6 +617,23 @@ window.CPPets = (function () {
     drawWear(g, speciesId, x, y, w, h, opts.wear, opts.level || 1);
     g.restore();
     return { x: x, y: y, w: w, h: h, scale: scale };
+  }
+
+  // One full left/right cycle. Time is in seconds so the cadence is
+  // independent of the refresh rate. Older offline sheets have one footfall.
+  var gait = ["idle", "stride", "walk", "pass", "idle", "settle", "step", "settle"];
+  function walkPose(id, seconds, happy) {
+    var sheet = ART && ART.sheets && ART.sheets[id];
+    var phase = seconds * (id === "snorbit" || id === "zibbit" ? 1.75 : id === "glimmr" ? 0.85 : 1.42);
+    var at = Math.floor(phase * 8) % 8;
+    var frame = gait[at], poses = sheet && sheet.poses;
+    var up = at % 4 === 1 || at % 4 === 2;
+    // A second happy pose keeps tails, hats and other asymmetric features
+    // facing the same way as the planted paw changes.
+    if (happy) frame = !up ? "happy" : (at >= 4 && poses && poses.happystep ? "happystep" : "happywalk");
+    else if (!poses || !poses.step) frame = up ? "walk" : "idle";
+    return { frame: frame, lift: (id === "snorbit" || id === "zibbit")
+      ? -0.36 * Math.pow(Math.sin(phase * Math.PI * 2), 2) : 0 };
   }
 
   /* A small picture for chips, buttons and the family board. `pxSize`
@@ -610,9 +689,6 @@ window.CPPets = (function () {
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
     if (!opts.keep) g.clearRect(0, 0, canvas.width, canvas.height);
-    g.globalAlpha = 0.18; g.fillStyle = "#2b2440";
-    g.beginPath(); g.ellipse(cx, canvas.height - scale * 1.8, w * 0.34, scale * 1.2, 0, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = 1;
     if (!sp) return;
     g.save();
     // rock about the bottom of the egg
@@ -669,12 +745,6 @@ window.CPPets = (function () {
     var y = Math.round(canvas.height - h - scale) + (opts.bob || 0);
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
-    g.globalAlpha = 0.16;
-    g.fillStyle = "#2b2440";
-    g.beginPath();
-    g.ellipse(cx, canvas.height - scale * 1.2, w * 0.4, scale * 0.9, 0, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = 1;
     g.save();
     if (opts.flip) { g.translate(2 * cx, 0); g.scale(-1, 1); }
     var br = opts.breathe || 0;
@@ -714,6 +784,7 @@ window.CPPets = (function () {
     colour: colour,
     wearById: wearById,
     sprite: sprite,
+    walkPose: walkPose,
     draw: draw,
     chip: chip
   };
