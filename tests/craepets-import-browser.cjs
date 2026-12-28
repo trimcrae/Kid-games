@@ -8,7 +8,7 @@ const http = require("node:http");
 const path = require("node:path");
 const { chromium } = require("playwright-core");
 const ROOT = path.resolve(__dirname, "..");
-const MIME = {".html":"text/html",".js":"text/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".mp3":"audio/mpeg",".json":"application/json",".ttf":"font/ttf"};
+const MIME = {".html":"text/html",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".mp3":"audio/mpeg",".json":"application/json",".ttf":"font/ttf"};
 async function startServer() {
   const server = http.createServer(async (req, res) => {
     try {
