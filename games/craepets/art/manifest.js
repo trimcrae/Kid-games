@@ -12,7 +12,11 @@ window.CPArt = {
   "happy",
   "sleep",
   "walk",
-  "happywalk"
+  "happywalk",
+  "stride",
+  "pass",
+  "step",
+  "settle"
  ],
  "petpetFrame": [
   8,
@@ -22,18 +26,86 @@ window.CPArt = {
   "blorb": {
    "file": "blorb.webp",
    "idfile": "blorb-id.webp",
-   "portraitTop": 80,
-   "ref": 0.746,
-   "src": "4267c86aa23a",
+   "portraitTop": 81,
+   "poses": {
+    "happywalk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45909
+     ],
+     "to": [
+      0.50938,
+      0.44318
+     ]
+    },
+    "pass": {
+     "angle": 0.02181661564992912,
+     "from": [
+      0.5,
+      0.45909
+     ],
+     "to": [
+      0.50469,
+      0.45568
+     ]
+    },
+    "settle": {
+     "angle": -0.029670597283903602,
+     "from": [
+      0.5,
+      0.45909
+     ],
+     "to": [
+      0.49531,
+      0.45341
+     ]
+    },
+    "step": {
+     "angle": -0.05585053606381855,
+     "from": [
+      0.5,
+      0.45909
+     ],
+     "to": [
+      0.48906,
+      0.45114
+     ]
+    },
+    "stride": {
+     "angle": 0.028797932657906436,
+     "from": [
+      0.5,
+      0.45909
+     ],
+     "to": [
+      0.50469,
+      0.45455
+     ]
+    },
+    "walk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45909
+     ],
+     "to": [
+      0.51094,
+      0.45114
+     ]
+    }
+   },
+   "ref": 0.673,
+   "src": "439a79a90f64",
    "step": {
-    "angle": 0.06981317007977318,
+    "angle": 0.05585053606381855,
     "from": [
      0.5,
-     0.53523
+     0.45909
     ],
     "to": [
-     0.50156,
-     0.51136
+     0.51094,
+     0.45114
     ]
    },
    "tile": [
@@ -73,12 +145,44 @@ window.CPArt = {
      0,
      0
     ],
+    "pass": [
+     7,
+     0
+    ],
+    "pass-id": [
+     7,
+     0
+    ],
+    "settle": [
+     1,
+     1
+    ],
+    "settle-id": [
+     1,
+     1
+    ],
     "sleep": [
      3,
      0
     ],
     "sleep-id": [
      3,
+     0
+    ],
+    "step": [
+     0,
+     1
+    ],
+    "step-id": [
+     0,
+     1
+    ],
+    "stride": [
+     6,
+     0
+    ],
+    "stride-id": [
+     6,
      0
     ],
     "walk": [
@@ -90,111 +194,111 @@ window.CPArt = {
      0
     ],
     "wear-beanie": [
-     3,
+     7,
      1
     ],
     "wear-bluescarf": [
-     5,
-     3
+     1,
+     4
     ],
     "wear-bow": [
-     1,
+     5,
      1
     ],
     "wear-bowtie": [
-     6,
-     3
+     2,
+     4
     ],
     "wear-bunnyears": [
-     0,
+     4,
      2
     ],
     "wear-chef": [
-     4,
-     1
+     0,
+     2
     ],
     "wear-cowboy": [
-     6,
-     1
+     2,
+     2
     ],
     "wear-crown": [
-     7,
-     0
+     3,
+     1
     ],
     "wear-flowercrown": [
-     2,
+     6,
      1
     ],
     "wear-glasses": [
-     0,
+     4,
      3
     ],
     "wear-halo": [
-     4,
-     2
+     0,
+     3
     ],
     "wear-heartglasses": [
-     2,
+     6,
      3
     ],
     "wear-helmet": [
-     5,
-     1
+     1,
+     2
     ],
     "wear-medal": [
-     0,
+     4,
      4
     ],
     "wear-partyhat": [
-     0,
+     4,
      1
     ],
     "wear-pearls": [
-     7,
-     3
+     3,
+     4
     ],
     "wear-pirate": [
-     1,
-     2
-    ],
-    "wear-princess": [
-     3,
-     2
-    ],
-    "wear-pumpkinhat": [
-     7,
-     2
-    ],
-    "wear-santahat": [
-     6,
-     2
-    ],
-    "wear-scarf": [
-     4,
-     3
-    ],
-    "wear-starcrown": [
      5,
      2
     ],
-    "wear-starglasses": [
+    "wear-princess": [
+     7,
+     2
+    ],
+    "wear-pumpkinhat": [
      3,
      3
     ],
-    "wear-sunglasses": [
+    "wear-santahat": [
+     2,
+     3
+    ],
+    "wear-scarf": [
+     0,
+     4
+    ],
+    "wear-starcrown": [
      1,
      3
     ],
-    "wear-tiara": [
-     6,
-     0
-    ],
-    "wear-tophat": [
+    "wear-starglasses": [
      7,
+     3
+    ],
+    "wear-sunglasses": [
+     5,
+     3
+    ],
+    "wear-tiara": [
+     2,
      1
     ],
+    "wear-tophat": [
+     3,
+     2
+    ],
     "wear-wizard": [
-     2,
+     6,
      2
     ]
    }
@@ -202,8 +306,8 @@ window.CPArt = {
   "egg": {
    "file": "egg.webp",
    "idfile": "egg-id.webp",
-   "ref": 0.772,
-   "src": "4267c86aa23a",
+   "ref": 0.74,
+   "src": "439a79a90f64",
    "tile": [
     320,
     440
@@ -239,17 +343,85 @@ window.CPArt = {
    "file": "flarn.webp",
    "idfile": "flarn-id.webp",
    "portraitTop": 53,
-   "ref": 0.761,
-   "src": "4267c86aa23a",
+   "poses": {
+    "happywalk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45568
+     ],
+     "to": [
+      0.50938,
+      0.44091
+     ]
+    },
+    "pass": {
+     "angle": 0.02181661564992912,
+     "from": [
+      0.5,
+      0.45568
+     ],
+     "to": [
+      0.50313,
+      0.45227
+     ]
+    },
+    "settle": {
+     "angle": -0.029670597283903602,
+     "from": [
+      0.5,
+      0.45568
+     ],
+     "to": [
+      0.49375,
+      0.45114
+     ]
+    },
+    "step": {
+     "angle": -0.05585053606381855,
+     "from": [
+      0.5,
+      0.45568
+     ],
+     "to": [
+      0.48906,
+      0.44773
+     ]
+    },
+    "stride": {
+     "angle": 0.028797932657906436,
+     "from": [
+      0.5,
+      0.45568
+     ],
+     "to": [
+      0.50625,
+      0.45114
+     ]
+    },
+    "walk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45568
+     ],
+     "to": [
+      0.51094,
+      0.44773
+     ]
+    }
+   },
+   "ref": 0.709,
+   "src": "439a79a90f64",
    "step": {
-    "angle": 0.06981317007977318,
+    "angle": 0.05585053606381855,
     "from": [
      0.5,
-     0.53295
+     0.45568
     ],
     "to": [
-     0.5,
-     0.51023
+     0.51094,
+     0.44773
     ]
    },
    "tile": [
@@ -289,12 +461,44 @@ window.CPArt = {
      0,
      0
     ],
+    "pass": [
+     7,
+     0
+    ],
+    "pass-id": [
+     7,
+     0
+    ],
+    "settle": [
+     1,
+     1
+    ],
+    "settle-id": [
+     1,
+     1
+    ],
     "sleep": [
      3,
      0
     ],
     "sleep-id": [
      3,
+     0
+    ],
+    "step": [
+     0,
+     1
+    ],
+    "step-id": [
+     0,
+     1
+    ],
+    "stride": [
+     6,
+     0
+    ],
+    "stride-id": [
+     6,
      0
     ],
     "walk": [
@@ -306,111 +510,111 @@ window.CPArt = {
      0
     ],
     "wear-beanie": [
-     3,
+     7,
      1
     ],
     "wear-bluescarf": [
-     5,
-     3
+     1,
+     4
     ],
     "wear-bow": [
-     1,
+     5,
      1
     ],
     "wear-bowtie": [
-     6,
-     3
+     2,
+     4
     ],
     "wear-bunnyears": [
-     0,
+     4,
      2
     ],
     "wear-chef": [
-     4,
-     1
+     0,
+     2
     ],
     "wear-cowboy": [
-     6,
-     1
+     2,
+     2
     ],
     "wear-crown": [
-     7,
-     0
+     3,
+     1
     ],
     "wear-flowercrown": [
-     2,
+     6,
      1
     ],
     "wear-glasses": [
-     0,
+     4,
      3
     ],
     "wear-halo": [
-     4,
-     2
+     0,
+     3
     ],
     "wear-heartglasses": [
-     2,
+     6,
      3
     ],
     "wear-helmet": [
-     5,
-     1
+     1,
+     2
     ],
     "wear-medal": [
-     0,
+     4,
      4
     ],
     "wear-partyhat": [
-     0,
+     4,
      1
     ],
     "wear-pearls": [
-     7,
-     3
+     3,
+     4
     ],
     "wear-pirate": [
-     1,
-     2
-    ],
-    "wear-princess": [
-     3,
-     2
-    ],
-    "wear-pumpkinhat": [
-     7,
-     2
-    ],
-    "wear-santahat": [
-     6,
-     2
-    ],
-    "wear-scarf": [
-     4,
-     3
-    ],
-    "wear-starcrown": [
      5,
      2
     ],
-    "wear-starglasses": [
+    "wear-princess": [
+     7,
+     2
+    ],
+    "wear-pumpkinhat": [
      3,
      3
     ],
-    "wear-sunglasses": [
+    "wear-santahat": [
+     2,
+     3
+    ],
+    "wear-scarf": [
+     0,
+     4
+    ],
+    "wear-starcrown": [
      1,
      3
     ],
-    "wear-tiara": [
-     6,
-     0
-    ],
-    "wear-tophat": [
+    "wear-starglasses": [
      7,
+     3
+    ],
+    "wear-sunglasses": [
+     5,
+     3
+    ],
+    "wear-tiara": [
+     2,
      1
     ],
+    "wear-tophat": [
+     3,
+     2
+    ],
     "wear-wizard": [
-     2,
+     6,
      2
     ]
    }
@@ -418,9 +622,88 @@ window.CPArt = {
   "glimmr": {
    "file": "glimmr.webp",
    "idfile": "glimmr-id.webp",
-   "portraitTop": 68,
-   "ref": 0.792,
-   "src": "4267c86aa23a",
+   "portraitTop": 70,
+   "poses": {
+    "happywalk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.43068
+     ],
+     "to": [
+      0.50938,
+      0.41591
+     ]
+    },
+    "pass": {
+     "angle": 0.02181661564992912,
+     "from": [
+      0.5,
+      0.43068
+     ],
+     "to": [
+      0.50469,
+      0.42841
+     ]
+    },
+    "settle": {
+     "angle": -0.029670597283903602,
+     "from": [
+      0.5,
+      0.43068
+     ],
+     "to": [
+      0.49531,
+      0.42614
+     ]
+    },
+    "step": {
+     "angle": -0.05585053606381855,
+     "from": [
+      0.5,
+      0.43068
+     ],
+     "to": [
+      0.48906,
+      0.42386
+     ]
+    },
+    "stride": {
+     "angle": 0.028797932657906436,
+     "from": [
+      0.5,
+      0.43068
+     ],
+     "to": [
+      0.50469,
+      0.42727
+     ]
+    },
+    "walk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.43068
+     ],
+     "to": [
+      0.51094,
+      0.42386
+     ]
+    }
+   },
+   "ref": 0.695,
+   "src": "439a79a90f64",
+   "step": {
+    "angle": 0.05585053606381855,
+    "from": [
+     0.5,
+     0.43068
+    ],
+    "to": [
+     0.51094,
+     0.42386
+    ]
+   },
    "tile": [
     320,
     440
@@ -458,12 +741,44 @@ window.CPArt = {
      0,
      0
     ],
+    "pass": [
+     7,
+     0
+    ],
+    "pass-id": [
+     7,
+     0
+    ],
+    "settle": [
+     1,
+     1
+    ],
+    "settle-id": [
+     1,
+     1
+    ],
     "sleep": [
      3,
      0
     ],
     "sleep-id": [
      3,
+     0
+    ],
+    "step": [
+     0,
+     1
+    ],
+    "step-id": [
+     0,
+     1
+    ],
+    "stride": [
+     6,
+     0
+    ],
+    "stride-id": [
+     6,
      0
     ],
     "walk": [
@@ -475,118 +790,118 @@ window.CPArt = {
      0
     ],
     "wear-beanie": [
-     3,
+     7,
      1
     ],
     "wear-bluescarf": [
-     5,
-     3
+     1,
+     4
     ],
     "wear-bow": [
-     1,
+     5,
      1
     ],
     "wear-bowtie": [
-     6,
-     3
+     2,
+     4
     ],
     "wear-bunnyears": [
-     0,
+     4,
      2
     ],
     "wear-chef": [
-     4,
-     1
+     0,
+     2
     ],
     "wear-cowboy": [
-     6,
-     1
+     2,
+     2
     ],
     "wear-crown": [
-     7,
-     0
+     3,
+     1
     ],
     "wear-flowercrown": [
-     2,
+     6,
      1
     ],
     "wear-glasses": [
-     0,
+     4,
      3
     ],
     "wear-halo": [
-     4,
-     2
+     0,
+     3
     ],
     "wear-heartglasses": [
-     2,
+     6,
      3
     ],
     "wear-helmet": [
-     5,
-     1
+     1,
+     2
     ],
     "wear-medal": [
-     0,
+     4,
      4
     ],
     "wear-partyhat": [
-     0,
+     4,
      1
     ],
     "wear-pearls": [
-     7,
-     3
+     3,
+     4
     ],
     "wear-pirate": [
-     1,
-     2
-    ],
-    "wear-princess": [
-     3,
-     2
-    ],
-    "wear-pumpkinhat": [
-     7,
-     2
-    ],
-    "wear-santahat": [
-     6,
-     2
-    ],
-    "wear-scarf": [
-     4,
-     3
-    ],
-    "wear-starcrown": [
      5,
      2
     ],
-    "wear-starglasses": [
+    "wear-princess": [
+     7,
+     2
+    ],
+    "wear-pumpkinhat": [
      3,
      3
     ],
-    "wear-sunglasses": [
+    "wear-santahat": [
+     2,
+     3
+    ],
+    "wear-scarf": [
+     0,
+     4
+    ],
+    "wear-starcrown": [
      1,
      3
     ],
-    "wear-tiara": [
-     6,
-     0
-    ],
-    "wear-tophat": [
+    "wear-starglasses": [
      7,
+     3
+    ],
+    "wear-sunglasses": [
+     5,
+     3
+    ],
+    "wear-tiara": [
+     2,
      1
     ],
+    "wear-tophat": [
+     3,
+     2
+    ],
     "wear-wizard": [
-     2,
+     6,
      2
     ]
    }
   },
   "petpets": {
    "file": "petpets.webp",
-   "src": "4267c86aa23a",
+   "src": "439a79a90f64",
    "tile": [
     160,
     160
@@ -629,18 +944,86 @@ window.CPArt = {
   "puddlepop": {
    "file": "puddlepop.webp",
    "idfile": "puddlepop-id.webp",
-   "portraitTop": 59,
-   "ref": 0.784,
-   "src": "4267c86aa23a",
+   "portraitTop": 71,
+   "poses": {
+    "happywalk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.50938,
+      0.44091
+     ]
+    },
+    "pass": {
+     "angle": 0.02181661564992912,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.50469,
+      0.45455
+     ]
+    },
+    "settle": {
+     "angle": -0.029670597283903602,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.49531,
+      0.45227
+     ]
+    },
+    "step": {
+     "angle": -0.05585053606381855,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.48906,
+      0.44886
+     ]
+    },
+    "stride": {
+     "angle": 0.028797932657906436,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.50469,
+      0.45227
+     ]
+    },
+    "walk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.51094,
+      0.44886
+     ]
+    }
+   },
+   "ref": 0.686,
+   "src": "439a79a90f64",
    "step": {
-    "angle": 0.06981317007977318,
+    "angle": 0.05585053606381855,
     "from": [
      0.5,
-     0.53295
+     0.45682
     ],
     "to": [
-     0.5,
-     0.51023
+     0.51094,
+     0.44886
     ]
    },
    "tile": [
@@ -680,12 +1063,44 @@ window.CPArt = {
      0,
      0
     ],
+    "pass": [
+     7,
+     0
+    ],
+    "pass-id": [
+     7,
+     0
+    ],
+    "settle": [
+     1,
+     1
+    ],
+    "settle-id": [
+     1,
+     1
+    ],
     "sleep": [
      3,
      0
     ],
     "sleep-id": [
      3,
+     0
+    ],
+    "step": [
+     0,
+     1
+    ],
+    "step-id": [
+     0,
+     1
+    ],
+    "stride": [
+     6,
+     0
+    ],
+    "stride-id": [
+     6,
      0
     ],
     "walk": [
@@ -697,111 +1112,111 @@ window.CPArt = {
      0
     ],
     "wear-beanie": [
-     3,
+     7,
      1
     ],
     "wear-bluescarf": [
-     5,
-     3
+     1,
+     4
     ],
     "wear-bow": [
-     1,
+     5,
      1
     ],
     "wear-bowtie": [
-     6,
-     3
+     2,
+     4
     ],
     "wear-bunnyears": [
-     0,
+     4,
      2
     ],
     "wear-chef": [
-     4,
-     1
+     0,
+     2
     ],
     "wear-cowboy": [
-     6,
-     1
+     2,
+     2
     ],
     "wear-crown": [
-     7,
-     0
+     3,
+     1
     ],
     "wear-flowercrown": [
-     2,
+     6,
      1
     ],
     "wear-glasses": [
-     0,
+     4,
      3
     ],
     "wear-halo": [
-     4,
-     2
+     0,
+     3
     ],
     "wear-heartglasses": [
-     2,
+     6,
      3
     ],
     "wear-helmet": [
-     5,
-     1
+     1,
+     2
     ],
     "wear-medal": [
-     0,
+     4,
      4
     ],
     "wear-partyhat": [
-     0,
+     4,
      1
     ],
     "wear-pearls": [
-     7,
-     3
+     3,
+     4
     ],
     "wear-pirate": [
-     1,
-     2
-    ],
-    "wear-princess": [
-     3,
-     2
-    ],
-    "wear-pumpkinhat": [
-     7,
-     2
-    ],
-    "wear-santahat": [
-     6,
-     2
-    ],
-    "wear-scarf": [
-     4,
-     3
-    ],
-    "wear-starcrown": [
      5,
      2
     ],
-    "wear-starglasses": [
+    "wear-princess": [
+     7,
+     2
+    ],
+    "wear-pumpkinhat": [
      3,
      3
     ],
-    "wear-sunglasses": [
+    "wear-santahat": [
+     2,
+     3
+    ],
+    "wear-scarf": [
+     0,
+     4
+    ],
+    "wear-starcrown": [
      1,
      3
     ],
-    "wear-tiara": [
-     6,
-     0
-    ],
-    "wear-tophat": [
+    "wear-starglasses": [
      7,
+     3
+    ],
+    "wear-sunglasses": [
+     5,
+     3
+    ],
+    "wear-tiara": [
+     2,
      1
     ],
+    "wear-tophat": [
+     3,
+     2
+    ],
     "wear-wizard": [
-     2,
+     6,
      2
     ]
    }
@@ -809,18 +1224,86 @@ window.CPArt = {
   "snorbit": {
    "file": "snorbit.webp",
    "idfile": "snorbit-id.webp",
-   "portraitTop": 7,
-   "ref": 0.777,
-   "src": "4267c86aa23a",
+   "portraitTop": 10,
+   "poses": {
+    "happywalk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45341
+     ],
+     "to": [
+      0.50938,
+      0.43977
+     ]
+    },
+    "pass": {
+     "angle": 0.02181661564992912,
+     "from": [
+      0.5,
+      0.45341
+     ],
+     "to": [
+      0.50469,
+      0.45114
+     ]
+    },
+    "settle": {
+     "angle": -0.029670597283903602,
+     "from": [
+      0.5,
+      0.45341
+     ],
+     "to": [
+      0.49531,
+      0.45
+     ]
+    },
+    "step": {
+     "angle": -0.05585053606381855,
+     "from": [
+      0.5,
+      0.45341
+     ],
+     "to": [
+      0.48906,
+      0.44545
+     ]
+    },
+    "stride": {
+     "angle": 0.028797932657906436,
+     "from": [
+      0.5,
+      0.45341
+     ],
+     "to": [
+      0.50469,
+      0.45
+     ]
+    },
+    "walk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45341
+     ],
+     "to": [
+      0.51094,
+      0.44545
+     ]
+    }
+   },
+   "ref": 0.68,
+   "src": "439a79a90f64",
    "step": {
-    "angle": 0.06981317007977318,
+    "angle": 0.05585053606381855,
     "from": [
      0.5,
-     0.53182
+     0.45341
     ],
     "to": [
-     0.5,
-     0.50682
+     0.51094,
+     0.44545
     ]
    },
    "tile": [
@@ -860,12 +1343,44 @@ window.CPArt = {
      0,
      0
     ],
+    "pass": [
+     7,
+     0
+    ],
+    "pass-id": [
+     7,
+     0
+    ],
+    "settle": [
+     1,
+     1
+    ],
+    "settle-id": [
+     1,
+     1
+    ],
     "sleep": [
      3,
      0
     ],
     "sleep-id": [
      3,
+     0
+    ],
+    "step": [
+     0,
+     1
+    ],
+    "step-id": [
+     0,
+     1
+    ],
+    "stride": [
+     6,
+     0
+    ],
+    "stride-id": [
+     6,
      0
     ],
     "walk": [
@@ -877,111 +1392,111 @@ window.CPArt = {
      0
     ],
     "wear-beanie": [
-     3,
+     7,
      1
     ],
     "wear-bluescarf": [
-     5,
-     3
+     1,
+     4
     ],
     "wear-bow": [
-     1,
+     5,
      1
     ],
     "wear-bowtie": [
-     6,
-     3
+     2,
+     4
     ],
     "wear-bunnyears": [
-     0,
+     4,
      2
     ],
     "wear-chef": [
-     4,
-     1
+     0,
+     2
     ],
     "wear-cowboy": [
-     6,
-     1
+     2,
+     2
     ],
     "wear-crown": [
-     7,
-     0
+     3,
+     1
     ],
     "wear-flowercrown": [
-     2,
+     6,
      1
     ],
     "wear-glasses": [
-     0,
+     4,
      3
     ],
     "wear-halo": [
-     4,
-     2
+     0,
+     3
     ],
     "wear-heartglasses": [
-     2,
+     6,
      3
     ],
     "wear-helmet": [
-     5,
-     1
+     1,
+     2
     ],
     "wear-medal": [
-     0,
+     4,
      4
     ],
     "wear-partyhat": [
-     0,
+     4,
      1
     ],
     "wear-pearls": [
-     7,
-     3
+     3,
+     4
     ],
     "wear-pirate": [
-     1,
-     2
-    ],
-    "wear-princess": [
-     3,
-     2
-    ],
-    "wear-pumpkinhat": [
-     7,
-     2
-    ],
-    "wear-santahat": [
-     6,
-     2
-    ],
-    "wear-scarf": [
-     4,
-     3
-    ],
-    "wear-starcrown": [
      5,
      2
     ],
-    "wear-starglasses": [
+    "wear-princess": [
+     7,
+     2
+    ],
+    "wear-pumpkinhat": [
      3,
      3
     ],
-    "wear-sunglasses": [
+    "wear-santahat": [
+     2,
+     3
+    ],
+    "wear-scarf": [
+     0,
+     4
+    ],
+    "wear-starcrown": [
      1,
      3
     ],
-    "wear-tiara": [
-     6,
-     0
-    ],
-    "wear-tophat": [
+    "wear-starglasses": [
      7,
+     3
+    ],
+    "wear-sunglasses": [
+     5,
+     3
+    ],
+    "wear-tiara": [
+     2,
      1
     ],
+    "wear-tophat": [
+     3,
+     2
+    ],
     "wear-wizard": [
-     2,
+     6,
      2
     ]
    }
@@ -990,17 +1505,85 @@ window.CPArt = {
    "file": "twiggle.webp",
    "idfile": "twiggle-id.webp",
    "portraitTop": 57,
-   "ref": 0.784,
-   "src": "4267c86aa23a",
+   "poses": {
+    "happywalk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.50938,
+      0.44091
+     ]
+    },
+    "pass": {
+     "angle": 0.02181661564992912,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.50469,
+      0.45341
+     ]
+    },
+    "settle": {
+     "angle": -0.029670597283903602,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.49375,
+      0.45227
+     ]
+    },
+    "step": {
+     "angle": -0.05585053606381855,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.48906,
+      0.44773
+     ]
+    },
+    "stride": {
+     "angle": 0.028797932657906436,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.50625,
+      0.45227
+     ]
+    },
+    "walk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.45682
+     ],
+     "to": [
+      0.51094,
+      0.44773
+     ]
+    }
+   },
+   "ref": 0.695,
+   "src": "439a79a90f64",
    "step": {
-    "angle": 0.06981317007977318,
+    "angle": 0.05585053606381855,
     "from": [
      0.5,
-     0.53295
+     0.45682
     ],
     "to": [
-     0.5,
-     0.51023
+     0.51094,
+     0.44773
     ]
    },
    "tile": [
@@ -1040,12 +1623,44 @@ window.CPArt = {
      0,
      0
     ],
+    "pass": [
+     7,
+     0
+    ],
+    "pass-id": [
+     7,
+     0
+    ],
+    "settle": [
+     1,
+     1
+    ],
+    "settle-id": [
+     1,
+     1
+    ],
     "sleep": [
      3,
      0
     ],
     "sleep-id": [
      3,
+     0
+    ],
+    "step": [
+     0,
+     1
+    ],
+    "step-id": [
+     0,
+     1
+    ],
+    "stride": [
+     6,
+     0
+    ],
+    "stride-id": [
+     6,
      0
     ],
     "walk": [
@@ -1057,111 +1672,111 @@ window.CPArt = {
      0
     ],
     "wear-beanie": [
-     3,
+     7,
      1
     ],
     "wear-bluescarf": [
-     5,
-     3
+     1,
+     4
     ],
     "wear-bow": [
-     1,
+     5,
      1
     ],
     "wear-bowtie": [
-     6,
-     3
+     2,
+     4
     ],
     "wear-bunnyears": [
-     0,
+     4,
      2
     ],
     "wear-chef": [
-     4,
-     1
+     0,
+     2
     ],
     "wear-cowboy": [
-     6,
-     1
+     2,
+     2
     ],
     "wear-crown": [
-     7,
-     0
+     3,
+     1
     ],
     "wear-flowercrown": [
-     2,
+     6,
      1
     ],
     "wear-glasses": [
-     0,
+     4,
      3
     ],
     "wear-halo": [
-     4,
-     2
+     0,
+     3
     ],
     "wear-heartglasses": [
-     2,
+     6,
      3
     ],
     "wear-helmet": [
-     5,
-     1
+     1,
+     2
     ],
     "wear-medal": [
-     0,
+     4,
      4
     ],
     "wear-partyhat": [
-     0,
+     4,
      1
     ],
     "wear-pearls": [
-     7,
-     3
+     3,
+     4
     ],
     "wear-pirate": [
-     1,
-     2
-    ],
-    "wear-princess": [
-     3,
-     2
-    ],
-    "wear-pumpkinhat": [
-     7,
-     2
-    ],
-    "wear-santahat": [
-     6,
-     2
-    ],
-    "wear-scarf": [
-     4,
-     3
-    ],
-    "wear-starcrown": [
      5,
      2
     ],
-    "wear-starglasses": [
+    "wear-princess": [
+     7,
+     2
+    ],
+    "wear-pumpkinhat": [
      3,
      3
     ],
-    "wear-sunglasses": [
+    "wear-santahat": [
+     2,
+     3
+    ],
+    "wear-scarf": [
+     0,
+     4
+    ],
+    "wear-starcrown": [
      1,
      3
     ],
-    "wear-tiara": [
-     6,
-     0
-    ],
-    "wear-tophat": [
+    "wear-starglasses": [
      7,
+     3
+    ],
+    "wear-sunglasses": [
+     5,
+     3
+    ],
+    "wear-tiara": [
+     2,
      1
     ],
+    "wear-tophat": [
+     3,
+     2
+    ],
     "wear-wizard": [
-     2,
+     6,
      2
     ]
    }
@@ -1170,17 +1785,85 @@ window.CPArt = {
    "file": "zibbit.webp",
    "idfile": "zibbit-id.webp",
    "portraitTop": 107,
-   "ref": 0.746,
-   "src": "4267c86aa23a",
+   "poses": {
+    "happywalk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.44545
+     ],
+     "to": [
+      0.5125,
+      0.42159
+     ]
+    },
+    "pass": {
+     "angle": 0.02181661564992912,
+     "from": [
+      0.5,
+      0.44545
+     ],
+     "to": [
+      0.50313,
+      0.44432
+     ]
+    },
+    "settle": {
+     "angle": -0.029670597283903602,
+     "from": [
+      0.5,
+      0.44545
+     ],
+     "to": [
+      0.49375,
+      0.44205
+     ]
+    },
+    "step": {
+     "angle": -0.05585053606381855,
+     "from": [
+      0.5,
+      0.44545
+     ],
+     "to": [
+      0.48906,
+      0.43864
+     ]
+    },
+    "stride": {
+     "angle": 0.028797932657906436,
+     "from": [
+      0.5,
+      0.44545
+     ],
+     "to": [
+      0.50625,
+      0.44205
+     ]
+    },
+    "walk": {
+     "angle": 0.05585053606381855,
+     "from": [
+      0.5,
+      0.44545
+     ],
+     "to": [
+      0.51094,
+      0.43864
+     ]
+    }
+   },
+   "ref": 0.667,
+   "src": "439a79a90f64",
    "step": {
-    "angle": 0.06981317007977318,
+    "angle": 0.05585053606381855,
     "from": [
      0.5,
-     0.44205
+     0.44545
     ],
     "to": [
-     0.5,
-     0.41591
+     0.51094,
+     0.43864
     ]
    },
    "tile": [
@@ -1220,12 +1903,44 @@ window.CPArt = {
      0,
      0
     ],
+    "pass": [
+     7,
+     0
+    ],
+    "pass-id": [
+     7,
+     0
+    ],
+    "settle": [
+     1,
+     1
+    ],
+    "settle-id": [
+     1,
+     1
+    ],
     "sleep": [
      3,
      0
     ],
     "sleep-id": [
      3,
+     0
+    ],
+    "step": [
+     0,
+     1
+    ],
+    "step-id": [
+     0,
+     1
+    ],
+    "stride": [
+     6,
+     0
+    ],
+    "stride-id": [
+     6,
      0
     ],
     "walk": [
@@ -1237,111 +1952,111 @@ window.CPArt = {
      0
     ],
     "wear-beanie": [
-     3,
+     7,
      1
     ],
     "wear-bluescarf": [
-     5,
-     3
+     1,
+     4
     ],
     "wear-bow": [
-     1,
+     5,
      1
     ],
     "wear-bowtie": [
-     6,
-     3
+     2,
+     4
     ],
     "wear-bunnyears": [
-     0,
+     4,
      2
     ],
     "wear-chef": [
-     4,
-     1
+     0,
+     2
     ],
     "wear-cowboy": [
-     6,
-     1
+     2,
+     2
     ],
     "wear-crown": [
-     7,
-     0
+     3,
+     1
     ],
     "wear-flowercrown": [
-     2,
+     6,
      1
     ],
     "wear-glasses": [
-     0,
+     4,
      3
     ],
     "wear-halo": [
-     4,
-     2
+     0,
+     3
     ],
     "wear-heartglasses": [
-     2,
+     6,
      3
     ],
     "wear-helmet": [
-     5,
-     1
+     1,
+     2
     ],
     "wear-medal": [
-     0,
+     4,
      4
     ],
     "wear-partyhat": [
-     0,
+     4,
      1
     ],
     "wear-pearls": [
-     7,
-     3
+     3,
+     4
     ],
     "wear-pirate": [
-     1,
-     2
-    ],
-    "wear-princess": [
-     3,
-     2
-    ],
-    "wear-pumpkinhat": [
-     7,
-     2
-    ],
-    "wear-santahat": [
-     6,
-     2
-    ],
-    "wear-scarf": [
-     4,
-     3
-    ],
-    "wear-starcrown": [
      5,
      2
     ],
-    "wear-starglasses": [
+    "wear-princess": [
+     7,
+     2
+    ],
+    "wear-pumpkinhat": [
      3,
      3
     ],
-    "wear-sunglasses": [
+    "wear-santahat": [
+     2,
+     3
+    ],
+    "wear-scarf": [
+     0,
+     4
+    ],
+    "wear-starcrown": [
      1,
      3
     ],
-    "wear-tiara": [
-     6,
-     0
-    ],
-    "wear-tophat": [
+    "wear-starglasses": [
      7,
+     3
+    ],
+    "wear-sunglasses": [
+     5,
+     3
+    ],
+    "wear-tiara": [
+     2,
      1
     ],
+    "wear-tophat": [
+     3,
+     2
+    ],
     "wear-wizard": [
-     2,
+     6,
      2
     ]
    }
