@@ -1,7 +1,7 @@
 import * as T from '../house-test/vendor/three.module.min.js';
 import { creature, disposeCreature, petpet } from '../house-test/creatures.mjs';
 import { updateWalk } from '../games/photo-expedition/locomotion.mjs?v=wildlife-4';
-import { makeCreature, SPECIES, animate } from '../games/photo-expedition/creatures.mjs?v=wildlife-4';
+import { makeCreature, SPECIES, animate } from '../games/photo-expedition/creatures.mjs?v=australia-1';
 // Share the arcade's skinned characters and their animation code. Only the
 // camera, lighting and simulated flat ground belong to the studio.
 const $ = (id) => document.getElementById(id),
@@ -46,6 +46,11 @@ const pets = [
   'wisp',
 ];
 const animalNames = {
+  kangaroo: 'Red kangaroo',
+  cassowary: 'Southern cassowary',
+  treefrog: 'Australian green tree frog',
+  kookaburra: 'Laughing kookaburra',
+  ulysses: 'Ulysses butterfly',
   cat: 'House cat',
   hedge: 'Hedgehog',
   polarbear: 'Polar bear',
@@ -129,13 +134,17 @@ function tick(dt) {
     cr.flying = cr.gliding = false;
     if (type === 'quad' && active)
       cr.pos.z += Math.min(s.speed * (cr.fleeing ? 2.5 : 1), s.sh * (cr.fleeing ? 4.5 : 1.8)) * dt;
+    if (type === 'outback' || type === 'frog') {
+      cr.speed = active ? (cr.fleeing ? s.flee : s.speed) : 0;
+      cr.pos.z += cr.speed * dt;
+    }
     if (type === 'bird') {
       cr.flying = active;
       cr.gliding = cr.fleeing;
     }
     cr.group.position.copy(cr.pos);
     animate(cr, age * (type !== 'quad' && cr.fleeing ? 1.65 : 1), active, dt);
-    if (type === 'quad') updateWalk(T, cr, dt, () => 0);
+    if (cr.parts.walk) updateWalk(T, cr, dt, () => 0);
   } else {
     let step = motion === 'walk',
       hop = motion === 'special';
@@ -247,6 +256,7 @@ function load() {
   $('tag').textContent =
     (wild ? 'Wildlife' : '3D house') + '   /   ' + ('0' + (i + 1)).slice(-2) + ' of ' + ids.length;
   $('walk').textContent = { fish: 'Swim', bird: 'Fly', flutter: 'Fly', blob: 'Move' }[type] || 'Walk';
+  if (wild && (id === 'kangaroo' || type === 'frog')) $('walk').textContent = 'Hop';
   $('special').textContent = wild ? (type === 'bird' ? 'Glide' : type === 'quad' ? 'Trot' : 'Faster') : 'Hop';
   $('idle').textContent = type === 'bird' ? 'Perch' : ['fish', 'flutter'].includes(type) ? 'Still' : 'Idle';
   $('note').textContent = wild
@@ -380,7 +390,7 @@ addEventListener('resize', resize);
 resize();
 function showLinkedAnimal() {
   const id = location.hash.slice(1);
-  if (id !== 'giraffe' && id !== 'zebra') return false;
+  if (!Object.hasOwn(SPECIES, id)) return false;
   group(true, id);
   $('viewer').scrollIntoView();
   return true;

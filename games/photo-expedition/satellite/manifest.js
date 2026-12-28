@@ -334,5 +334,79 @@ window.SATELLITE_MANIFEST = {
    "cx": 0.5,
    "cy": 0.5
   }
+ ],
+ "outback": [
+  {
+   "file": "outback-0.jpg",
+   "deg": 90,
+   "km": 9028,
+   "cx": 0.5,
+   "cy": 0.5
+  },
+  {
+   "file": "outback-1.jpg",
+   "deg": 30,
+   "km": 3009,
+   "cx": 0.5,
+   "cy": 0.5
+  },
+  {
+   "file": "outback-2.jpg",
+   "deg": 10,
+   "km": 1003,
+   "cx": 0.5,
+   "cy": 0.5
+  },
+  {
+   "file": "outback-3.jpg",
+   "deg": 4,
+   "km": 401,
+   "cx": 0.5,
+   "cy": 0.5
+  },
+  {
+   "file": "outback-4.jpg",
+   "deg": 2,
+   "km": 201,
+   "cx": 0.5,
+   "cy": 0.5
+  }
+ ],
+ "daintree": [
+  {
+   "file": "daintree-0.jpg",
+   "deg": 90,
+   "km": 9591,
+   "cx": 0.6156,
+   "cy": 0.5
+  },
+  {
+   "file": "daintree-1.jpg",
+   "deg": 30,
+   "km": 3197,
+   "cx": 0.5,
+   "cy": 0.5
+  },
+  {
+   "file": "daintree-2.jpg",
+   "deg": 10,
+   "km": 1066,
+   "cx": 0.5,
+   "cy": 0.5
+  },
+  {
+   "file": "daintree-3.jpg",
+   "deg": 4,
+   "km": 426,
+   "cx": 0.5,
+   "cy": 0.5
+  },
+  {
+   "file": "daintree-4.jpg",
+   "deg": 2,
+   "km": 213,
+   "cx": 0.5,
+   "cy": 0.5
+  }
  ]
 };

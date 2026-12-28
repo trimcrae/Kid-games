@@ -1,5 +1,5 @@
 {
- "_about": "Real photographs for Photo Expedition's field guide. tools/fetch-expedition-photos.mjs searches Wikimedia Commons for FEATURED pictures (the community's best photographs, all free to use) — first inside the subject's own categories (cats, searched with deepcat:), then by search terms — and only accepts a picture whose title, description or categories match one of the `must` patterns, so a search for 'monal' can never come back with a fencing trophy. It saves the photos into games/photo-expedition/photos/ and writes photos/manifest.js with the photographer credit and licence for every one. Run by .github/workflows/fetch-expedition-photos.yml. Patterns in `must` are matched against the picture's title, object name and categories only (never the free-text description, which mentions all sorts); `also` patterns must match the whole text too. Entries are fetched in order and no picture is used twice, so the site landscapes come last. `not` patterns reject a picture (used to keep animals out of the landscape heroes, and flowers out of the baobab). `alsoStrong` patterns must match the title/categories (the landscape heroes need a landscape word there, so an albatross over an island is not a landscape).",
+ "_about": "Real photographs for Photo Expedition's field guide. tools/fetch-expedition-photos.mjs searches Wikimedia Commons for FEATURED pictures (the community's best photographs, all free to use) — first inside the subject's own categories (cats, searched with deepcat:), then by search terms — and only accepts a picture whose title, description or categories match one of the `must` patterns, so a search for 'monal' can never come back with a fencing trophy. It saves the photos into games/photo-expedition/photos/ and writes photos/manifest.js with the photographer credit and licence for every one. Run by .github/workflows/fetch-expedition-photos.yml. Patterns in `must` are matched against the picture's title, object name and categories only (never the free-text description, which mentions all sorts); `also` patterns must match the whole text too. Entries are fetched in order and no picture is used twice, so the site landscapes come last. `not` patterns reject a picture (used to keep animals out of the landscape heroes, and flowers out of the baobab). `alsoStrong` patterns must match the title/categories (the landscape heroes need a landscape word there, so an albatross over an island is not a landscape). A reviewed entry pins an individually checked Commons file and its original revision hash. If the photograph changes on Commons, review it again before updating the pin.",
  "width": 1100,
  "entries": [
   {
@@ -677,6 +677,161 @@
    ]
   },
   {
+   "id": "kangaroo",
+   "cats": [
+    "Osphranter rufus",
+    "Macropus rufus"
+   ],
+   "must": [
+    "Osphranter rufus",
+    "Macropus rufus",
+    "red kangaroo"
+   ],
+   "terms": [
+    "red kangaroo",
+    "Macropus rufus",
+    "Osphranter rufus"
+   ]
+  },
+  {
+   "id": "emu",
+   "cats": [
+    "Dromaius novaehollandiae"
+   ],
+   "must": [
+    "Dromaius novaehollandiae",
+    "\\bemus?\\b"
+   ],
+   "terms": [
+    "Dromaius novaehollandiae",
+    "emu"
+   ]
+  },
+  {
+   "id": "dingo",
+   "cats": [
+    "Canis lupus dingo",
+    "Canis dingo"
+   ],
+   "must": [
+    "Canis (?:lupus )?dingo",
+    "\\bdingoes?\\b",
+    "\\bdingo\\b"
+   ],
+   "terms": [
+    "Canis lupus dingo",
+    "Canis dingo",
+    "dingo"
+   ],
+   "not": [
+    "Dingo Beach",
+    "Mungo Man"
+   ]
+  },
+  {
+   "id": "galah",
+   "cats": [
+    "Eolophus roseicapilla"
+   ],
+   "must": [
+    "Eolophus roseicapill",
+    "Cacatua roseicapill",
+    "\\bgalahs?\\b"
+   ],
+   "terms": [
+    "Eolophus roseicapilla",
+    "galah",
+    "rose-breasted cockatoo"
+   ]
+  },
+  {
+   "id": "uluru",
+   "reviewed": {
+    "title": "File:Petermann Ranges (AU), Uluru-Kata Tjuta National Park, Uluru -- 2019 -- 3688.jpg",
+    "sha1": "bd21e1ea4f711fcbc111f214e7bd44bb0dcb12a1"
+   },
+   "kind": "landscape",
+   "must": [
+    "Ulu[rṟ]u",
+    "Ayers Rock"
+   ]
+  },
+  {
+   "id": "cassowary",
+   "reviewed": {
+    "title": "File:Cassowary 2.jpg",
+    "sha1": "55d4eb33364123fa45ecdae7f3d70e9803d0dec9"
+   },
+   "must": [
+    "Casuarius casuarius",
+    "southern cassowary",
+    "double-wattled cassowary"
+   ]
+  },
+  {
+   "id": "ulysses",
+   "reviewed": {
+    "title": "File:CSIRO ScienceImage 3831 Ulysses Butterfly.jpg",
+    "sha1": "8fb591213412ea483234d07d529a4b3f52af0fa9"
+   },
+   "must": [
+    "Papilio ulysses",
+    "Ulysses butterfly",
+    "Ulysses swallowtail"
+   ],
+   "not": [
+    "specimen",
+    "mounted",
+    "collection of"
+   ]
+  },
+  {
+   "id": "kookaburra",
+   "cats": [
+    "Dacelo novaeguineae"
+   ],
+   "must": [
+    "Dacelo novaeguineae",
+    "laughing kookaburra"
+   ],
+   "terms": [
+    "Dacelo novaeguineae",
+    "laughing kookaburra"
+   ]
+  },
+  {
+   "id": "treefrog",
+   "cats": [
+    "Litoria caerulea",
+    "Ranoidea caerulea",
+    "Pelodryas caerulea"
+   ],
+   "must": [
+    "Litoria caerulea",
+    "Ranoidea caerulea",
+    "Pelodryas caerulea",
+    "Australian green tree ?frog",
+    "White.s tree ?frog"
+   ],
+   "terms": [
+    "Litoria caerulea",
+    "Australian green tree frog",
+    "Ranoidea caerulea",
+    "Pelodryas caerulea"
+   ]
+  },
+  {
+   "id": "falls",
+   "reviewed": {
+    "title": "File:Bloomfield Falls.jpg",
+    "sha1": "5273067a488a70bd80fab62f60942cd61325de2e"
+   },
+   "kind": "landscape",
+   "must": [
+    "Bloomfield Falls"
+   ]
+  },
+  {
    "id": "site-serengeti",
    "cats": [
     "Landscapes of Serengeti National Park",
@@ -930,6 +1085,50 @@
    ],
    "alsoStrong": [
     "Landscape|Panorama|Aerial|Glacier|Fjord|Plains?|Savanna|Dunes?|Reef|Mountain|Sunset|Sunrise|Valley|Volcano|Crater|Lava|Coast|Beach|Bay|Lagoon|Kopje|Ice|Desert|Oasis|Rainforest|Forest|River|Lake|Spring|Geyser"
+   ]
+  },
+  {
+   "id": "site-outback",
+   "reviewed": {
+    "title": "File:Petermann Ranges (AU), Uluru-Kata Tjuta National Park, Uluru -- 2019 -- 3701.jpg",
+    "sha1": "6cad5f11d1441a2cff6adad2a1bd29afea5a2501"
+   },
+   "kind": "landscape",
+   "must": [
+    "Ulu[rṟ]u",
+    "Ayers Rock"
+   ]
+  },
+  {
+   "id": "site-daintree",
+   "cats": [
+    "Daintree National Park",
+    "Daintree Rainforest",
+    "Cape Tribulation",
+    "Mossman Gorge"
+   ],
+   "must": [
+    "Daintree",
+    "Cape Tribulation",
+    "Mossman Gorge"
+   ],
+   "terms": [
+    "Daintree Rainforest",
+    "Daintree",
+    "Cape Tribulation",
+    "Mossman Gorge"
+   ],
+   "kind": "landscape",
+   "not": [
+    "Airport",
+    "Climb",
+    "Road sign",
+    "\\b(birds?|sparrow|fulmar|kittiwake|gull|crab|seal|sea lion|bear|fox|monkey|fish|whale|penguin|insect|butterfly|beetle|lizard|iguana|tortoise|turtle|deer|antelope|zebra|elephant|lion|giraffe)\\b",
+    "\\b(Aves|Mammalia|Reptilia|Actinopterygii|Insecta|Arthropoda|Decapoda|Passeriformes|Procellariiformes)\\b",
+    "Passer|Fulmarus|Rissa|Grapsus|Zalophus|Sula|Amblyrhynchus"
+   ],
+   "alsoStrong": [
+    "Forest|Rainforest|Valley|Aerial|Panorama|Mountains?|Jungle|Landscape|River|Creek|Beach|Coast|Gorge|Tribulation|National Park"
    ]
   }
  ]

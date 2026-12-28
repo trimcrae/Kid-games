@@ -35,7 +35,7 @@ const context = vm.createContext({
     createElement: element, querySelectorAll: () => [],
   },
   WorldMap: { init() {}, setActive() {}, refresh() {}, setState() {} },
-  scrollTo() {},
+  addEventListener() {}, scrollTo() {},
 });
 context.window = context;
 vm.runInContext(fs.readFileSync(path.join(directory, "data.js"), "utf8") +
@@ -64,9 +64,9 @@ const cory = EXPLORERS.find(explorer => explorer.id === "cory");
 const today = [2026, 10, 1];
 const unlockedAmazon = ["serengeti", "amazon"];
 const current = select(today, cory, unlockedAmazon);
-assert.deepEqual(summary(current), { site: "amazon", subject: "toucan", when: "day" },
-  "2026-10-01: Cory can unlock the Amazon and keep rendering a valid daily assignment");
-assert.match(elements.get("daily").innerHTML, /Toco toucan/);
+assert.deepEqual(summary(current), { site: "yellowstone", subject: "bison", when: "day" },
+  "2026-10-01: a legacy save can draw any destination, even with just two former unlocks");
+assert.match(elements.get("daily").innerHTML, /bison/i);
 assert.match(elements.get("daily").innerHTML, /in daylight/);
 
 const dates = [
@@ -78,15 +78,12 @@ let cases = 0, compatible = 0, highHashes = 0;
 const seenTimes = new Set();
 for (const date of dates) {
   for (const explorer of EXPLORERS) {
+    const expected = summary(select(date, explorer, []));
     for (const unlocked of unlocks) {
       const daily = select(date, explorer, unlocked);
-      const open = SITES.filter(site => !TIERS[explorer.tier].gates || unlocked.includes(site.id));
+      assert.deepEqual(summary(daily), expected, "Legacy unlock lists do not limit assignments");
+      const open = SITES;
       cases++;
-      if (!open.length) {
-        assert.equal(daily, null);
-        assert(elements.get("daily").classList.contains("hidden"));
-        continue;
-      }
       assert(open.includes(daily.site), "Only an available expedition is assigned");
       assert(daily.site.subjects.includes(daily.id), "The subject lives at the assigned site");
       assert.equal(daily.sub, SUBJECTS[daily.id], "The assignment uses a real subject");
@@ -128,4 +125,4 @@ assert.equal(game.checkDaily(photo), false);
 assert.equal(game.profile.bonus, 3);
 clock.time = new Date(2026, 9, 2, 12).getTime();
 assert.equal(game.dailyAssignment().done, false, "Completion resets on the next local date");
-console.log(`PASS: Photo daily assignments (${cases} date/explorer/unlock cases; ${compatible} compatible low-bit hashes, ${highHashes} high-bit hashes), real map rendering and one daily reward`);
+console.log(`PASS: Photo daily assignments (${cases} date/explorer/legacy-save cases; ${compatible} compatible low-bit hashes, ${highHashes} high-bit hashes), real map rendering and one daily reward`);

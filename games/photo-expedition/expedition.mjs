@@ -17,16 +17,17 @@
      const ex = await startExpedition({ THREE, site, tier, explorer,
        root, onPhoto, onTreasure, onExit });
    =========================================================== */
-import { buildWorld, SIZE, GRID, CELL } from "./world.mjs?v=wildlife-3";
-import { createCreatureManager } from "./creatures.mjs?v=wildlife-4";
-import { createAmbience } from "./ambience.mjs";
+import { buildWorld, SIZE, GRID, CELL } from "./world.mjs?v=australia-1";
+import { createCreatureManager } from "./creatures.mjs?v=australia-1";
+import { createAmbience } from "./ambience.mjs?v=australia-1";
 
 const DAY_SECONDS = 360;          // one sunrise-to-sunset in real seconds
 const NIGHT_SECONDS = 80;
 
 const TREASURE_AT = {
-  serengeti: [101, -12], amazon: [150, 175], reef: [-144, 63], arctic: [40, 110], galapagos: [204, -4],
-  himalaya: [-38, 60], sahara: [-65, -40], yellestone: [0, 0], yellowstone: [-3, -218], antarctica: [190, 172]
+  outback: [110, 91], daintree: [-27, 93],
+  serengeti: [101, -12], amazon: [148, 184], reef: [-144, 63], arctic: [40, 110], galapagos: [204, -4],
+  himalaya: [-38, 60], sahara: [-65, -40], yellowstone: [-3, -218], antarctica: [190, 172]
 };
 
 export async function startExpedition(opts) {
@@ -114,7 +115,9 @@ export async function startExpedition(opts) {
       if (Math.abs(x) < 220 && Math.abs(z) < 220 && world.heightAt(x, z) > world.waterLevel + 0.8 && world.slopeAt(x, z) < 0.5) { player.pos.set(x, 0, z); break outer; }
     }
   }
-  player.yaw = Math.atan2(player.pos.x, player.pos.z);
+  const [lookX, lookZ] = world.spawn.lookAt || [0, 0];
+  player.yaw = Math.atan2(player.pos.x - lookX, player.pos.z - lookZ);
+  player.pitch = world.spawn.pitch || 0;
   if (world.underwater) player.swimY = world.waterLevel - 6;
   const EYE = 1.6, EYE_SNEAK = 0.9;
   let focal = 35, camMode = false, clock = 0.08, t = 0, running = true, last = performance.now();
@@ -368,7 +371,15 @@ export async function startExpedition(opts) {
       const up = fwd.y, north = -fwd.z;
       if (up > 0.25 && north > 0.3) out.push({ id: "aurora", info: SUBJECTS.aurora, dist: 1000, ndcX: 0, ndcY: 0, sizeFrac: 0.6, cut: 0, fog: 1, facing: 1, action: true, kindOf: "sky" });
     }
-    return out;
+    // The name in the viewfinder must match the photo. A mountain filling
+    // the background shouldn't win over a kangaroo under the crosshairs.
+    function priority(s) {
+      const distance = Math.hypot(s.ndcX, s.ndcY);
+      const focus = 1 / (1 + 6 * distance * distance);
+      const framed = Math.min(.6, s.sizeFrac) / (1 + s.cut);
+      return focus * framed * (s.info?.rare || 1);
+    }
+    return out.sort((a, b) => priority(b) - priority(a));
   }
 
   function scoreShot() {
@@ -402,25 +413,25 @@ export async function startExpedition(opts) {
       notes.unshift("No animal or landmark in the frame — a scenery shot. Find a subject to earn more stars.");
       return { subject: null, score: Math.max(5, Math.round(s)), stars: s >= 62 ? 3 : s >= 40 ? 2 : 1, notes, good, label: "Landscape", when: shotClockLabel };
     }
-    // the star of the picture: biggest, most central animal wins
-    subs.sort((a, b) => (b.sizeFrac * (1 - Math.hypot(b.ndcX, b.ndcY) * 0.3) * (b.info.rare || 1)) - (a.sizeFrac * (1 - Math.hypot(a.ndcX, a.ndcY) * 0.3) * (a.info.rare || 1)));
     subject = subs[0];
     const name = subject.info.name.toLowerCase();
+    const label = subject.id === "uluru" ? "Uluru" : "the " + name;
+    const title = label.charAt(0).toUpperCase() + label.slice(1);
     // size
     const sf = subject.sizeFrac;
     let size;
-    if (sf < 0.06) { size = 0.1; notes.push("The " + name + " is only a tiny speck. Get closer, or zoom in with the telephoto."); }
-    else if (sf < 0.3) { size = 0.1 + (sf - 0.06) / 0.24 * 0.8; notes.push("A bit small in the frame — zoom in so the " + name + " fills more of the picture."); }
-    else if (sf <= 0.95) { size = 1; good.push("The " + name + " fills the frame nicely."); }
-    else { size = 0.7; notes.push("So close that part of the " + name + " is cut off. Zoom out a touch."); }
-    if (subject.cut > 0.15 && sf > 0.2) { size *= 0.7; notes.push("Part of the " + name + " is outside the frame."); }
+    if (sf < 0.06) { size = 0.1; notes.push(title + " is only a tiny speck. Get closer, or zoom in with the telephoto."); }
+    else if (sf < 0.3) { size = 0.1 + (sf - 0.06) / 0.24 * 0.8; notes.push("A bit small in the frame — zoom in so " + label + " fills more of the picture."); }
+    else if (sf <= 0.95) { size = 1; good.push(title + " fills the frame nicely."); }
+    else { size = 0.7; notes.push("So close that part of " + label + " is cut off. Zoom out a touch."); }
+    if (subject.cut > 0.15 && sf > 0.2) { size *= 0.7; notes.push("Part of " + label + " is outside the frame."); }
     // placement: centre for portraits, or on a rule-of-thirds point
     const px = subject.ndcX, py = subject.ndcY;
     const dThirds = Math.min(...[[-1 / 3, 1 / 3], [1 / 3, 1 / 3], [-1 / 3, -1 / 3], [1 / 3, -1 / 3]].map(([tx, ty]) => Math.hypot(px - tx, py - ty)));
     const dCentre = Math.hypot(px, py);
     const place = Math.max(0, 1 - Math.min(dThirds, dCentre * 0.8) / 0.75);
     if (place > 0.75) good.push(dThirds < dCentre * 0.8 ? "Placed right on a rule-of-thirds line — very pro." : "Nicely centred.");
-    else if (place < 0.4) notes.push("The " + name + " is right at the edge. Frame it on one of the grid lines.");
+    else if (place < 0.4) notes.push(title + " is right at the edge. Frame it on one of the grid lines.");
     // the eyes
     const facing = subject.kindOf === "animal" ? (0.55 + 0.45 * Math.max(0, subject.facing)) : 0.85;
     if (subject.kindOf === "animal" && subject.facing > 0.5) good.push("You caught its eyes — photographers love eye contact.");
@@ -433,7 +444,7 @@ export async function startExpedition(opts) {
       else if (env.golden) { light = 1.15; good.push("Golden-hour light — this is when the pros shoot."); }
       else if (env.label === "day" && env.elevation > 0.9) { light = 0.9; notes.push("Harsh midday light. Early morning and evening are softer."); }
     }
-    if (subject.fog < 0.45) { light *= 0.8; notes.push("Haze is washing out the " + name + " — it's too far away."); }
+    if (subject.fog < 0.45) { light *= 0.8; notes.push("Haze is washing out " + label + " — it's too far away."); }
     // sharpness
     let sharp = 1;
     if (blur > 0.5) { sharp = 0.55; notes.push("Blurry! Stand still and hold the camera steady when you press the shutter."); }
@@ -446,7 +457,7 @@ export async function startExpedition(opts) {
     if (subject.info.rare >= 3) { score *= 1.12; good.push("A " + name + " — hardly anyone ever gets this picture."); }
     if (subject.creature && subject.creature.breaching) good.push("A breaching whale! Front page.");
     const herd = subs.filter((x) => x.id === subject.id && x.sizeFrac > 0.06).length;
-    if (herd >= 3) { score *= 1.08; good.push("The whole herd — " + herd + " " + name + "s in one frame!"); }
+    if (herd >= 3) { score *= 1.08; good.push("You caught " + herd + " of them in one frame!"); }
     score = Math.max(8, Math.min(100, Math.round(score)));
     let stars = score >= 86 ? 5 : score >= 70 ? 4 : score >= 52 ? 3 : score >= 32 ? 2 : 1;
     if (tier.name === "Little Explorer") stars = Math.max(stars, 3);
@@ -596,7 +607,8 @@ export async function startExpedition(opts) {
     // compass strip
     let html = "";
     for (let off = -90; off <= 90; off += 15) {
-      let deg = (hd + off + 360) % 360; const x = 50 + off / 90 * 50;
+      const deg = (Math.round(hd / 15) * 15 + off + 360) % 360;
+      const x = 50 + (((deg - hd + 540) % 360) - 180) / 90 * 50;
       const label = deg % 90 === 0 ? ["N", "E", "S", "W"][Math.round(deg / 90) % 4] : (deg % 45 === 0 ? ["NE", "SE", "SW", "NW"][Math.floor(deg / 90) % 4] : "|");
       html += `<span style="left:${x}%" class="${label.length <= 2 && label !== "|" ? "big" : ""}">${label}</span>`;
     }
@@ -610,7 +622,6 @@ export async function startExpedition(opts) {
     else hintEl.textContent = "";
     if (camMode) {
       const subs = visibleSubjects().filter((s) => s.info);
-      subs.sort((a, b) => b.sizeFrac - a.sizeFrac);
       subjEl.textContent = subs.length ? subs[0].info.emoji + " " + subs[0].info.name + " · " + Math.round(subs[0].dist) + " m" : "";
     }
   }
@@ -629,7 +640,9 @@ export async function startExpedition(opts) {
       requestAnimationFrame(frame);
       return;
     }
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    // A frame timestamp can predate the end of a long scene build. A negative
+    // step would reverse the damping on the camera and every animal joint.
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; t += dt;
     if (!mapOpen && !$("shot-card").classList.contains("show")) {
       clock += dt / ((clock % 1.25) <= 1 ? DAY_SECONDS : NIGHT_SECONDS * 4);
       stepPlayer(dt);

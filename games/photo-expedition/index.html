@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1f6f5f" />
   <link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="../../assets/css/style.css" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=australia-1" />
 </head>
 <body>
 
@@ -21,7 +21,7 @@
         <p class="eyebrow">A world of wildlife awaits</p>
         <h1 class="title">Photo<br>Expedition<span class="title-dot">.</span></h1>
         <p class="tagline">Explore the world. Photograph the wild.<br>Find the treasure.</p>
-        <p class="hero-stamp">9 expeditions <span>·</span> 7 continents <span>·</span> Your camera</p>
+        <p class="hero-stamp"><span id="expedition-count"></span> expeditions <span>·</span> 7 continents <span>·</span> Your camera</p>
       </div>
     </header>
     <main class="game-stage start-stage">
@@ -30,11 +30,11 @@
       <div class="howto card">
         <h3>Your kit</h3>
         <ul>
-          <li>🗺️ <b>The world map</b> — nine expeditions, one on every continent. Read the grid: 2°S 35°E is the Serengeti.</li>
+          <li>🗺️ <b>The world map</b> is open to everyone. Choose any expedition from the list or tap a pin. Try finding the Serengeti at 2°S 35°E.</li>
           <li>📓 <b>The field guide</b> — real photographs by the world's best wildlife photographers, and a true fact about every animal.</li>
           <li>🚶 <b>Walk the wild</b> — arrow keys or WASD to walk (a joystick on a tablet), drag to look, <b>E</b> to raise the camera, <b>space</b> to shoot, <b>M</b> for the map, <b>X</b> to sneak.</li>
           <li>📷 <b>Your camera</b> — zoom from 24 mm to 300 mm. Big in the frame, on a grid line, eyes to you, sun behind you, hold still: that's a five-star shot.</li>
-          <li>👁️ <b>Real viewpoints</b> — find the tripod in each world and press <b>L</b> to stand inside a real 360° photograph of the place, turn around, and shoot.</li>
+          <li>👁️ <b>Real viewpoints</b> — where you see a tripod, walk up to it and press <b>L</b> to stand inside a real 360° photograph of the place, turn around, and shoot.</li>
           <li>🧭 <b>The treasure</b> — every expedition hides one. The clue is on your map, in grid squares. Get close and DIG.</li>
         </ul>
       </div>
@@ -48,15 +48,15 @@
       <div class="rank"><span id="rank-emoji">🎒</span> <b id="rank-name">Camp Helper</b> · <span id="total-stars">0</span> ★ <span id="km-flown" class="km"></span></div>
       <button class="btn-small" id="btn-album">🖼️ Album <span id="album-count"></span></button>
     </div>
-    <div class="map-wrap"><div class="map-scroll"><canvas id="worldmap"></canvas></div></div>
+    <div class="travel">
+      <label for="destinations">Where to next?</label>
+      <select id="destinations" aria-label="Choose any expedition">
+        <option value="" disabled selected>Choose any expedition</option>
+      </select>
+    </div>
+    <div class="map-wrap"><div class="map-scroll"><canvas id="worldmap" aria-label="Expedition map. Choose a place with the list above or tap a pin."></canvas></div></div>
     <div id="daily" class="daily hidden"></div>
-    <div id="map-question" class="card question hidden">
-      <p id="mq-text"></p>
-      <p id="mq-feedback" class="feedback"></p>
-    </div>
-    <div id="site-panel" class="card site-panel">
-      <p class="muted">Tap a pin on the map to read about an expedition.</p>
-    </div>
+    <div id="site-panel" class="card site-panel hidden" aria-live="polite"></div>
   </section>
 
   <!-- ============ 3. the field guide / briefing ============ -->
@@ -242,12 +242,12 @@
 
   <script src="../../assets/js/sfx.js"></script>
   <script src="../../assets/js/confetti.js"></script>
-  <script src="data.js"></script>
+  <script src="data.js?v=australia-1"></script>
   <script src="land.js"></script>
-  <script src="photos/manifest.js"></script>
-  <script src="satellite/manifest.js"></script>
+  <script src="photos/manifest.js?v=australia-1"></script>
+  <script src="satellite/manifest.js?v=australia-1"></script>
   <script src="panoramas/manifest.js"></script>
-  <script src="worldmap.js?v=20260921-loading"></script>
-  <script src="game.js?v=wildlife-4"></script>
+  <script src="worldmap.js?v=australia-1"></script>
+  <script src="game.js?v=australia-1"></script>
 </body>
 </html>

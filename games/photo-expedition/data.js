@@ -1,14 +1,13 @@
 /* ===========================================================
    Photo Expedition — the world, the animals and the facts.
    -----------------------------------------------------------
-   Nine expeditions, one on every continent. Each has:
+   Expeditions on all seven continents. Each has:
 
      lat / lon      real coordinates (the map pins use them)
      biome          which 3D world is built (world.mjs)
      subjects       what there is to photograph — every subject has
                     a TRUE fact a 6-year-old can repeat at dinner
      treasure       one hidden thing to find with the grid map
-     gate           what you must do on the world map to unlock it
 
    Every fact was written to be correct; if you change one, keep it
    true — the point of the game is that Cory learns real things.
@@ -24,24 +23,7 @@ const CONTINENTS = {
   antarctica:   { name: "Antarctica",    emoji: "🐧" }
 };
 
-/* Rough continent boxes on the map, used for "tap the continent"
-   unlock questions: [minLon, maxLon, minLat, maxLat] tests, checked
-   in order (the first box that contains the tap wins). */
-const CONTINENT_BOXES = [
-  ["antarctica", -180, 180, -90, -60],
-  ["oceania",    110, 180, -50, -8],
-  ["oceania",    155, 180, -50, 0],
-  ["samerica",   -92, -32, -57, 13],
-  ["namerica",   -170, -50, 13, 84],
-  ["namerica",   -170, -105, 7, 13],
-  ["europe",     -25, 40, 36, 82],
-  ["europe",     -12, 30, 30, 36],   // Mediterranean edge (Spain/Italy toe)
-  ["africa",     -20, 52, -36, 37.5],
-  ["asia",       25, 180, -11, 82],
-  ["asia",       40, 60, 12, 30]
-];
-
-/* -------------- the nine expeditions -------------- */
+/* -------------- expeditions -------------- */
 const SITES = [
   {
     id: "serengeti",
@@ -62,8 +44,7 @@ const SITES = [
       clue: "An old explorer dropped her brass compass under the biggest baobab tree. Find the baobab on your map and search the ground around its trunk.",
       pro: "From the water hole, walk 165 m on a bearing of 070° (east-north-east). The compass is buried where the shade of the giant baobab falls at noon.",
       fact: "A compass needle always points north because it is a tiny magnet — and the whole Earth is a giant one."
-    },
-    gate: null
+    }
   },
   {
     id: "amazon",
@@ -84,8 +65,7 @@ const SITES = [
       clue: "A stone temple is lost in the trees. Its golden idol lies where the river makes its big bend towards the east, in the bottom corner of your map — find the bend, then look for old stone steps just east of the bank.",
       pro: "Follow the river south to the point where it bends furthest east. The temple steps are 35 m east of that bank.",
       fact: "The Amazon river carries more water than the next seven biggest rivers put together."
-    },
-    gate: { stars: 4 }
+    }
   },
   {
     id: "reef",
@@ -106,8 +86,7 @@ const SITES = [
       clue: "A sailing ship sank here long ago. Wrecks settle in the deepest, darkest water — find the deep blue part of your map and swim down to the mast.",
       pro: "The wreck lies in the deep channel on the west side. Swim 165 m on a bearing of 240° from the big coral head at the centre of the map.",
       fact: "More than 1,600 ships have been wrecked on the Great Barrier Reef — the old sailors could not see the coral under the waves."
-    },
-    gate: { stars: 9 }
+    }
   },
   {
     id: "arctic",
@@ -129,8 +108,7 @@ const SITES = [
       clue: "A hundred years ago an explorer left a wooden sledge on the ice. Sledges are pulled across the FLAT snow, never up the mountains — search the flat white part of your map, near the sea.",
       pro: "The sledge sits on the sea-ice shelf, 20 m from the open water. It is in grid square F7 — 40 m east and 110 m south of the centre of the map.",
       fact: "In Svalbard the sun does not set at all from April to August, and does not rise at all from November to January."
-    },
-    gate: { stars: 14 }
+    }
   },
   {
     id: "galapagos",
@@ -151,8 +129,7 @@ const SITES = [
       clue: "Real pirates hid on these islands 300 years ago! They buried their chest in the black sand of a beach on the EAST side, behind a rock shaped like a whale.",
       pro: "The chest is on the eastern beach. Take a bearing of 095° from the volcano's crater and walk 185 m.",
       fact: "Charles Darwin visited the Galápagos in 1835. Seeing the different finches on each island helped him work out how animals evolve."
-    },
-    gate: { stars: 19 }
+    }
   },
   {
     id: "himalaya",
@@ -174,8 +151,7 @@ const SITES = [
       clue: "Millions of years ago these mountains were the bottom of the sea! Sea-shell fossils are found in the rocky river valley — look at the LOWEST part of your map, where the stream runs.",
       pro: "Ammonite fossils weather out of the black shale in the stream bed. Follow the stream 180 m upstream (north) from the south edge of the map, and look on its west bank.",
       fact: "The Himalayas are still growing about 4 millimetres a year, because India is pushing into Asia."
-    },
-    gate: { stars: 24 }
+    }
   },
   {
     id: "sahara",
@@ -196,8 +172,7 @@ const SITES = [
       clue: "A golden beetle charm was lost in the sand thousands of years ago. It lies exactly halfway between the Great Pyramid and the Sphinx — find both on your map and search the middle.",
       pro: "Take the midpoint of the Great Pyramid and the Sphinx, then walk 30 m south of it. The scarab glints only when the sun is low.",
       fact: "The Great Pyramid was the tallest building in the world for about 3,800 years, and is made of around 2.3 million stone blocks."
-    },
-    gate: { stars: 29 }
+    }
   },
   {
     id: "yellowstone",
@@ -218,8 +193,7 @@ const SITES = [
       clue: "In 1870 an explorer got lost here for 37 days. His notebook lies in the pine forest on the NORTH edge of your map, at the foot of the tallest tree.",
       pro: "The journal is in the northern pines. From the geyser, walk 130 m on a bearing of 350°.",
       fact: "Yellowstone has more geysers than the rest of the world put together — over 500 of them."
-    },
-    gate: { stars: 34 }
+    }
   },
   {
     id: "antarctica",
@@ -233,7 +207,7 @@ const SITES = [
     biome: "antarctic",
     color: "#e7f5ff",
     emit: true,
-    intro: "The coldest, windiest, emptiest place on Earth — and your seventh continent. Nobody lives here except scientists, penguins, seals and whales.",
+    intro: "The coldest, windiest, emptiest place on Earth — and the only continent without a permanent human population. Scientists work at research stations among penguins, seals and seabirds.",
     tip: "Penguins are curious. Sit still on the ice and they may waddle right up to your camera.",
     subjects: ["emperor", "seal", "humpback", "iceberg"],
     treasure: {
@@ -241,8 +215,49 @@ const SITES = [
       clue: "Explorers who came here 100 years ago left a wooden hut, and inside it, tins of biscuits that are STILL there because it's too cold for them to rot. The hut is on the rocky shore, away from the ice — find the brown part of your map.",
       pro: "Scott's hut stands on the bare rock of the point. It is in grid square H8, the bottom-right corner of the map, on the brown rock.",
       fact: "Antarctica is a desert! It gets less rain and snow than the Sahara — the ice is just very, very old."
-    },
-    gate: { stars: 38 }
+    }
+  },
+  {
+    id: "outback",
+    name: "The Australian Outback",
+    place: "Northern Territory · Australia",
+    continent: "oceania",
+    country: "Australia",
+    flag: "🇦🇺",
+    lat: -25.3444, lon: 131.0369,
+    emoji: "🦘",
+    biome: "outback",
+    color: "#bf4c2b",
+    intro: "Follow kangaroos across the red sand of Australia’s Red Centre. Look for pink galahs taking flight and watch the light change on Uluru, a sacred place for the Aṉangu people.",
+    tip: "Try a wide shot of Uluru in the late afternoon, then zoom in on the long shadows of the animals.",
+    subjects: ["kangaroo", "emu", "dingo", "galah", "uluru"],
+    treasure: {
+      id: "notebook", name: "The Ranger’s Field Book", emoji: "📕",
+      clue: "A ranger stopped to draw birds by the dry creek. Head east to F6 and search between the two white trunks of the ghost gums.",
+      pro: "From your starting point, head about 125 m on a bearing of 60°. Check between the twin ghost gums beside the creek.",
+      fact: "Ghost gums get their name from their smooth white bark. On a moonlit night they seem to glow."
+    }
+  },
+  {
+    id: "daintree",
+    name: "The Daintree Rainforest",
+    place: "Queensland · Australia",
+    continent: "oceania",
+    country: "Australia",
+    flag: "🇦🇺",
+    lat: -16.25, lon: 145.40,
+    emoji: "🦋",
+    biome: "daintree",
+    color: "#13886e",
+    intro: "In tropical north Queensland, rainforest grows right down to the coast. Search the forest floor for a blue-necked cassowary, then look for flashes of blue high among the leaves.",
+    tip: "Look for a patch of light beside the water. A butterfly’s blue wings really stand out against the dark leaves.",
+    subjects: ["cassowary", "kookaburra", "treefrog", "ulysses", "falls"],
+    treasure: {
+      id: "lens", name: "The Lost Macro Lens", emoji: "🔎",
+      clue: "Follow the stream south from the falls. Look for the big fan palms on the west bank in square D6. A photographer left a little lens there.",
+      pro: "From the base of the waterfall, travel about 145 m on a bearing of 194°. Search the west bank under the fan palms.",
+      fact: "A macro lens helps a photographer focus very close. Even the tiny scales on a butterfly’s wing can fill a whole picture."
+    }
   }
 ];
 
@@ -253,6 +268,40 @@ const SITES = [
    photo: search terms for the real, professional photograph shown in
           the field guide (fetched by tools/fetch-expedition-photos.mjs)   */
 const SUBJECTS = {
+  /* --- Red Centre --- */
+  kangaroo: { name: "Red kangaroo", emoji: "🦘", kind: "animal", when: "any", rare: 1, size: 1.55,
+    fact: "When a red kangaroo walks slowly, it plants its strong tail on the ground and pushes forward with it like a fifth leg.",
+    tip: "Leave room in front of a hopping kangaroo so it looks as though it can jump right across the picture." },
+  emu: { name: "Emu", emoji: "🪶", kind: "animal", when: "day", rare: 1, size: 1.8,
+    fact: "An emu dad sits on the dark green eggs for about eight weeks. When the striped chicks hatch, he leads them to food.",
+    tip: "Wait for an emu to lift its head and frame the whole bird, from its toes to the top of its neck." },
+  dingo: { name: "Dingo", emoji: "🐕", kind: "animal", when: "any", rare: 2, size: .8,
+    fact: "Dingoes use howls to call to one another over long distances. They can turn each ear to listen for sounds in different directions.",
+    tip: "Stay well back and use your zoom. Try to catch the outline of both pointed ears." },
+  galah: { name: "Galah", emoji: "🦜", kind: "bird", when: "day", rare: 1, size: .36,
+    fact: "A galah is a pink and grey cockatoo. It can raise the little crown of feathers on its head, called a crest.",
+    tip: "Find a pink breast against the red soil and follow the bird with your camera when it takes off." },
+  uluru: { name: "Uluru", emoji: "⛰️", kind: "landmark", when: "any", rare: 1, size: 50,
+    fact: "Uluru is made of sandstone. Iron in the rock reacts with air and water and turns rusty red. Aṉangu are the Traditional Owners of this land.",
+    tip: "Stand back on the plain and use the wide lens to fit the whole rock into your picture." },
+
+  /* --- Wet Tropics --- */
+  cassowary: { name: "Southern cassowary", emoji: "🪶", kind: "animal", when: "day", rare: 2, size: 1.6,
+    fact: "Cassowaries swallow fruit whole. They carry the seeds through the forest and drop them in their poo, helping new trees grow.",
+    tip: "Stay far away and use the zoom. Look for the blue neck and the tall helmet on its head." },
+  kookaburra: { name: "Laughing kookaburra", emoji: "🐦", kind: "bird", when: "day", rare: 1, size: .44,
+    fact: "That loud laugh is a family call. Kookaburras join in together to tell other families where their territory is.",
+    tip: "Look for a bird with a big, straight bill. Catch the blue patches on its wings as it flies." },
+  treefrog: { name: "Australian green tree frog", emoji: "🐸", kind: "animal", when: "any", rare: 2, size: .11,
+    fact: "The pads on this frog’s toes help it stick to leaves and even climb up smooth glass.",
+    tip: "Search low near the stream. Move slowly, then zoom in to fill the frame with the frog’s golden eyes." },
+  ulysses: { name: "Ulysses butterfly", emoji: "🦋", kind: "flutter", when: "day", rare: 2, size: .14,
+    fact: "Tiny structures on the wings reflect blue light. As the butterfly changes direction, the brilliant blue can seem to flash on and off.",
+    tip: "Watch a butterfly flutter past a sunny gap. Take your shot as the wings open wide." },
+  falls: { name: "Rainforest waterfall", emoji: "💧", kind: "landmark", when: "any", rare: 1, size: 12,
+    fact: "A waterfall can form when a stream wears away softer rock below a harder layer. Over time, the edge of the falls can move upstream.",
+    tip: "Follow the stream and frame the white water between two green trees." },
+
   /* --- Serengeti --- */
   lion:      { name: "Lion", emoji: "🦁", kind: "animal", when: "any", rare: 2, size: 1.2,
                fact: "A lion's roar can be heard from 8 kilometres away. Lions are the only cats that live in families, called prides — and they sleep up to 20 hours a day.",
@@ -407,7 +456,7 @@ const SUBJECTS = {
 /* -------------- explorers & difficulty tiers -------------- */
 /* Little: any picture with the animal in it scores. Explorer: real
    photo scoring and grid-map treasure clues. Pro: the animals are shyer,
-   the clues are compass bearings, and the map asks for coordinates.    */
+   and some clues use compass bearings.    */
 const EXPLORERS = [
   { id: "cory",    name: "Cory",    emoji: "🧭", tier: "explorer" },
   { id: "jeannie", name: "Jeannie", emoji: "📓", tier: "explorer" },
@@ -418,9 +467,9 @@ const EXPLORERS = [
 ];
 
 const TIERS = {
-  little:   { name: "Little Explorer", passStars: 1, shy: 0.6, gates: false },
-  explorer: { name: "Explorer",        passStars: 3, shy: 1.0, gates: true  },
-  pro:      { name: "Pro",             passStars: 4, shy: 1.4, gates: true  }
+  little:   { name: "Little Explorer", passStars: 1, shy: 0.6 },
+  explorer: { name: "Explorer",        passStars: 3, shy: 1.0 },
+  pro:      { name: "Pro",             passStars: 4, shy: 1.4 }
 };
 
 /* ranks by total stars — the "career ladder" */
