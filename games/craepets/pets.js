@@ -257,7 +257,9 @@ window.CPPets = (function () {
         var img = new Image();
         img.onload = function () { images[id + f[0]] = img; done(); };
         img.onerror = function () { done(); };
-        img.src = base + f[1];
+        // Keep the masks and their lit sheets paired across offline-cache updates.
+        var version = ART.sheets[id].src;
+        img.src = base + f[1] + (version ? "?v=" + version : "");
       });
     });
     if (!pending) finishReady();
@@ -531,16 +533,7 @@ window.CPPets = (function () {
     var x = Math.round(cx - w / 2);
     var y = Math.round(canvas.height - h - scale) + bob;
 
-    // a soft shadow so the pet sits on the ground instead of floating (the
-    // render carries its own contact shadow, so this is only a faint pool)
-    g.globalAlpha = 0.12;
-    g.fillStyle = "#2b2440";
-    var sw = w * 0.72, sh = scale * 1.4;
-    g.beginPath();
-    g.ellipse(cx, canvas.height - scale * 1.8, sw / 2, sh / 2, 0, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = 1;
-
+    // Each lit frame already carries its own soft contact shadow.
     // facing left is the same picture mirrored about its own middle
     g.save();
     if (opts.flip) { g.translate(2 * cx, 0); g.scale(-1, 1); }
@@ -550,6 +543,15 @@ window.CPPets = (function () {
     if (body) g.drawImage(body, x, y, w, h);
     // level 5 earns a tiara and level 12 a crown — unless a hat from the
     // wardrobe is on, which sits in the same place
+    // The 3D rig rocks onto one foot. Rotate the fitted wardrobe around
+    // the eyes measured in the matching Blender masks, including when mirrored.
+    var sheet = ART && ART.sheets && ART.sheets[speciesId];
+    var step = sheet && sheet.step;
+    if (step && (opts.frame === "walk" || opts.frame === "happywalk")) {
+      g.translate(x + w * step.to[0], y + h * step.to[1]);
+      g.rotate(step.angle);
+      g.translate(-x - w * step.from[0], -y - h * step.from[1]);
+    }
     drawWear(g, speciesId, x, y, w, h, opts.wear, opts.level || 1);
     g.restore();
     return { x: x, y: y, w: w, h: h, scale: scale };
@@ -573,6 +575,8 @@ window.CPPets = (function () {
     // Keep the feet aligned and shrink those portraits to fit the square.
     var extra = { snorbit: 4, flarn: 2, glimmr: 3, puddlepop: 1, twiggle: 1 };
     var crop = top && extra[speciesId] ? top - extra[speciesId] * scale : top;
+    var sheet = ART && ART.sheets && ART.sheets[speciesId];
+    if (sheet && sheet.portraitTop !== undefined) crop = Math.min(top, sheet.portraitTop * scale / CELL);
     var size = w * cv.height / (h - crop);
     var x = (w - size) / 2, height = h * size / w, y = cv.height - height;
     if (body) g.drawImage(body, x, y, size, height);
