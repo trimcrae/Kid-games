@@ -1,7 +1,7 @@
 // Small, rigid details are batched by the joint they follow. Lengths are
 // relative to the head, foot or body so the same profiles fit every scale.
 import { taperedCurve, mergeForms } from './forms.mjs';
-import { contour } from './wildlife-surfaces.mjs?v=wildlife-2';
+import { contour } from './wildlife-surfaces.mjs?v=wildlife-3';
 
 export function paint(THREE, geo, colourAt) {
   const p = geo.attributes.position, colours = [];
@@ -47,86 +47,6 @@ export function eyes(THREE, parent, skull, size, y, z, iris) {
   }
   const mesh = new THREE.Mesh(colouredForms(THREE, forms), new THREE.MeshStandardMaterial({vertexColors:true,roughness:.14}));
   parent.add(mesh);
-}
-
-export function footShape(THREE, S, hoofed, split) {
-  const forms = [];
-  const pad = (x, y, z, w, h, d, colour) => {
-    const geo = new THREE.SphereGeometry(1, 10, 8);
-    geo.scale(w, h, d).translate(x, y, z);
-    // Flatten the sole at the walk rig's exact contact plane.
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, Math.max(-1, p.getY(i)));
-    geo.computeVertexNormals();
-    forms.push([geo, colour]);
-  };
-  if (S.trunk) {
-    pad(0, 0, 0, 1, 1.6, 1, S.colour);
-    for (let i = -2; i <= 2; i++) pad(.8*Math.sin(i*.48), -.5, .84*Math.cos(i*.48), .24, .42, .22, '#aa9f8b');
-  } else if (hoofed) {
-    pad(0, .43, -.06, .91, .98, .78, '#574839');
-    for (const side of split ? [-1,1] : [0]) pad(side*.44, -.38, .28, split?.5:1, .94, .99, '#352c28');
-  } else {
-    pad(0, -.03, -.05, .93, 1.14, .83, S.colour);
-    for (const i of [-1.5,-.5,.5,1.5]) pad(i*.49, -.47, .86-i*i*.12, .34, .62, .52, S.colour);
-  }
-  return colouredForms(THREE, forms);
-}
-
-export function muzzleDetails(THREE, S, id, h, length, bigCat, hoofed) {
-  const forms = [];
-  const line = (points, r, colour, tip = r) => {
-    forms.push([taperedCurve(THREE,points,r,tip,7,5),colour]);
-  };
-  const oval = (x,y,z,w,d,l,colour) => {
-    forms.push([new THREE.SphereGeometry(1,12,8).scale(w,d,l).translate(x,y,z),colour]);
-  };
-  const brown = '#32231e';
-  const blunt = hoofed || S.boxHead;
-  if (blunt) {
-    const w = S.boxHead ? .54 : .38, y = S.boxHead ? -.14 : -.25;
-    const colour = ({ zebra:'#3c3634', giraffe:'#b7895c', camel:'#a57953', capybara:'#755535' })[id] || '#524338';
-    oval(0,y,length-.04,w,.29,.28,colour);
-    for (const s of [-1,1]) {
-      oval(s*w*.61,y+.07,length+.17,.068,.073,.043,brown);
-      line([[s*w*.93,y-.11,length],[s*w*.64,y-.13,length+.14],[0,y-.12,length+.22]],.014,brown);
-    }
-  } else {
-    const pale = S.belly && !S.faceWhite ? S.belly : '#ece1c9';
-    if (bigCat) {
-      oval(0,-.35,.73,.35,.17,.31,pale);
-      for (const s of [-1,1]) {
-        oval(s*.225,-.2,.87,.27,.2,.26,pale);
-        line([[0,-.26,1.05],[s*.13,-.345,1.028],[s*.36,-.31,1.008]],.018,brown,.008);
-        for (let i=0;i<4;i++) {
-          line([[s*.28,-.15-i*.04,1.09],[s*.63,-.13-i*.065,1.16],[s*.98,-.09-i*.12,1.06]],.006,'#e5d8bd',.001);
-        }
-      }
-    }
-    oval(0,-.105,length+.055,.235,.14,.147,brown);
-    for (const s of [-1,1]) oval(s*.12,-.1,length+.175,.054,.045,.024,'#12100f');
-  }
-  return colouredForms(THREE, forms).scale(h,h,h);
-}
-
-// Layered locks follow the crown, cheeks and throat. Vary their length
-// around the jaw, keeping the whisker pads and forehead clear.
-export function mane(THREE,h) {
-  const forms = [];
-  for (let row=0;row<2;row++) {
-    for (let i=0;i<24;i++) {
-      const a=(i+row*.5)*Math.PI/12, x=Math.sin(a), y=Math.cos(a);
-      const length=1.19+.14*row+.1*Math.sin(i*4.5);
-      const z=.04-row*.46;
-      const lock=taperedCurve(THREE,[
-        [x*.69,y*.75,z], [x*1.02,y*1.04-.11,z-.04],
-        [x*length,y*length-.22-Math.abs(x)*.28,z-.34]
-      ],.29,.008,6,6);
-      const c=new THREE.Color('#58301e').lerp(new THREE.Color('#bc8140'),.4+y*.31+.13*Math.sin(i*9.4));
-      forms.push([lock,c]);
-    }
-  }
-  return colouredForms(THREE,forms).scale(h,h,h);
 }
 
 // A closed, cambered wing or flipper with a leading edge, broad shoulder

@@ -23,9 +23,11 @@
    =========================================================== */
 
 import { taperedCurve, blade, mergeForms } from './forms.mjs';
-import { contour, coat, hide } from './wildlife-surfaces.mjs?v=wildlife-2';
-import { colouredForms, eyes, footShape, muzzleDetails, mane, paint, flipper, carapace, reptileHead, fishBody, morphoWing } from './anatomy.mjs?v=wildlife-2';
-import { createWalkRig, updateWalk } from './locomotion.mjs';
+import { contour, coat, coatUV, hide } from './wildlife-surfaces.mjs?v=wildlife-3';
+import { colouredForms, eyes, paint, flipper, carapace, reptileHead, fishBody, morphoWing } from './anatomy.mjs?v=wildlife-3';
+import { createWalkRig, updateWalk } from './locomotion.mjs?v=joints-2';
+import { portrait, shoulder } from './portraits.mjs?v=wildlife-3';
+import { makeLegs } from './limbs.mjs?v=joints-2';
 
 /* ---------------- textures ---------------- */
 function scales(THREE, colour) {
@@ -81,13 +83,6 @@ const SPECIES = {
   humpback:  { rig: "fish", shape: "whale", len: 14, colour: "#2a2f38", belly: "#c8ccd0", speed: 3, flee: 3, alert: 10, herd: 1, habitat: "sea", breach: true, rare: true }
 };
 
-/* a little lumpiness for manes and shaggy things */
-function bumpyGeo(THREE, geo, amount) {
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = Math.sin(x * 9.1) * Math.cos(y * 7.3 + z * 5.7); p.setXYZ(i, x * (1 + n * amount), y * (1 + n * amount), z * (1 + n * amount)); }
-  geo.computeVertexNormals(); return geo;
-}
-
 /* ---------------- builders ---------------- */
 export function makeCreature(THREE, id, materials = new Map()) {
   const S = { ...SPECIES[id] };
@@ -121,11 +116,12 @@ export function makeCreature(THREE, id, materials = new Map()) {
     const bodyY = S.sh * 0.78;
     // body radii: a real body is deeper than it is wide and never rounder than it is long,
     // so the depth is capped by the length (a giraffe is tall, not a ball on stilts)
-    const bw = S.w * 0.58, bh = Math.min(S.sh * 0.3, S.len * 0.23), bl = S.len * 0.5;
+    const bw = S.w * 0.58, bh = Math.min(S.sh * (id==='capybara'?.41:id==='grizzly'?.36:.3), S.len * 0.23), bl = S.len * 0.5;
     const cat = ['lion','jaguar','snowleopard','arcticfox','fennec','redpanda'].includes(id);
     const heavy = S.trunk || ['capybara','polarbear','grizzly','yak','bison'].includes(id);
     const profile = [[-1,0,0,0],[-.85,.66,.68,.68],[-.55,1,.93,heavy?.93:.8],[-.18,heavy?1.04:.84,.91,cat?.65:.9],[.2,1.01,1,1.03],[.55,.98,1.06,.91],[.82,.69,.87,.69],[1,0,0,0]];
     const bodyGeo = contour(THREE,profile.map(([z,w,top,bottom])=>[z*bl,w*bw,top*bh,bottom*bh,(S.slope||0)*z*bl*.7]));
+    coatUV(bodyGeo,id);
     const body = M(bodyGeo, skin, 0, bodyY, 0);
     g.add(body);
     if (S.hump || S.skirt) {
@@ -135,146 +131,40 @@ export function makeCreature(THREE, id, materials = new Map()) {
       for(let i=0;i<p.count;i++) {
         const x=p.getX(i)/bw,y=p.getY(i)/bh,z=p.getZ(i)/bl;
         const offset=(z-(id==='camel'?.01:.46))/(id==='camel'?.31:.45);
-        let lift=(S.hump-bh*.31)*Math.exp(-offset*offset)*Math.max(0,y)**2;
+        let lift=(S.hump-bh*(id==="grizzly"?.64:.31))*Math.exp(-offset*offset)*Math.max(0,y)**2;
         if(S.skirt && y<.4)lift-=Math.max(0,.44-y)*bh*.57*(.88+.12*Math.sin(47*z+4*x));
         p.setY(i,p.getY(i)+lift);
       }
       bodyGeo.computeVertexNormals();
     }
-    // Muscular upper limbs taper into a bent wrist/hock and a grounded foot.
+    // Each limb is a continuous skin from shoulder or hip to the foot.
     const hoofed = ['giraffe','zebra','reindeer','yak','camel','bison','elk'].includes(id);
-    const footMat = std({vertexColors:true});
-    const pad = footShape(THREE,S.faceWhite ? {...S,colour:'#39241a'} : S,hoofed,id!=='zebra');
-    const limbMat = S.faceWhite ? std({color:'#39241a',bumpMap:skin.bumpMap,bumpScale:.01}) : skin;
-    const footH = S.legs * (S.trunk ? .43 : .42);
-    const legLen = bodyY - bh*.16 - footH;
-    const walkLegs=[];
-    for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-      const pivot = new THREE.Group(); pivot.position.set(sx * bw * .76, bodyY - bh * .16, sz * bl * .59);
-      // Rounded muscle groups blend into tapered shins, with a small paw/hoof.
-      const upperLength=legLen*.53,lowerLength=legLen*(S.trunk?.487:hoofed?.51:.55);
-      const thick=S.legs*(S.trunk?.91:sz<0?1.18:1);
-      const segment=(r1,r2,len)=>{
-        const geo=contour(THREE,[[-.22,0,0,0,0],[0,r1*.89,r1,r1,0],
-          [.2,r1,r1*1.25,r1*1.25,0],[.7,r2*1.13,r2*1.2,r2*1.2,0],
-          [.93,r2,r2*1.05,r2*1.05,0],[1.09,r2*.76,r2*.76,r2*.76,0],[1.15,0,0,0,0]],14,12);
-        geo.rotateX(Math.PI/2);const mesh=M(geo,limbMat);mesh.scale.y=len;return mesh;
-      };
-      const upper=segment(thick,S.legs*(S.trunk?.78:.56),upperLength),lower=segment(S.legs*(S.trunk?.77:.52),S.legs*(S.trunk?.74:hoofed?.34:.44),lowerLength);
-      const foot=M(pad,footMat,0,-legLen,0);
-      foot.scale.set(S.legs*(S.trunk?.77:hoofed?.48:.72),footH,S.legs*(S.trunk?.84:hoofed?.66:.93));
-      // Start in the same grounded two-bone stance used by the walking IK.
-      // Straight rest segments used to overlap the ankle and stick through
-      // the paw in field-guide/model previews before the first animation.
-      const jointY=(upperLength*upperLength-lowerLength*lowerLength+legLen*legLen)/(2*legLen);
-      const jointZ=Math.sqrt(Math.max(0,upperLength*upperLength-jointY*jointY))*(sz>0?-1:1);
-      upper.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(0,-jointY,jointZ).normalize());
-      lower.position.set(0,-jointY,jointZ);
-      lower.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(0,-legLen+jointY,-jointZ).normalize());
-      pivot.add(upper,lower,foot);
-      walkLegs.push({hip:pivot.position.clone(),upper,lower,foot,upperLength,lowerLength,footH,front:sz>0});
-      g.add(pivot); parts.legs.push(pivot);
+    const walkLegs = makeLegs(THREE,id,S,skin,body,bodyY,bw,bh,bl,hoofed);
+    for(const leg of walkLegs) {
+      const limb=leg.upper.parent;
+      g.add(limb);parts.legs.push(limb);
     }
     parts.walk=createWalkRig(THREE,walkLegs);
     // neck + head
     const [nl, na] = S.neck;
-    const neck = new THREE.Group(); neck.position.set(0, bodyY + bh * 0.3 + (S.slope ? bl * Math.sin(S.slope) * 0.8 : 0), bl * 0.85);
+    const neck = new THREE.Group(); neck.position.set(0, bodyY + bh * 0.3 + (S.slope ? bl * Math.sin(S.slope) * 0.8 : 0), bl * (id==="capybara"?.76: .81));
     // na is the neck's elevation above horizontal: the neck mesh runs along +y,
     // so tip it forward (towards +z, the way the animal faces) by 90° minus na
     neck.rotation.x = Math.PI / 2 - na;
-    const neckMesh = M(taperedCurve(THREE,[[0,-nl*.16,0],[0,nl*.45,-nl*.06],[0,nl,0]],S.head * (hoofed?1.02:1.2),S.head * .63,16,16), skin);
-    neck.add(neckMesh);
-    const head = new THREE.Group(); head.position.set(0, nl, 0); head.rotation.x = -(Math.PI / 2 - na) + 0.15;   // head level, nose a touch down
-    const h=S.head, bigCat=['lion','jaguar','snowleopard'].includes(id), fox=['fennec','arcticfox'].includes(id);
-    const muzzle=hoofed?1.6:S.boxHead?1.51:['lion','jaguar','snowleopard','redpanda'].includes(id)?1:cat?1.3:1.5;
-    const headProfile=S.trunk?[[-.9,0,0,0,0],[-.55,.7,.85,.7,0],[0,.85,1,.74,0],[.55,.72,.87,.64,-.08],[1,.34,.4,.4,-.2],[1.2,0,0,0,-.2]]:S.boxHead?[[-.9,0,0,0,0],[-.5,.78,.68,.64,0],[.2,.81,.69,.67,0],[1.15,.75,.62,.57,-.06],[1.6,.52,.48,.43,-.08],[1.78,0,0,0,-.08]]:bigCat?[[-.9,0,0,0,0],[-.58,.68,.77,.64,0],[-.15,.93,.9,.76,0],[.28,.85,.74,.67,0],[.6,.64,.4,.4,-.07],[.95,.45,.23,.24,-.16],[1.12,0,0,0,-.16]]:[[-.9,0,0,0,0],[-.55,.72,.86,.65,0],[0,.83,.87,.68,0],[.5,.67,.6,.59,-.06],[muzzle*.75,.45,.35,.34,-.22],[muzzle,.34,.27,.26,-.23],[muzzle+.12,0,0,0,-.23]];
-    const headGeo=contour(THREE,headProfile.map(p=>p.map(v=>v*h)),28,24);
-    let face = skin;
-    if (S.faceWhite) {
-      // Red pandas have a rusty crown, white cheeks and brows, and dark
-      // tear tracks. These are markings on the skull, not a white head ball.
-      const p=headGeo.attributes.position, colours=[];
-      const rust=new THREE.Color('#b55c35'), cream=new THREE.Color('#eee5d6'), tear=new THREE.Color('#594037');
-      for(let i=0;i<p.count;i++) {
-        const x=Math.abs(p.getX(i)/h),y=p.getY(i)/h,z=p.getZ(i)/h;
-        const cheek=Math.exp(-Math.pow((x-.55)/.35,2)-Math.pow((y+.02)/.52,2)-Math.pow((z-.65)/.65,2));
-        const brow=Math.exp(-Math.pow((x-.5)/.3,2)-Math.pow((y-.58)/.2,2)-Math.pow((z-.3)/.5,2));
-        const muzzleWhite=Math.max(0,Math.min(1,(z-.58)*3))*Math.max(0,Math.min(1,(.25-y)*3));
-        const track=Math.exp(-Math.pow((x-.61)/.16,2)-Math.pow((y-.06)/.23,2)-Math.pow((z-.5)/.25,2));
-        const c=rust.clone().lerp(cream,Math.min(1,Math.max(cheek*1.4,brow*1.5,muzzleWhite))).lerp(tear,Math.min(1,track*1.5));
-        colours.push(c.r,c.g,c.b);
-      }
-      headGeo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
-      face=std({vertexColors:true,bumpMap:skin.bumpMap,bumpScale:.012});
-    }
-    // Keep stripes and rosettes on the poll, with a softer face and
-    // pale throat. The dark lash line anchors the eye to the brow.
-    if (!S.trunk && !S.faceWhite) {
-      const pale = new THREE.Color(S.belly || (id==='zebra' ? '#eeeeea' : '#e7d6b6'));
-      paint(THREE,headGeo,(x,y,z)=>{
-        x/=h; y/=h; z/=h;
-        const c = new THREE.Color('#ffffff');
-        if (bigCat || fox || hoofed) {
-          const throat = THREE.MathUtils.smoothstep(-y,.24,.65);
-          c.lerp(pale, throat*.52);
-          const brow = Math.exp(-((x-.53)**2/.052 + (y-.35)**2/.019 + (z-.51)**2/.04));
-          c.multiplyScalar(1 + brow*.73);
-          const shade=Math.exp(-((x-.59)**2/.08+(y-.15)**2/.028+(z-.48)**2/.065));
-          c.multiplyScalar(1-.69*shade);
-        }
-        return c;
-      });
-      face=skin.clone();face.vertexColors=true;
-    }
-    const skull = M(headGeo,face);
-    if(S.trunk)skull.scale.set(1.1,1.3,.8);
-    head.add(skull);
-    if (S.snout) head.add(M(muzzleDetails(THREE,S,id,h,muzzle,bigCat,hoofed),std({vertexColors:true,roughness:.58})));
-    addEyes(head, skull, h*(S.trunk?.078:bigCat?.154:.124),h*(S.trunk?.02:.18),h*(S.trunk?.49:bigCat?.52:.43));
-    // ears
-    const rounded = S.trunk || ['lion','jaguar','snowleopard','polarbear','grizzly','capybara','arcticfox','redpanda'].includes(id);
-    const earGeo = new THREE.SphereGeometry(1,18,14);
-    const earPos=earGeo.attributes.position;
-    for(let i=0;i<earPos.count;i++){
-      const x=earPos.getX(i),y=earPos.getY(i),z=earPos.getZ(i);
-      if(S.trunk)earPos.setXYZ(i,x*(.87+y*.22),y-.12*x*x,z+.09*Math.sin(y*4)*x);
-      else if(!rounded)earPos.setX(i,x*(1-.5*Math.max(0,y)));
-      if(fox)earPos.setXYZ(i,x*(1-.7*Math.max(0,y)),y,z);
-    }
-    earGeo.computeVertexNormals();
-    for (const sx of [-1, 1]) {
-      const ear=new THREE.Group();ear.position.set(sx*S.head*(S.trunk?1.04:.64),S.head*(S.trunk?.03:S.mane?.87:rounded?.7:.8),S.head*(S.mane?.15:-.16));ear.rotation.y=sx*(S.trunk?.55:.35);ear.rotation.z=-sx*(S.trunk?.2:fox?.12:.35);
-      // The fennec's large ears start above the skull. The old centred oval
-      // extended below its jaw and obscured the head from the side.
-      const ew=S.ears*(S.trunk?1.15:fox?.48:rounded?.9:.78),eh=S.ears*(S.trunk?1.32:fox?.82:rounded?.92:1.36);
-      if(fox)ear.position.y+=eh*.62;
-      const e=M(earGeo,S.trunk?skin:plain);e.scale.set(ew,eh,S.ears*.16);ear.add(e);
-      if(!S.trunk){const inner=M(earGeo,std({color:fox?'#b98a76':rounded?'#725441':'#665042'}),0,0,S.ears*.12);inner.scale.set(ew*.66,eh*.72,S.ears*.06);ear.add(inner)}
-      head.add(ear);
-    }
-    if(S.mane){
-      head.add(M(mane(THREE,h),std({vertexColors:true})));
-      const geo=bumpyGeo(THREE,contour(THREE,[[-1.8,0,0,0,0],[-1.4,.78,.86,1.24,-.1],[-.8,1.06,1.05,1.43,-.1],[-.3,.96,.94,1.27,-.1],[.05,.63,.7,.8,0],[.25,0,0,0,0]].map(p=>p.map(v=>v*h)),28,24),.045);
-      const p=geo.attributes.position,colours=[];
-      for(let i=0;i<p.count;i++) {
-        const light=new THREE.Color('#a17b46'),shade=new THREE.Color('#4c3524');
-        const lower=Math.max(0,Math.min(1,.45-p.getY(i)/h*.45));
-        const c=light.lerp(shade,lower).multiplyScalar(.94+.06*Math.sin(p.getZ(i)*90+p.getX(i)*50));
-        colours.push(c.r,c.g,c.b);
-      }
-      geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
-      head.add(M(geo,std({vertexColors:true,bumpMap:skin.bumpMap,bumpScale:.028})));
-    }
+    const {head,h} = portrait(THREE,id,S,skin,parts,M,std);
+    const fox=id==='fennec'||id==='arcticfox';
+    neck.add(M(shoulder(THREE,id,S,skin,bw,bh),skin));
+    head.position.set(0,nl,0);
+    head.rotation.x=-neck.rotation.x+parts.headPitch;
     if (S.maneRidge || S.ossicones) {
       const locks = [];
-      for(let i=0;i<24;i++) {
-        const t=i/24, z=-h*(.91-.38*t)-nl*.06*Math.sin(t*Math.PI);
-        locks.push([taperedCurve(THREE,[[0,nl*t,z*.76],[0,nl*t,z],[0,nl*t+.035,z-h*(S.maneRidge?.59:.41)]],.05,.007,4,5),
+      for(let i=0;i<40;i++) {
+        const t=i/41, z=-h*(1.24-.66*t)-nl*.02*Math.sin(t*Math.PI);
+        locks.push([taperedCurve(THREE,[[0,nl*t,z*.76],[0,nl*t,z],[0,nl*t+.035,z-h*(S.maneRidge?.59:.41)]],.047,.018,4,5),
           S.maneRidge && i%4===0?'#ded7c2':'#2a211b']);
       }
       neck.add(M(colouredForms(THREE,locks),std({vertexColors:true})));
     }
-    if (S.beard) { const b = M(new THREE.SphereGeometry(S.head * 0.6, 8, 6), skin, 0, -S.head * 0.8, S.head * 0.3); b.scale.set(0.8, 1.4, 0.9); head.add(b); }
     if (S.trunk) {
       // Curl the tip clear of the ground, with narrowing folds along the trunk.
       const points=[[0,-.15,.73],[0,-1.1,1.06],[.12,-2.2,1.07],[.31,-2.56,1.39],[.39,-2.45,1.67]];
@@ -288,10 +178,10 @@ export function makeCreature(THREE, id, materials = new Map()) {
         }
       }
       geo.computeVertexNormals();
+      coatUV(geo,id,"face");
       const tr=M(geo.scale(h,h,h),skin);head.add(tr);parts.trunk=tr;
     }
     if (S.tusks) for (const sx of [-1, 1]) head.add(M(taperedCurve(THREE,[[sx*S.head*.48,-S.head*.4,S.head*.6],[sx*S.head*.58,-S.head*.65,S.head*1.3],[sx*S.head*.62,-S.head*.45,S.head*2]],S.head*.105,.008,14,8),std({color:'#ede2c5',roughness:.5})));
-    if (S.ossicones) for (const sx of [-1, 1]) { const o = M(new THREE.CylinderGeometry(0.05, 0.04, 0.3, 6), std({ color: "#5a3a1a" }), sx * 0.12, S.head * 1.1, -0.05); head.add(o); const k = M(new THREE.SphereGeometry(0.07, 6, 5), dark, sx * 0.12, S.head * 1.3, -0.05); head.add(k); }
     if (S.horns) for(const sx of [-1,1]){const reach=S.horns==='curved'?1.6:1.1;head.add(M(taperedCurve(THREE,[[sx*h*.65,h*.5,0],[sx*h*reach,h*.7,-h*.1],[sx*h*(reach+.2),h*1.3,-h*.2],[sx*h*(reach-.1),h*1.7,-h*.13]],h*.18,.004,18,10),std({color:'#b5aa91',roughness:.7})))}
     if (S.antlers) {
       const mat = std({ color: "#6a5238" });
@@ -314,7 +204,7 @@ export function makeCreature(THREE, id, materials = new Map()) {
       const tail = new THREE.Group(); tail.position.set(0, bodyY + bh * 0.35 - (S.slope ? bl * Math.sin(S.slope) * 0.8 : 0), -bl * 0.92); tail.rotation.x = S.rig === "quad" && (id === "arcticfox" || id === "redpanda" || id === "snowleopard" || id === "fennec") ? 0.7 : 0.3;
       const bushy=fox || style==='bands' || id==='snowleopard';
       if (bushy) {
-        const geo=contour(THREE,[[-1,0,0,0,.03],[-.89,.74,.74,.74,-.06],[-.62,1,1,1,-.15],[-.33,.86,.86,.86,-.12],[0,.54,.54,.54,0]]
+        const geo=contour(THREE,[[-1,0,0,0,.03],[-.93,.51,.51,.51,-.035],[-.72,.91,.91,.91,-.145],[-.54,.93,.93,.93,-.167],[-.25,.68,.68,.68,-.14],[0,.43,.43,.43,-.02],[.09,0,0,0,.02]]
           .map(([z,w,a,b,y])=>[z*tl,w*tr,a*tr,b*tr,y*tl]),30,12);
         paint(THREE,geo,(x,y,z)=>{
           const colour = new THREE.Color(S.colour);
@@ -322,13 +212,25 @@ export function makeCreature(THREE, id, materials = new Map()) {
           else if(id==='fennec' && z<-.8*tl) colour.multiplyScalar(.2);
           return colour;
         });
-        tail.rotation.x=.13;
-        tail.add(M(geo,std({vertexColors:true,bumpMap:skin.bumpMap,bumpScale:.012})));
+        tail.rotation.x=id==="redpanda"?-.24:-.062;
+        tail.add(M(geo,std({vertexColors:true,bumpMap:skin.bumpMap,bumpScale:.021})));
       } else {
-        const reach=Math.min(tl,tail.position.y*.89);
-        const points=[[0,0,0],[0,-reach*.43,-tl*.21],[tl*.09,-reach*.89,-tl*.33],[tl*.15,-reach*.91,-tl*.48]];
-        tail.add(M(taperedCurve(THREE,points,tr,tr*.52,16,8),skin));
-        if(style==='tuft') tail.add(M(taperedCurve(THREE,[points[2],points[3],[tl*.21,-reach*.83,-tl*.61]],tr*1.5,.002,8,7),dark));
+        const reach=Math.min(tl,tail.position.y*.96);
+        tail.rotation.x=0;
+        const points=[[0,0,tl*.09],[0,-reach*.21,-tl*.16],[tl*.04,-reach*.57,-tl*.216],
+          [tl*.092,-reach*.82,-tl*.265],[tl*.139,-reach*.922,-tl*.38],[tl*.171,-reach*.873,-tl*.493]];
+        tail.add(M(taperedCurve(THREE,points,tr*.73,tr*.36,24,10),plain));
+        if(style==='tuft') {
+          const locks=[];
+          const length=id==='zebra'?.28:id==='giraffe'?.21:.127;
+          for(let i=0;i<15;i++) {
+            const a=i*2.39996, w=tr*Math.sqrt(i/15), x=w*Math.cos(a), z=w*Math.sin(a);
+            const tip=[tl*.193+x*.8,-reach*(.86-length*(1-i/28))+z*.49,tl*(-.5-length*.74)+z*.66];
+            locks.push(taperedCurve(THREE,[points[4],[points[5][0]+x*.47,points[5][1]+z*.63,points[5][2]],tip],tr*.368,.0004,7,5));
+          }
+          tail.add(M(mergeForms(THREE,locks),dark));
+        }
+        else tail.add(M(new THREE.SphereGeometry(tr*.365,10,8),plain,...points[5]));
       }
       g.add(tail); parts.tail = tail;
     }
@@ -637,11 +539,19 @@ function animate(cr, t, moving, dt) {
       const elev = cr.grazing ? (P.browse ? P.neckAngle + 0.3 : -0.5) : P.neckAngle;
       P.neck.rotation.x += ((Math.PI / 2 - elev) - P.neck.rotation.x) * Math.min(1, dt * 2);
       if (P.head) {
-        P.head.rotation.x = -P.neck.rotation.x + (cr.grazing && !P.browse ? 0.6 : 0.15);   // keep the head level, nose down to graze
+        P.head.rotation.x = -P.neck.rotation.x + (cr.grazing && !P.browse ? Math.max(.66,P.headPitch||0) : P.headPitch ?? .15);
         P.head.rotation.y = Math.sin(t * 0.7 + cr.seed) * 0.25 * (1 - gait);
       }
     }
-    if (P.tail) P.tail.rotation.z = Math.sin(t * 2 + cr.seed) * 0.25;
+    if (P.tail) {
+      const sway=Math.sin(t*2+cr.seed);
+      P.tail.rotation.z=sway*.19;
+      P.tail.rotation.y=sway*.29;
+    }
+    if (P.ears) P.ears.forEach((ear,i)=>{
+      const twitch=Math.max(0,Math.sin(t*1.42+cr.seed+1.1*i))**18;
+      ear.rotation.y=ear.userData.rest+(i?1:-1)*twitch*.23;
+    });
     if (P.trunk) P.trunk.rotation.x = Math.sin(t * 1.3 + cr.seed) * 0.15;
     if(S.rig!=='quad')cr.group.position.y += Math.abs(Math.sin(t * f)) * 0.03 * gait * S.len;
   } else if (S.rig === "blob") {

@@ -1,11 +1,72 @@
-// Distance-driven quadruped locomotion. Stance feet stay in world space;
-// only a lifted foot travels to the next foothold. Two-bone IK fits the leg.
+// Distance-driven gait and three-segment inverse kinematics. The elbow
+// and carpus break in opposite directions to the stifle and rear hock.
 export function createWalkRig(THREE, legs) {
-  return { legs, phase: 0, previous: null, inverse: new THREE.Matrix4(),
-    down: new THREE.Vector3(0, -1, 0), direction: new THREE.Vector3(),
-    bend: new THREE.Vector3(), joint: new THREE.Vector3(), target: new THREE.Vector3(),
-    yaw: new THREE.Quaternion(), undo: new THREE.Quaternion() };
+  const rig = { legs, phase:0, previous:null, inverse:new THREE.Matrix4(),
+    down:new THREE.Vector3(0,-1,0), direction:new THREE.Vector3(),
+    bend:new THREE.Vector3(), joint:new THREE.Vector3(), target:new THREE.Vector3(),
+    wrist:new THREE.Vector3(), yaw:new THREE.Quaternion(), undo:new THREE.Quaternion() };
+  for (const leg of legs) {
+    // Group.clone() shares the source skeleton. Bind the copy to its own
+    // five bones, retaining the shared geometry and material across a herd.
+    const limb=leg.upper.parent;
+    const anchor=limb.getObjectByName('root');
+    leg.shank=limb.getObjectByName('shank');
+    leg.contact=new THREE.Quaternion();
+    leg.startRotation=new THREE.Quaternion();
+    leg.endRotation=new THREE.Quaternion();
+    poseLeg(rig,leg,rig.target.set(0,-leg.length,0),0);
+    limb.bind(new THREE.Skeleton([anchor,leg.upper,leg.shank,leg.lower,leg.foot]));
+  }
+  return rig;
 }
+
+// In the bind pose and during motion each bone spans its anatomical
+// landmarks. Local (0,-1,0) on the last bone always lands at the foot.
+function poseLeg(rig,leg,end,swing) {
+  const {direction,bend,joint,wrist,down}=rig;
+  const length=Math.max(.0001,end.length());
+  direction.copy(end).divideScalar(length);
+  bend.set(0,0,1).addScaledVector(direction,-direction.z).normalize();
+  // On the way off the ground a front wrist folds forward and the rear
+  // hock trails back. The foot catches up just before the next strike.
+  const flex=leg.heel+(leg.front?1:-1)*leg.flex*leg.length*swing;
+  const offset=Math.max(-leg.lowerLength*.74,Math.min(leg.lowerLength*.74,flex));
+  wrist.copy(end).addScaledVector(direction,-Math.sqrt(leg.lowerLength**2-offset**2));
+  wrist.addScaledVector(bend,offset);
+
+  const distance=Math.max(.0001,wrist.length());
+  direction.copy(wrist).divideScalar(distance);
+  bend.set(0,0,1).addScaledVector(direction,-direction.z).normalize();
+  // Ease into extension rather than snapping the elbow straight on a turn.
+  const maxReach=leg.upperLength+leg.middleLength;
+  const delta=distance/maxReach-1;
+  const extension=1+(delta+Math.hypot(delta,.011))*.5;
+  const a=leg.upperLength*extension, b=leg.middleLength*extension;
+  const along=(a*a-b*b+distance*distance)/(2*distance);
+  const rise=Math.sqrt(Math.max(0,a*a-along*along));
+  joint.copy(direction).multiplyScalar(along).addScaledVector(bend,leg.front?-rise:rise);
+  leg.upper.scale.y=a;
+  leg.upper.quaternion.setFromUnitVectors(down,direction.copy(joint).normalize());
+  leg.shank.position.copy(joint);
+  leg.shank.scale.y=b;
+  leg.shank.quaternion.setFromUnitVectors(down,direction.copy(wrist).sub(joint).normalize());
+  leg.lower.position.copy(wrist);
+  leg.lower.scale.y=leg.lowerLength;
+  leg.lower.quaternion.setFromUnitVectors(down,direction.copy(end).sub(wrist).normalize());
+  leg.foot.position.copy(end);
+  leg.foot.quaternion.copy(rig.undo).multiply(leg.contact);
+  if(swing) leg.foot.rotateX(swing*(1-leg.progress)*.74);
+}
+
+// Read the terrain beneath the sole only when placing a foot. The planted
+// angle stays fixed in world space until the foot lifts, even in a turn.
+function placeFoot(T,rig,at,r,heightAt,rotation) {
+  const {x,z}=at;
+  const normal=rig.direction.set(heightAt(x-r,z)-heightAt(x+r,z),2*r,heightAt(x,z-r)-heightAt(x,z+r)).normalize();
+  rotation.setFromUnitVectors(T.Object3D.DEFAULT_UP,normal).multiply(rig.yaw);
+}
+
+const WALK = [0,.5,.75,.25], TROT = [0,.5,.5,0], PACE = [0,.5,.03,.53];
 
 export function updateWalk(THREE, cr, dt, heightAt) {
   const rig = cr.parts.walk;
@@ -18,21 +79,24 @@ export function updateWalk(THREE, cr, dt, heightAt) {
   const stride = Math.max(.12, S.sh * (S.trunk ? .55 : cr.fleeing ? .95 : .65)) * scale;
   const advance = teleported ? 0 : travelled / stride;
   rig.phase += advance;
-  const duty = cr.fleeing && !S.trunk ? .55 : .7;
-  // Lateral four-beat walk; a diagonal trot for running cats and ungulates.
-  const offsets = cr.fleeing && !S.trunk ? [0, .5, .5, 0] : [0, .5, .75, .25];
+  // Camels pace in lateral pairs. Elephants keep a four-beat gait,
+  // while cats and most ungulates can break into a diagonal trot.
+  const trot = cr.fleeing && !S.trunk;
+  const duty = trot ? .55 : .7;
+  const offsets = rig.legs[0].pace ? PACE : trot ? TROT : WALK;
   cr.group.updateMatrixWorld(true);
   rig.inverse.copy(cr.group.matrixWorld).invert();
   rig.yaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, cr.heading || 0);
-  rig.undo.copy(cr.group.quaternion).invert().multiply(rig.yaw);
+  rig.undo.copy(cr.group.quaternion).invert();
   const moving = advance > .00001;
   for (let i = 0; i < rig.legs.length; i++) {
     const leg = rig.legs[i];
     const phase = (rig.phase + offsets[i]) % 1;
     const wantsSwing = moving && phase >= duty;
     const neutral = rig.target.copy(leg.hip).applyMatrix4(cr.group.matrixWorld);
-    neutral.y = heightAt(neutral.x, neutral.z) + leg.footH * scale;
     if (!leg.planted || teleported) {
+      neutral.y = heightAt(neutral.x,neutral.z)+leg.footH * scale;
+      placeFoot(THREE,rig,neutral,leg.footH*scale,heightAt,leg.contact);
       leg.planted = neutral.clone(); leg.from = neutral.clone(); leg.to = neutral.clone();
       leg.swing = false; leg.wasSwing = false; leg.progress = 0;
     }
@@ -43,6 +107,8 @@ export function updateWalk(THREE, cr, dt, heightAt) {
       leg.to.x += Math.sin(cr.heading) * stride * (1-duty*.5);
       leg.to.z += Math.cos(cr.heading) * stride * (1-duty*.5);
       leg.to.y = heightAt(leg.to.x, leg.to.z) + leg.footH * scale;
+      leg.startRotation.copy(leg.contact);
+      placeFoot(THREE,rig,leg.to,leg.footH*scale,heightAt,leg.endRotation);
     }
     leg.wasSwing = wantsSwing;
     if (leg.swing) {
@@ -50,26 +116,13 @@ export function updateWalk(THREE, cr, dt, heightAt) {
       leg.progress = Math.min(1, leg.progress + (moving ? advance / (1-duty) : dt * 4));
       const u = leg.progress, smooth = u*u*(3-2*u);
       leg.planted.lerpVectors(leg.from, leg.to, smooth);
-      leg.planted.y += Math.sin(Math.PI*u) ** 2 * S.sh * (S.trunk ? .09 : .16) * scale;
+      leg.contact.slerpQuaternions(leg.startRotation,leg.endRotation,smooth);
+      leg.planted.y += Math.sin(Math.PI*u) ** 2 * S.sh * (S.trunk ? .062 : .127) * scale;
       if (u >= 1) leg.swing = false;
     }
     // Feet stay fixed during stance, including when the body turns.
     const end = rig.target.copy(leg.planted).applyMatrix4(rig.inverse).sub(leg.hip);
-    const distance = Math.max(.001, end.length());
-    // A little soft extension absorbs a long frame or a sharp turn without
-    // detaching the ankle from its planted foot. It settles on the next step.
-    const extension = Math.min(1.18, Math.max(1, distance/(leg.upperLength+leg.lowerLength)+.0001));
-    const a = leg.upperLength*extension, b = leg.lowerLength*extension;
-    leg.upper.scale.y=a;leg.lower.scale.y=b;
-    const d = Math.min(a+b-.0001, Math.max(Math.abs(a-b)+.0001, distance));
-    rig.direction.copy(end).divideScalar(distance);
-    const along = (a*a-b*b+d*d)/(2*d), rise = Math.sqrt(Math.max(0,a*a-along*along));
-    rig.bend.set(0,0,leg.front ? -1 : 1);
-    rig.bend.addScaledVector(rig.direction,-rig.bend.dot(rig.direction)).normalize();
-    rig.joint.copy(rig.direction).multiplyScalar(along).addScaledVector(rig.bend,rise);
-    leg.upper.quaternion.setFromUnitVectors(rig.down,rig.direction.copy(rig.joint).normalize());
-    leg.lower.position.copy(rig.joint);
-    leg.lower.quaternion.setFromUnitVectors(rig.down,rig.direction.copy(end).sub(rig.joint).normalize());
-    leg.foot.position.copy(end); leg.foot.quaternion.copy(rig.undo);
+    const lift=leg.swing ? Math.sin(leg.progress*Math.PI)**2 : 0;
+    poseLeg(rig,leg,end,lift);
   }
 }

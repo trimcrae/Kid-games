@@ -1,8 +1,7 @@
 import {christmasWeek} from './christmas-week.mjs';
 import * as THREE from './vendor/three.module.min.js';
 
-// Live, code-built counterparts of the seven Blender species: spheres, cones
-// and tubes. No generated pictures, downloads, or remote model dependencies.
+// Live, code-built counterparts of the seven Blender species. No generated pictures, downloads, or remote model dependencies.
 // Every pet in the house — yours, the family's and the neighbours' — is drawn
 // at this scale. At 1.0 a hatched Craepet's head stood 0.89 m tall, above the
 // 0.80 m dining table and level with the chair backs, which made the real-size
@@ -30,7 +29,8 @@ const dragonWing=profile([[0,0],[.10,.17,.29,.20,.40,.16],[.36,.11,.36,.04,.41,.
 const spriteWing=profile([[0,0],[.12,.21,.30,.20,.40,.10],[.41,.04,.30,-.02,.18,-.015],
   [.35,-.07,.35,-.13,.26,-.14],[.13,-.15,.045,-.09,0,-.015]],.018,.006);
 const leaf=profile([[0,0],[.30,.36,.77,.36,1,0],[.76,-.34,.30,-.34,0,0]],.20,.04);
-const webFoot=profile([[-.72,-.70],[-1,-.18],[-.92,.72],[-.50,.44],[-.30,1],[0,.57],[.35,1],[.50,.44],[.95,.65],[.90,-.22],[.65,-.75]],.35,.06);
+const webFoot=profile([[-.23,-.60],[-.40,-.57,-.61,.17,-.87,.52],[-.46,.32,-.38,.53,-.27,.90],
+  [-.09,.66,.11,.66,.33,.90],[.38,.53,.54,.41,.87,.64],[.57,.24,.34,-.57,.16,-.6]],.25,.016);
 webFoot.rotateX(Math.PI/2);
 const starPoints=[];for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.45:1;starPoints.push([Math.cos(a)*r,Math.sin(a)*r]);}
 const star=profile(starPoints,.22,.04);
@@ -43,26 +43,192 @@ function sculpt(source,warp){
   shape.computeVertexNormals();
   return shape;
 }
-const torso=sculpt(roundSphere,(x,y,z)=>[x*(1-.22*y),y,z*(1-.14*y)]);
-const cheekHead=sculpt(new THREE.SphereGeometry(1,32,20),(x,y,z)=>{
-  const cheek=Math.exp(-((y+.34)**2)*9);
-  return [x*(1+.073*cheek),y,z*(1+.037*cheek)];
-});
-const paw=sculpt(sphere,(x,y,z)=>[x*(1+.15*z),y<0?y*(1+.22*(1+y)):y-.13*z,z]);
+// Anatomical sections in thousandths of a creature unit, from sole to crown.
+// Each station specifies height, half width, front, back and optionally a
+// lateral offset. Interpolation keeps the profile continuous at the muzzle,
+// neck, elbows and hocks. Both sides of an animal share the same source mesh.
+const sculptCache=new Map();
+const smooth=THREE.MathUtils.smoothstep;
+function loft(key,rows,{sides=24,steps=2,brush=0,paint,warp}={}){
+  if(sculptCache.has(key))return sculptCache.get(key);
+  const positions=[],tones=[],uv=[],triangles=[];
+  const last=(rows.length-1)*steps;
+  for(let i=0;i<=last;i++){
+    const j=Math.min(rows.length-2,Math.floor(i/steps)),t=i/steps-j;
+    function sample(k){
+      const a=rows[Math.max(0,j-1)][k]||0,b=rows[j][k]||0,c=rows[j+1][k]||0,d=rows[Math.min(rows.length-1,j+2)][k]||0;
+      return (b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a))))*.001;
+    }
+    const y=sample(0),w=sample(1),f=sample(2),b=sample(3),l=sample(4);
+    for(let k=0;k<sides;k++){
+      const a=2*Math.PI*(k/sides-.5),u=Math.sin(a),v=Math.cos(a);
+      const p=[w*u+l,y,(f+b)*.5+(f-b)*.5*v];
+      if(warp)warp(p,u,v);
+      positions.push(...p);
+      tones.push(...(paint?paint(...p,u,v):[0,1]));
+      uv.push(k/sides,i/last);
+      if(i){
+        const m=(i-1)*sides+k,n=(i-1)*sides+(k+1)%sides;
+        triangles.push(m,n,m+sides,n,n+sides,m+sides);
+      }
+    }
+  }
+  // Close the tiny final rings. A shared pole avoids coincident vertices
+  // with indeterminate normals at tips.
+  for(const edge of [0,last]){
+    const n=positions.length/3,row=rows[edge?rows.length-1:0],o=edge*sides;
+    positions.push((row[4]||0)*.001,row[0]*.001,(row[2]+row[3])*.0005);
+    tones.push(tones[o*2],tones[o*2+1]);uv.push(.5,edge?1:0);
+    for(let k=0;k<sides;k++){
+      const m=o+k,q=o+(k+1)%sides;
+      if(edge)triangles.push(n,m,q);else triangles.push(n,q,m);
+    }
+  }
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  shape.setIndex(triangles);shape.computeVertexNormals();
+  if(brush){
+    // Combed tufts grow from the surface itself. Use the nearby coat's
+    // pigment, UVs and normals, including on the back of the head. Small
+    // triangular locks break up the outline without an extra draw pass.
+    let seed=8231;
+    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const normals=Array.from(shape.attributes.normal.array);
+    const v0=new THREE.Vector3(),v1=v0.clone(),v2=v0.clone(),n=v0.clone(),across=v0.clone();
+    for(let i=sides;i<(last-1)*sides;i++){
+      const x=positions[3*i],y=positions[3*i+1],z=positions[3*i+2];
+      const length=brush(x,y,z);
+      if(!length)continue;
+      const j=i%sides===sides-1?i+1-sides:i+1;
+      v0.fromArray(positions,i*3);
+      v1.fromArray(positions,j*3).sub(v0);
+      v2.fromArray(positions,(i+sides)*3).sub(v0);
+      n.fromArray(normals,i*3);
+      across.copy(v1).normalize();
+      for(let k=0;k<2;k++){
+        const size=length*(.56+.7*random()),span=size*(.092+.19*random());
+        const root=v0.clone().addScaledVector(v1,(k+random())*.5).addScaledVector(v2,random()).addScaledVector(n,-.002);
+        const tip=root.clone().addScaledVector(n,size*.58).addScaledVector(across,(random()-.5)*size*.43);
+        tip.y-=size;tip.z-=.21*size;
+        const start=positions.length/3;
+        for(const point of [root.clone().addScaledVector(across,span),root.clone().addScaledVector(across,-span),tip]){
+          positions.push(point.x,point.y,point.z);
+          normals.push(n.x,n.y,n.z);uv.push(uv[2*i],uv[2*i+1]);
+          tones.push(tones[2*i],tones[2*i+1]*(point===tip?1.18:.87));
+        }
+        triangles.push(start,start+1,start+2,start+2,start+1,start);
+      }
+    }
+    shape.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    shape.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    shape.setIndex(triangles);
+  }
+  shape.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  shape.setAttribute('marking',new THREE.Float32BufferAttribute(tones,2));
+  sculptCache.set(key,shape);
+  return shape;
+}
+
+// Face profiles meet the moving eyes at the broad cheekbone station.
+// The muzzle is pulled forwards only near the centre line. That leaves a
+// shallow indentation under the brow and a clear jawline in side view.
+const profiles={
+  blorb:{
+    head:[[491,14,146,123],[505,102,214,-71],[556,187,252,-131],[605,224,264,-162],[659,231,219,-181],[713,225,211,-178],[776,203,194,-144],[844,137,139,-102],[877,10,52,28]],
+    chest:[[102,20,47,-84],[133,141,153,-155],[224,213,194,-207],[323,208,203,-196],[433,216,172,-165],[483,177,143,-140],[554,129,139,-105],[608,15,66,32]],
+    eyes:[104,688,184],nose:[605,264],arms:1.07
+  },
+  snorbit:{
+    head:[[486,10,176,133],[524,119,237,-39],[578,198,258,-123],[636,213,238,-165],[696,194,215,-174],[757,173,193,-164],[837,140,126,-122],[874,18,42,0]],
+    chest:[[89,15,53,-93],[125,175,142,-186],[209,217,174,-218],[318,186,192,-193],[408,174,152,-156],[519,112,141,-94],[581,20,58,14]],
+    eyes:[111,696,180],nose:[598,256],arms:.948
+  },
+  puddlepop:{
+    head:[[490,9,132,72],[521,117,208,-44],[563,193,240,-109],[599,216,251,-144],[661,214,229,-172],[738,194,199,-167],[820,142,147,-111],[879,17,70,28]],
+    chest:[[103,23,63,-87],[125,134,116,-156],[203,195,163,-201],[304,177,184,-164],[399,179,163,-136],[479,166,141,-125],[559,114,119,-88],[601,13,69,17]],
+    eyes:[102,694,193],nose:[603,251],arms:.96
+  },
+  flarn:{
+    head:[[493,18,108,80],[518,103,226,-26],[561,163,267,-133],[607,193,272,-168],[667,212,229,-183],[732,204,208,-165],[796,173,169,-125],[844,89,86,-68],[858,9,38,11]],
+    chest:[[93,23,70,-56],[127,123,128,-143],[216,173,176,-173],[307,164,181,-149],[421,192,194,-157],[479,166,161,-139],[552,103,121,-86],[618,47,94,-16]],
+    eyes:[106,704,177],nose:[615,266],arms:.84
+  },
+  twiggle:{
+    head:[[482,9,195,145],[514,75,236,-34],[562,126,258,-99],[601,159,263,-133],[686,188,209,-153],[724,184,198,-159],[785,167,179,-136],[846,121,124,-96],[879,8,34,18]],
+    chest:[[145,27,38,-76],[173,112,119,-128],[259,147,141,-147],[345,153,152,-148],[438,169,146,-129],[492,128,119,-93],[566,89,133,-49],[632,12,93,42]],
+    eyes:[104,710,171],nose:[590,262],arms:.67
+  },
+  glimmr:{
+    head:[[475,8,151,120],[514,97,209,-33],[585,171,229,-106],[647,207,215,-151],[696,218,214,-154],[755,196,195,-126],[818,146,132,-88],[875,66,52,-41],[926,6,24,3,31]],
+    chest:[[-8,3,12,0,171],[48,61,42,-54,101],[158,103,86,-126,8],[251,140,127,-143,-23],[354,154,161,-149],[457,149,138,-144],[556,98,127,-66],[597,18,87,46]],
+    eyes:[96,689,190],nose:[596,228],arms:.62
+  },
+  zibbit:{
+    head:[[469,11,108,19],[508,177,188,-84],[578,261,234,-159],[633,281,252,-184],[703,265,231,-179],[765,204,177,-137],[807,57,107,-52],[821,8,21,-3]],
+    chest:[[92,22,65,-66],[127,155,151,-144],[201,217,167,-191],[265,197,192,-164],[399,183,195,-145],[487,207,174,-154],[562,125,97,-93],[588,25,54,-15]],
+    eyes:[139,816,193],nose:[644,252],arms:.77
+  },
+  craepet:{
+    head:[[496,11,117,81],[511,114,191,-46],[554,176,232,-115],[603,208,246,-152],[683,213,224,-174],[758,197,196,-143],[836,134,133,-119],[881,23,54,28]],
+    chest:[[93,21,33,-72],[147,151,141,-169],[243,192,184,-187],[381,189,182,-181],[459,181,164,-128],[539,109,128,-79],[588,33,65,18]],
+    eyes:[97,685,201],nose:[602,246],arms:.977
+  }
+};
+function sculpture(species,sliding){
+  const kind=sliding?'snail':Object.hasOwn(profiles,species)?species:'craepet',form=profiles[kind]||profiles.craepet;
+  const [eyeX,eyeY,eyeZ]=form.eyes.map(v=>v*.001);
+  const skin=kind==='flarn'||kind==='zibbit'||kind==='snail';
+  const head=loft(kind+' face',form.head,{
+    sides:40,steps:3,
+    brush:skin?0:(x,y,z)=>z<.07||Math.abs(x)>.158?(.013+.018*Math.exp(-(((y-.59)/.07)**2))):0,
+    warp(p,u,v){
+      const [x,y]=p;
+      if(v>0){
+        const snout=Math.exp(-(((y-.584)/.071)**2));
+        const dx=Math.abs(x)-eyeX,dy=y-eyeY;
+        const eyeZone=1-smooth(Math.hypot(dx,dy),.039,.081);
+        p[2]-=(kind==='zibbit'?0:.056)*snout*u*u*v;
+        if(kind!=='zibbit'){
+          const socket=eyeZ-dx*Math.tan(eyeTilt(kind))-.012+.24*dy+3.65*(dx*dx+dy*dy);
+          p[2]=THREE.MathUtils.lerp(p[2],socket,eyeZone);
+        }
+        p[1]+=.021*snout*u*u;
+      }
+    },
+    paint(x,y,z,u,v){
+      const socket=Math.exp(-(((Math.abs(x)-eyeX)/.072)**2+((y-eyeY)/.064)**2));
+      const chin=1-smooth(y,.52,.62);
+      const muzzle=1-smooth(Math.hypot(x*6.8,(y-.565)*12),.52,.87);
+      const blaze=kind==='twiggle'?1-smooth(Math.abs(x),.011,.046):0;
+      const cheek=kind==='puddlepop'?.95*smooth(Math.abs(u),.54,.88)*(1-smooth(y,.576,.672)):0;
+      return [Math.max(chin*.65,cheek,Math.max(muzzle,blaze)*smooth(v,.37,.86)),(.84+.15*v)*(1-.56*socket*smooth(v,.3,.7))];
+    }
+  });
+  const chest=loft(kind+' chest',form.chest,{
+    sides:32,steps:kind==='twiggle'?5:3,brush:skin?0:(x,y,z)=>y>.19&&y<.47?(z>0?.036:.023):0,
+    paint(x,y,z,u,v){
+      const bib=smooth(v,.62+.04*Math.sin(21*y),.81+.04*Math.sin(21*y))*smooth(y,.125,.205);
+      const underChin=1-.52*smooth(y,.37,.53);
+      const scales=kind==='flarn'?.89+.11*Math.cos(y*127+u*u*3):1;
+      const spot=kind==='twiggle'&&v<0?1-smooth(Math.hypot(Math.sin(36*x+2*y),Math.sin(41*y-6*Math.abs(x))),.12,.79):0;
+      const flecks=kind==='zibbit'&&v<0?.65*smooth(Math.cos(56*y)*Math.cos(58*x+23*y),.6,.92):0;
+      return [Math.max(spot,bib,flecks),underChin*(.83+.13*Math.abs(v))*scales];
+    }
+  });
+  return {form,head,chest,kind};
+}
+
 const kittenEar=sculpt(roundSphere,(x,y,z)=>{
   const t=(1-y)*.5;
   return [x*(.26+1.29*t),y,z*(.31+1.21*t)-.32*(1-t)**2];
 });
 const rabbitEar=sculpt(roundSphere,(x,y,z)=>[x*(1+.23*y),y,z-.44*y*y]);
 const eggShell=sculpt(roundSphere,(x,y,z)=>[x*(1-.12*y),y,z*(1-.12*y)]);
-const wispBody=roundSphere.clone();
-{const p=wispBody.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),t=(y+1)/2;
-  const taper=.18+.82*Math.sin(Math.min(1,t*1.28)*Math.PI/2);p.setXYZ(i,p.getX(i)*taper+.70*(1-t)*(1-t),y,p.getZ(i)*taper);}wispBody.computeVertexNormals();}
 // Two offset loops for the folds of the scarf, plus two trailing ends.
 // They are shared source geometry like the paws, never separate draws.
 const scarfLoop=new THREE.TorusGeometry(1,.18,8,24);
 const fringe=new THREE.CylinderGeometry(1,1,1,12);
-const shared=new Set([scarfLoop,fringe,sphere,roundSphere,smallSphere,cone,arc,dragonWing,spriteWing,leaf,webFoot,wispBody,star]);
+const shared=new Set([scarfLoop,fringe,sphere,roundSphere,smallSphere,cone,arc,dragonWing,spriteWing,leaf,webFoot,star]);
 function taperedTube(points,radius=.035,tip=.55){
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),g=new THREE.TubeGeometry(curve,Math.max(12,points.length*2),radius,8,false);
   const p=g.attributes.position,u=g.attributes.uv;
@@ -86,7 +252,7 @@ const BONES=[
   ['eyes','head',[0,.70,.24]],['sleepEyes','head',[0,.695,.25]],['happyEyes','head',[0,.69,.25]],
   ['mouth','head',[0,.556,.22]],['mouthOpen','head',[0,.542,.218]],
   ['armL','body',[-.24,.46,.015]],['armR','body',[.24,.46,.015]],
-  ['tail','body',[0,.27,-.14]],['wingL','body',[-.2,.52,-.12]],['wingR','body',[.2,.52,-.12]],
+  ['tail','body',[0,.27,-.14]],['wingL','body',[-.091,.439,-.105]],['wingR','body',[.091,.439,-.105]],
   ['legL','root',[-.16,.12,.07]],['legR','root',[.16,.12,.07]],
 ];
 const boneIndex=Object.fromEntries(BONES.map((b,i)=>[b[0],i]));
@@ -142,12 +308,20 @@ function mergeParts(parts,{surface=false}={}){
       else{col[v*3]=p.color.r;col[v*3+1]=p.color.g;col[v*3+2]=p.color.b;}
       // Fade at the tips of the paws and the lower rim of the iris. Store
       // pigments on the vertex, keeping the coat and its patterns in one draw.
+      const mark=g.attributes.marking;
+      if(mark){
+        const amount=mark.getX(i),shade=mark.getY(i);
+        col[v*3]=THREE.MathUtils.lerp(col[v*3],p.accent.r,amount)*shade;
+        col[v*3+1]=THREE.MathUtils.lerp(col[v*3+1],p.accent.g,amount)*shade;
+        col[v*3+2]=THREE.MathUtils.lerp(col[v*3+2],p.accent.b,amount)*shade;
+      }
       if(p.tabby){
         // Dye the coat itself, including the nap behind both ears. The
         // taper keeps the stripes from forming a band around the muzzle.
-        const y=P.getY(i),sx=p.tabby==='back'?P.getZ(i):P.getX(i);
-        const sweep=(sx+.075*Math.sin(4*y))*(p.tabby==='back'?17:21);
-        const dark=1-.58*THREE.MathUtils.smoothstep(y,.16,.7)
+        const y=p.tabby==='kitten'?(P.getY(i)-.656)/.224:(P.getY(i)-.483)/.128;
+        const sx=P.getX(i)*(p.tabby==='kitten'?3.8:6.5);
+        const sweep=(sx+.056*Math.sin(4*y))*17;
+        const dark=1-.65*THREE.MathUtils.smoothstep(y,-.07,.54)
           *THREE.MathUtils.smoothstep(Math.cos(sweep),-.22,.67);
         for(let channel=0;channel<3;channel++)col[v*3+channel]*=dark;
       }
@@ -159,7 +333,7 @@ function mergeParts(parts,{surface=false}={}){
       }
       skinIndex[v*4]=p.bone;skinWeight[v*4]=1;
       if(p.attachY){
-        // The upper part of a cat's limb belongs to the shoulder/hip, while
+        // The upper part of a limb belongs to the shoulder or hip, while
         // its lower half follows the paw. A rigid capsule left a visible gap
         // at the joint at the far end of each planted step.
         const f=clamp((_v.y-p.attachY[0])/(p.attachY[1]-p.attachY[0]),0,1);
@@ -192,29 +366,38 @@ float cpN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
     mix(mix(cpH(i+vec3(0,0,1)),cpH(i+vec3(1,0,1)),f.x),mix(cpH(i+vec3(0,1,1)),cpH(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 const FUR_FRAGMENT=`
   float furLike=FURLIKE;
-  vec3 clumpP=vFur*vec3(15.0,11.0,15.0);
+  // Bend the nap away from the bridge of the nose. The position is
+  // in rest space, so texture and skin stay together through every pose.
+  vec3 flow=vFur;
+  flow.x*=1.0+0.19*sin(flow.y*11.0);
+  flow.z+=0.045*sin(flow.y*10.0+flow.x*6.0);
+  vec3 clumpP=flow*vec3(28.0,12.0,29.0);
   float clump=cpN(clumpP);
-  float strand=cpN(vFur*vec3(93.0,29.0,93.0));
+  float strand=cpN(flow*vec3(204.0,26.0,204.0)+1.7*clump);
+  strand=mix(strand,0.5,smoothstep(0.004,0.014,length(fwidth(vFur))));
   float fiber=mix(clump,strand,0.56);
   float baseLum=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
-  vec3 furCol=diffuseColor.rgb*mix(mix(0.57,0.76,smoothstep(0.3,0.85,baseLum)),1.16,fiber);
+  vec3 furCol=diffuseColor.rgb*mix(mix(0.38,0.58,smoothstep(0.3,0.85,baseLum)),1.32,fiber);
   float furLum=dot(furCol,vec3(0.2126,0.7152,0.0722));
-  furCol=max(mix(vec3(furLum),furCol,1.12),0.0);
+  furCol=max(mix(vec3(furLum),furCol,0.94),0.0);
   diffuseColor.rgb=mix(diffuseColor.rgb,furCol,furLike);
+  // The pebbled skin of the dragon and frog has a much shorter grain.
+  float skinGrain=(1.0-furLike)*smoothstep(0.71,0.76,vSurf.x);
+  diffuseColor.rgb*=1.0+skinGrain*(clump-0.5)*0.22;
   float speck=step(0.84,cpH(floor(vFur*34.0)))*step(0.35,clump);
-  float mudSurface=max(furLike,step(0.4,vSurf.x)*(1.0-step(0.75,vSurf.x)));
+  float mudSurface=max(furLike,step(0.4,vSurf.x)*(1.0-step(0.875,vSurf.x)));
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.86,0.8,0.72),uGrime*0.6*mudSurface);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.26,0.19,0.13),uGrime*speck*0.85*mudSurface);`;
 const FUR_NORMAL=`
   {float d=0.35;vec3 g=vec3(cpN(clumpP+vec3(d,0.0,0.0)),cpN(clumpP+vec3(0.0,d,0.0)),cpN(clumpP+vec3(0.0,0.0,d)))-clump;
-   normal=normalize(normal-(mat3(viewMatrix)*g)*0.45*furLike);}`;
+   normal=normalize(normal-(mat3(viewMatrix)*g)*(0.45*furLike+0.15*skinGrain));}`;
 // One coat material for every creature: a MeshStandard shader with the fur
 // added in onBeforeCompile, identical source and defines for all of them, so
 // the whole cast shares a single GPU program (quick to compile at load; the
 // old MeshPhysical sheen took three heavier programs). Per-part surface
 // (roughness, glow, how furry) rides in a vertex attribute; the velvet sheen
 // is an explicit grazing-angle term that follows the light the coat receives.
-const COAT_KEY='craepet-coat-3';
+const COAT_KEY='craepet-coat-4';
 function coatCompile(shader){
   Object.assign(shader.uniforms,this.userData.uniforms);
   shader.vertexShader=shader.vertexShader
@@ -229,7 +412,8 @@ function coatCompile(shader){
     .replace('#include <opaque_fragment>',`float furF=pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0),2.2);
   float coatLit=dot(totalDiffuse,vec3(0.3333))/max(dot(diffuseColor.rgb,vec3(0.3333)),0.05);
   outgoingLight*=1.0-0.28*furF*(1.0-fiber)*furLike;
-  outgoingLight+=uSheen*pow(furF,1.4)*coatLit*0.55*furLike;
+  outgoingLight-=totalSpecular*0.91*furLike;
+  outgoingLight+=uSheen*pow(furF,1.4)*coatLit*0.23*furLike;
   outgoingLight+=mix(diffuseColor.rgb,vec3(1.0),0.25)*uRim*furF*furLike*(0.6+0.4*strand);
 #include <opaque_fragment>`);
 }
@@ -444,7 +628,107 @@ function knittedScarf(part,color){
   knit([0,.373,.258],[.008,.011,.006],smallSphere,null,{color:'#78321b'});
 }
 
+// A foreleg sweeps back from the shoulder and bends forward at the wrist.
+// Hind feet and calves form one surface, with a broad planted sole. Only
+// the upper joint blends into the torso, so toes can stay planted in turns.
+function limbShapes(kind,form){
+  const frog=kind==='zibbit',fawn=kind==='twiggle',sprite=kind==='glimmr',rabbit=kind==='snorbit';
+  const woolly=!frog&&kind!=='flarn';
+  const hand=fawn?168:sprite?239:frog?96:184;
+  const arm=loft(kind+' foreleg',[
+    [hand,9,130,116,216],[hand+14,42,152,84,225],[hand+41,55,131,27,242],
+    [hand+94,49,82,-28,263],[sprite?377:332,65,52,-85,247],
+    [399,73,69,-77,209],[453,73,66,-56,167],[485,22,38,-7,134]
+  ],{
+    sides:18,
+    brush:woolly?(x,y)=>y>.225?.022:0:0,
+    warp(p,u){
+      const inward=(1-form.arms)*smooth(p[1],hand*.001,.42);
+      p[0]+=u*(form.arms-1)*.064-inward*.092;
+      if(sprite||fawn){p[0]-=.035;p[2]+=.025;}
+      if(rabbit){p[0]-=.026*(1-smooth(p[1],.24,.32));p[2]+=.04;}
+      if(frog){p[0]-=.022;p[2]+=.065;}
+      if(!fawn&&!sprite&&p[1]<.224)p[2]-=.008*Math.cos(3*u*Math.PI);
+      if(fawn&&p[1]<.247)p[2]+=.042;
+    },
+    paint(x,y,z,u,v){
+      return [(1-smooth(y,hand*.001+.045,hand*.001+.132))*.72,fawn&&y<.228?.31:.79+.17*v];
+    }
+  });
+  const toe=fawn?184:rabbit?267:228;
+  const foot=loft(kind+' haunch',frog?[
+    [6,23,119,67,194],[26,61,129,-25,201],[79,84,132,-103,239],
+    [137,89,104,-139,263],[209,75,90,-118,245],[266,51,58,-74,187],[282,16,14,-33,136]
+  ]:[
+    [-6,38,toe-69,-21,149],[3,79,toe-21,-63,151],[28,91,toe,-74,154],[62,90,toe-13,-83,157],
+    [102,70,112,-91,153],[151,78,42,-124,147],[217,92,88,-129,140],[278,74,67,-102,125],[323,24,25,-45,109]
+  ],{
+    sides:24,steps:3,
+    brush:woolly?(x,y)=>y>.11&&y<.26?.018:0:0,
+    warp(p,u,v){
+      const lower=1-smooth(p[1],.07,.127);
+      if(fawn){
+        p[0]=.113+(p[0]-.15)*(.84-.17*lower);
+        p[2]-=.029*lower*Math.exp(-(((p[0]-.113)/.011)**2))*smooth(v,.45,.95);
+      }else if(!frog){
+        const groove=Math.exp(-(((Math.abs(u)-.40)/.15)**2));
+        p[2]-=lower*smooth(v,.43,.82)*.023*groove;
+      }
+    },
+    paint(x,y,z,u,v){return [1-smooth(y,.035,.119),fawn&&y<.083?.235:.79+.16*v];}
+  });
+  return {arm,foot};
+}
+
+function eyeTilt(kind){return kind==='zibbit'?.13:kind==='snorbit'||kind==='twiggle'?.55:.41;}
+const almond=sculpt(sphere,(x,y,z)=>[x,y*(1-.18*x*x)+.097*x,z]);
+const noseLeather=sculpt(sphere,(x,y,z)=>[x*(1+.3*y),y,z*(1+.24*y)]);
+function face(part,kind,form,iris,bird){
+  const frog=kind==='zibbit',dragon=kind==='flarn',rabbit=kind==='snorbit',fawn=kind==='twiggle',kitten=kind==='puddlepop';
+  const [ex,ey,ez]=form.eyes.map(x=>x*.001),[ny,nz]=form.nose.map(x=>x*.001);
+  const ink='#281f2a',width=frog?.049:fawn?.042:.044;
+  for(const side of [-1,1]){
+    const yaw=eyeTilt(kind);
+    // Eye layers share the tangent plane on the face. The dark limbal
+    // ring anchors the iris. One small bright point follows each blink.
+    const eye=(dx,dy,d,w,h,r,color,rough,shape=almond,emit=0,tip=null)=>{
+      part('detail','eyes',[side*(ex+d*Math.sin(yaw))+dx,ey+dy,ez+d*Math.cos(yaw)],
+        [w*side,h,r],{color,shape,rough,rot:[0,side*yaw,0],tip,emit});
+    };
+    eye(0,0,-.016,width+.009,width+.004,.019,ink,.89);
+    eye(0,-.003,-.011,width,width*.91,.017,new THREE.Color(iris).multiplyScalar(.37),.58,almond,0,iris);
+    eye(-.003*side,.001,.002,dragon||kitten?.015:width*.61,width*.69,.01,'#160f21',.42);
+    eye(.009,.011,.012,.008,.009,.004,'#fff7eb',.25,smallSphere,.46);
+    eye(-.009,-.013,.012,.003,.003,.002,'#fdf3e1',.3,smallSphere,.21);
+    const lid=(bone,k)=>part('detail',bone,[0,0,0],[1,1,1],{shape:taperedTube([
+      [side*(ex-width*.93),ey-.004,ez+width*Math.sin(yaw)+.003],
+      [side*ex,ey+.022*k,ez+.018],[side*(ex+width*.96),ey+.009,ez-width*Math.sin(yaw)]],.006,.68),
+      color:ink,rough:.92});
+    lid('sleepEyes',-1);lid('happyEyes',1);
+    if(dragon||frog)part('detail','head',[side*.042,ny,nz-.001],[.012,.006,.005],
+      {shape:smallSphere,rot:[.1,side*.34,0],color:'#4d4443',rough:.9});
+  }
+  if(bird)return;
+  if(!frog&&!dragon){
+    part('detail','head',[0,ny,nz-.002],rabbit?[.023,.015,.012]:fawn?[.039,.023,.019]:[.032,.019,.015],
+      {shape:noseLeather,color:rabbit||kitten?'#985258':'#382a2a',rough:.64});
+  }
+  const y=frog?.593:ny-.045,z=frog?.249:dragon?.272:nz-.005,w=frog?.145:dragon?.081:.044;
+  const smile=[[-w,y+.017,z-(frog?.034:.015)],[-.42*w,y+.002,z],[0,y,z+.001],[.42*w,y+.002,z],[w,y+.017,z-(frog?.034:.015)]];
+  part('detail','mouth',[0,0,0],[1,1,1],{shape:taperedTube(smile,frog?.008:.005,.8),color:ink,rough:.82});
+  part('detail','mouthOpen',[0,y-.012,z],[w,.027,.016],{color:'#552533',rough:.83});
+  part('detail','mouthOpen',[0,y-.025,z+.012],[w*.58,.009,.008],{color:'#d8787e',rough:.77});
+}
+
 export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]) {
+  // Seed motion before creating any Three.js objects. Their UUIDs also
+  // consume random values, including the first time we cache each mesh.
+  const st={t:Math.random()*10,phase:Math.random()*Math.PI*2,walk:0,run:0,bob:0,bobVel:0,lastBob:0,lift:0,hopT:-1,hopK:1,airborne:false,airPose:0,land:0,lean:0,roll:0,lastYaw:null,lastWorld:null,lastTime:null,
+    feet:Object.fromEntries(['legL','legR','armL','armR'].map(n=>[n,{anchor:new THREE.Vector3(),local:new THREE.Vector3(),lastWorld:null,stance:false}])),strideX:0,strideZ:1,lastScale:null,
+    earLag:0,tailPhase:Math.random()*Math.PI*2,tailTurn:0,wingPhase:Math.random()*Math.PI*2,
+    sit:0,lie:0,stretch:0,sniff:0,shake:0,scratch:0,fold:0,lookYaw:0,lookPitch:0,
+    expr:{sleep:0,happy:0,tired:0,yawn:0,sad:0},blinkIn:1+Math.random()*3,blink:0,wobbleIn:3+Math.random()*4,wobble:0,
+    want:{expression:'idle',pose:{},look:[0,0],fold:0,grime:0}};
   const root=new THREE.Group();
   const bones=makeSkeleton(pet.species==='cat'?CAT_BONES:BONES),B=Object.fromEntries(bones.map(b=>[b.name,b]));
   root.add(bones[0]);
@@ -453,14 +737,14 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
   // creature keeps one shared shader with no texture.
   const pattern=palette.pattern?palette.pattern.map(row=>row.map(c=>new THREE.Color(c))):null;
   const FUR=palette.body,ACCENT=palette.accent,sp=pet.species;
-  const skin=sp==='flarn'||sp==='zibbit',skinRough=sp==='zibbit'?.42:.66;
+  const skin=sp==='flarn'||sp==='zibbit'||pet.sliding,skinRough=sp==='zibbit'?.76:.86;
   const parts=[];
   const _q=new THREE.Quaternion(),_e=new THREE.Euler();
   function place(pos,size,rot){_e.set(rot?.[0]||0,rot?.[1]||0,rot?.[2]||0);return new THREE.Matrix4().compose(new THREE.Vector3(...pos),_q.setFromEuler(_e).clone(),new THREE.Vector3(...size));}
   // part(kind, bone, position, size, {shape, rot, color, rough, emit})
   function part(kind,bone,pos,size,{shape=sphere,rot=null,color=null,rough=.95,emit=0,attachY=null,fuzz=null,tip=null,tabby=null}={}){
     const fur=kind==='fur';
-    parts.push({geo:shape,tabby,tip:tip&&new THREE.Color(tip),matrix:place(pos,size,rot),bone:boneIndex[bone],color:new THREE.Color(fur?(color||FUR):(color||ACCENT)),pattern:fur&&!color?pattern:null,rough:fur?(skin?skinRough:1):rough,emit,attachY,fuzz:fuzz??(fur&&!skin?1:0)});
+    parts.push({geo:shape,tabby,accent:shape.attributes.marking&&new THREE.Color(ACCENT),tip:tip&&new THREE.Color(tip),matrix:place(pos,size,rot),bone:boneIndex[bone],color:new THREE.Color(fur?(color||FUR):(color||ACCENT)),pattern:fur&&!color?pattern:null,rough:fur?(skin?skinRough:1):rough,emit,attachY,fuzz:fuzz??(fur&&!skin?1:0)});
   }
   const rig={species:sp,egg:!!pet.egg,hopper:sp==='snorbit'&&!pet.egg,floater:sp==='glimmr'&&!pet.egg,
     ears:false,tail:false,wings:false};
@@ -481,93 +765,90 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
     // and paws are white (an orange-and-white or a black-and-white cat).
     rig.ears=rig.tail=true;rig.cat=true;
     const white={color:WHITE},eye=palette.eyes||'#8fc24c';
-    part('fur','torso',[0,.36,-.02],[.17,.16,.32],{shape:cheekHead,tabby:'back'});
-    part('fur','torso',[0,.38,.14],[.15,.15,.14],{shape:roundSphere});
-    part('fur','torso',[0,.37,-.20],[.16,.15,.14],{shape:roundSphere});
-    part('fur','torso',[0,.29,-.02],[.13,.10,.27],{shape:roundSphere,...white});
-    part('fur','torso',[0,.37,.20],[.10,.10,.07],white);
-    part('fur','head',[0,.48,.30],[.135,.125,.13],{shape:cheekHead,tabby:'head'});
+    const trunk=loft('cat body',[[193,38,70,-181],[228,88,143,-265],[299,126,241,-319],[366,144,301,-336],
+      [449,151,288,-311],[498,98,228,-246],[517,10,91,-89]],{
+      sides:32,steps:3,brush:()=>.012,
+      paint(x,y,z){return [Math.max(1-smooth(y,.239,.326),smooth(z,.176,.246)),.87+.13*Math.sin(z*89)*smooth(y,.315,.51)];}
+    });
+    const skull=loft('cat face',[[383,8,404,327],[405,69,451,236],[448,121,458,176],
+      [492,138,426,159],[521,131,417,178],[574,96,376,201],[607,21,317,273]],{
+      sides:32,steps:3,brush:(x,y,z)=>Math.abs(x)>.071?.018:0,
+      paint(x,y,z){return [smooth(z,.389,.439)*(1-smooth(y,.441,.489)),.93];}
+    });
+    const foreleg=loft('cat foreleg',[[2,36,213,143,77],[19,54,243,122,77],[41,51,232,117,77],
+      [82,32,178,114,82],[167,34,164,94,88],[256,47,178,84,86],[339,59,214,82,85],[428,33,177,101,79]],{
+      paint:(x,y)=>[1-smooth(y,.053,.09),.89],brush:(x,y)=>y>.15?.01:0
+    });
+    const hindleg=loft('cat hindleg',[[1,33,-117,-187,89],[20,55,-84,-211,89],[43,52,-92,-213,92],
+      [84,35,-163,-224,94],[141,42,-174,-259,93],[219,69,-104,-277,99],[298,76,-109,-292,88],
+      [384,66,-128,-296,85],[458,27,-173,-268,67]],{
+      paint:(x,y)=>[1-smooth(y,.053,.094),.91],brush:(x,y)=>y>.185?.013:0
+    });
+    part('fur','torso',[0,0,0],[1,1,1],{shape:trunk});
+    part('fur','head',[0,0,0],[1,1,1],{shape:skull,tabby:'cat'});
     for(const side of [-1,1]){
       const L=side<0?'L':'R';
-      part('fur','head',[side*.07,.44,.36],[.06,.05,.05]);
       part('fur','ear'+L,[side*.075,.60,.27],[.060,.087,.047],{shape:kittenEar,rot:[0,0,-side*.15]});
       part('detail','ear'+L,[side*.075,.595,.305],[.034,.059,.014],{shape:kittenEar,rot:[0,0,-side*.15],color:'#f0a8b0',rough:.8});
-      part('detail','eyes',[side*.055,.505,.405],[.03,.034,.018],{color:eye,rough:.3});
-      part('detail','eyes',[side*.055,.505,.42],[.011,.03,.008],{color:'#1a120e',rough:.25});
-      part('detail','eyes',[side*.055+.012,.515,.424],[.008,.009,.005],{color:WHITE,rough:.2,emit:.55});
+      part('detail','eyes',[side*.055,.505,.403],[.03,.027,.016],{shape:almond,color:eye,rough:.49,rot:[0,.34*side,0]});
+      part('detail','eyes',[side*.055,.505,.413],[.011,.023,.008],{color:'#1a120e',rough:.25});
+      part('detail','eyes',[side*.055+.006,.515,.42],[.005,.006,.004],{color:WHITE,rough:.2,emit:.55});
       part('detail','sleepEyes',[side*.055,.505,.418],[.032,.02,.032],{shape:arc,rot:[0,0,Math.PI],color:DARK,rough:.6});
       part('detail','happyEyes',[side*.055,.50,.418],[.03,.035,.03],{shape:arc,color:DARK,rough:.6});
       // Front legs step (shoulders); hind legs swing (hips).
-      part('fur','leg'+L,[side*.075,.17,.16],[.05,.17,.055],{attachY:[.20,.31]});
-      part('fur','leg'+L,[side*.075,.035,.17],[.055,.035,.06],white);
-      part('fur','arm'+L,[side*.09,.20,-.20],[.065,.18,.085],{attachY:[.23,.34]});
-      part('fur','arm'+L,[side*.09,.035,-.16],[.058,.035,.065],white);
+      part('fur','leg'+L,[0,0,0],[side,1,1],{shape:foreleg,attachY:[.108,.31]});
+      part('fur','arm'+L,[0,0,0],[side,1,1],{shape:hindleg,attachY:[.118,.34]});
     }
-    part('fur','head',[0,.435,.40],[.075,.055,.06],white);
-    part('detail','head',[0,.45,.445],[.018,.014,.012],{color:'#e8899a',rough:.5});
+
+    part('detail','head',[0,.455,.458],[.019,.013,.01],{shape:noseLeather,color:'#9c5351',rough:.6});
     // Whiskers are part of the moving head, with a dark root and pale tips.
     // They make the cats' faces legible when seen from the side in the house.
     for(const side of [-1,1])for(let i=0;i<3;i++){
       part('detail','head',[side*(.117+i*.006),.43+(i-1)*.022,.43],[.075,.004,.005],
         {rot:[0,side*.14,(i-1)*side*.18],color:'#f4e7d8',rough:1});
     }
-    part('detail','mouth',[0,.42,.45],[.02,.014,.02],{shape:arc,rot:[.2,0,Math.PI],color:DARK,rough:.6});
-    part('detail','mouthOpen',[0,.41,.44],[.02,.018,.01],{color:'#5a2a33',rough:.5});
+    part('detail','mouth',[0,.42,.458],[.02,.014,.02],{shape:arc,rot:[.2,0,Math.PI],color:DARK,rough:.6});
+    part('detail','mouthOpen',[0,.41,.452],[.02,.018,.01],{color:'#5a2a33',rough:.5});
     part('fur','tail',[0,0,0],[1,1,1],{shape:taperedTube([[0,.36,-.28],[0,.44,-.45],[.015,.57,-.55],[.025,.622,-.50]],.036,.68)});
     part('fur','tail',[.025,.622,-.50],[.026,.029,.028],{shape:roundSphere,...white});
   }else{
-    // Preserve the house-sized envelopes while giving each species its own
-    // anatomy: a rabbit, kitten, pocket dragon, leafy fawn, sprite and frog.
     const frog=sp==='zibbit',sprite=sp==='glimmr',rabbit=sp==='snorbit';
-    const eyeY=frog?.83:.70,eyeX=frog?.145:.105,eyeZ=frog?.192:.218;
-    if(frog)for(const name of ['eyes','sleepEyes','happyEyes']){
-      B[name].position.y+=eyeY-.70;B[name].userData.rest.copy(B[name].position);
+    const {form,head,chest,kind}=sculpture(sp,pet.sliding);
+    const [eyeX,eyeY,eyeZ]=form.eyes.map(x=>x*.001);
+    for(const name of ['eyes','sleepEyes','happyEyes']){
+      B[name].position.y+=eyeY-.70;
+      B[name].position.z=eyeZ-B.head.userData.rest.z;
+      B[name].userData.rest.copy(B[name].position);
     }
-    part('fur','torso',sprite?[.025,.305,0]:[0,.36,0],sprite?[.25,.315,.22]:rabbit?[.235,.30,.215]:frog?[.26,.28,.22]:[.26,.30,.22],{shape:sprite?wispBody:torso});
-    part('detail','torso',[0,.35,.191],sprite?[.13,.18,.036]:[.155,.195,.045],{shape:roundSphere,rough:skin?skinRough:.98,fuzz:skin?0:.72});
-    // A neck overlaps both volumes, rather than leaving a seam under the chin.
-    part('fur','head',[0,.53,.012],[.18,.105,.16],{shape:roundSphere});
-    part('fur','head',[0,frog?.646:.66,.025],frog?[.27,.192,.225]:rabbit?[.245,.225,.22]:[.255,.225,.22],{shape:cheekHead,tabby:sp==='puddlepop'?'head':null});
-    const pawTip=new THREE.Color(FUR).lerp(new THREE.Color(ACCENT),.67);
-    const iris=frog?'#f7a234':sp==='flarn'?'#9bcf42':sp==='puddlepop'?'#52d295':sprite?'#a084ed':'#bc6a39';
+    for(const name of ['mouth','mouthOpen']){
+      B[name].position.y=(frog?.585:form.nose[0]*.001-.045)-B.head.userData.rest.y;
+      B[name].position.z=form.nose[1]*.001-B.head.userData.rest.z;
+      B[name].userData.rest.copy(B[name].position);
+    }
+    part('fur','torso',[0,0,0],[1,1,1],{shape:chest});
+    part('fur','head',[0,0,0],[1,1,1],{shape:head,tabby:sp==='puddlepop'?'kitten':null});
+    const pawTip=new THREE.Color(FUR).lerp(new THREE.Color(ACCENT),.56);
+    const iris=frog?'#f5aa48':sp==='flarn'?'#b8da67':sp==='puddlepop'?'#42b6a0':sprite?'#aa82eb':'#b77242';
+    const {arm,foot}=pet.sliding?{}:limbShapes(kind,form);
     for(const side of [-1,1]){
       const L=side<0?'L':'R';
-      if(!sprite){
-        part('fur','leg'+L,[side*.16,.09,.07],[rabbit?.112:.105,.10,rabbit?.17:.15],{shape:paw,tip:pawTip});
-        // Blend the shoulder into the trunk as the hand swings, keeping the
-        // upper fur attached instead of a separate floating oval.
-        if(!pet.winged&&!pet.sliding)part('fur','arm'+L,[side*.255,.35,.015],[.075,.16,.085],{tip:pawTip,attachY:[.40,.505]});
-        if(!frog)for(let toe=-1;toe<=1;toe++){
-          const x=side*.16+toe*.054;
-          part('fur','leg'+L,[x,.064,(rabbit?.214:.194)-.014*Math.abs(toe)],[.041,.047,.046],
-            {shape:smallSphere,tip:pawTip});
-          if(sp==='flarn')part('detail','leg'+L,[x,.055,.234-.013*Math.abs(toe)],[.019,.055,.021],
-            {shape:cone,rot:[1.73,0,0],rough:.46});
-        }
-        if(sp==='blorb'||rabbit)part('fur','arm'+L,[side*.252,.246,.036],[.075,.072,.088],{tip:pawTip});
-      }else part('fur','arm'+L,[side*.255,.39,.01],[.075,.11,.065],{tip:pawTip});
-      // Eye whites, irises and wet corneal highlights keep their own smooth
-      // finish, even when the surrounding coat has a rough velvet surface.
-      part('detail','eyes',[side*eyeX,eyeY,eyeZ],[.072,.08,.034],{color:WHITE,rough:.29});
-      part('detail','eyes',[side*(eyeX-.004),eyeY-.004,eyeZ+.025],[.060,.070,.019],
-        {color:'#3a2542',tip:iris,rough:.31});
-      part('detail','eyes',[side*(eyeX-.006),eyeY,eyeZ+.037],[.044,.051,.012],{color:'#190e20',rough:.24});
-      part('detail','eyes',[side*eyeX+.02,eyeY+.019,eyeZ+.047],[.015,.017,.006],{shape:smallSphere,color:WHITE,rough:.16,emit:.6});
-      part('detail','eyes',[side*eyeX-.023,eyeY-.022,eyeZ+.047],[.008,.008,.004],{shape:smallSphere,color:WHITE,emit:.45});
-      part('detail','sleepEyes',[side*eyeX,eyeY,eyeZ+.036],[.05,.03,.05],{shape:arc,rot:[0,0,Math.PI],color:DARK,rough:.6});
-      part('detail','happyEyes',[side*eyeX,eyeY-.015,eyeZ+.036],[.048,.05,.05],{shape:arc,color:DARK,rough:.6});
-      part('detail','head',[side*.157,.607,frog?.205:rabbit?.185:.19],[.045,.024,.012],{rot:[.2,side*.62,0],color:'#ff8e9a',rough:.94});
-      if(!frog)part('fur','head',[side*.039,.582,.21],[.060,.045,.044],{color:sp==='puddlepop'||rabbit||sp==='blorb'?ACCENT:undefined});
+      if(!sprite&&!pet.sliding&&!pet.webbed)part('fur','leg'+L,[0,0,0],[side,1,1],{shape:foot,attachY:[.122,.29]});
+      if(!pet.winged&&!pet.sliding)part('fur','arm'+L,[0,0,0],[side,1,1],{shape:arm,attachY:[.353,.476]});
+      if(sp==='flarn')for(let toe=-1;toe<=1;toe++){
+        part('detail','leg'+L,[side*.155+toe*.051,.043,.221-.023*Math.abs(toe)],[.016,.054,.019],
+          {shape:cone,rot:[1.82,toe*.17,0],rough:.74});
+      }
+      if(sp==='twiggle'){
+        part('fur','ear'+L,[side*.218,.79,-.021],[.059,.136,.044],{shape:kittenEar,rot:[0,0,-side*1.25],tip:pawTip});
+        part('detail','ear'+L,[side*.231,.80,.007],[.034,.092,.024],{shape:kittenEar,rot:[0,0,-side*1.25],fuzz:.8});
+      }
     }
-    if(frog){
-      for(const side of [-1,1])part('detail','head',[side*.033,.641,.248],[.010,.007,.005],{color:'#506d3b',rough:.7});
-    }else part('detail','head',[0,.594,.249],[.032,.021,.018],{color:rabbit?'#bb6065':DARK,rough:.28});
-    part('detail','mouth',[0,frog?.59:.563,.245],[frog?.090:.042,.034,.036],{shape:arc,rot:[.2,0,Math.PI],color:DARK,rough:.6});
-    part('detail','mouthOpen',[0,frog?.572:.547,.234],[frog?.074:.041,.032,.019],{color:'#5a2a33',rough:.5});
-    part('detail','mouthOpen',[0,frog?.56:.535,.249],[frog?.035:.023,.011,.008],{color:'#f07a8c',rough:.5});
+    face(part,sp,form,iris,pet.bird);
     if(rabbit||sp==='blorb'){
       rig.tail=true;
-      part('detail','tail',[0,.266,-.210],rabbit?[.097,.090,.081]:[.068,.064,.063],{rough:.97,fuzz:1});
+      const tuft=loft('brush tail',[[0,9,-218,-225],[23,55,-186,-253],[83,91,-158,-279],[139,71,-166,-261],[189,9,-201,-211]],{
+        brush:()=>.014,paint:(x,y)=>[.82, .72+y*1.68]});
+      part('detail','tail',[0,.184,0],rabbit?[1,1,1]:[.79,.76,.96],{shape:tuft,rough:1,fuzz:1});
     }
     if(rabbit){rig.ears=true;for(const side of [-1,1]){
       const E='ear'+(side<0?'L':'R');
@@ -583,9 +864,9 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
     }
     if(sp==='puddlepop'||rabbit){
       for(const side of [-1,1])for(let i=-1;i<=1;i++){
-        part('detail','head',[0,0,0],[1,1,1],{shape:taperedTube([[side*.065,.581+i*.009,.242],
-          [side*.154,.585+i*.020,.224],[side*.252,.573+i*.042,.193]],.004,.18),color:WHITE});
-        part('detail','head',[side*(.065-Math.abs(i)*.01),.581+i*.014,.25],[.005,.005,.005],
+        part('detail','head',[0,0,0],[1,1,1],{shape:taperedTube([[side*.065,.581+i*.009,.219],
+          [side*.154,.585+i*.020,.225],[side*.252,.573+i*.042,.194]],.003,.18),color:WHITE});
+        part('detail','head',[side*(.061-Math.abs(i)*.01),.581+i*.014,.241],[.005,.005,.005],
           {shape:smallSphere,color:'#ac7372'});
       }
     }
@@ -595,8 +876,11 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
         {shape:taperedTube([[side*.16,.795,-.012],[side*.201,.89,-.035],[side*.198,.975,-.045],[side*.161,1.014,-.038]],.057,.06),rough:.48});
       // Small overlapping scales along the crown and back identify a dragon
       // without covering its skin in the fur shader used by the mammals.
-      for(const [y,z,tilt] of [[.87,-.07,-.52],[.795,-.155,-1],[.685,-.187,-1.4],[.57,-.166,-1.7]])
-        part('detail','head',[0,y,z],[.049,.123,.051],{shape:cone,rot:[tilt,0,0],rough:.66});
+      for(const [y,z,tilt] of [[.839,-.056,-.52],[.783,-.133,-1],[.685,-.173,-1.4],[.571,-.138,-1.7]])
+        part('detail','head',[0,y,z],[.031,.164,.081],{shape:cone,rot:[tilt,0,0],rough:.84});
+      for(const side of [-1,1])for(let j=0;j<3;j++)
+        part('detail','head',[side*(.17-j*.016),.656-j*.034,.063-j*.037],[.04,.081,.036],{
+          shape:kittenEar,rot:[-1.97,.26*side,-side*.43],rough:.84,color:pawTip});
     }
     if(sp==='twiggle'){
       rig.ears=true;
@@ -606,14 +890,14 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
         part('detail',E,[side*.15,.945,.008],[side*.253,.15,.06],{shape:leaf,rot:[0,0,side*.45],color:new THREE.Color(FUR).lerp(new THREE.Color(ACCENT),.25).getStyle(),rough:.82});
         part('detail',E,[0,0,0],[1,1,1],{shape:taperedTube([[side*.16,.95,.016],[side*.27,1.010,.016],[side*.375,1.060,.016]],.004,.50),color:ACCENT,rough:.95});
       }
-      for(const side of [-1,1])for(const [x,y,z] of [[.123,.305,-.184],[.159,.364,-.169],[.104,.403,-.196]]){
-        part('detail','torso',[side*x,y,z],[.031,.021,.012],
-          {shape:smallSphere,rot:[0,-side*.54,0],color:ACCENT,rough:1,fuzz:.5});
-      }
     }
     if(sp==='flarn'||sprite){
       rig.wings=true;
       for(const side of [-1,1]){const W='wing'+(side<0?'L':'R');
+        // Two tapered scapular struts meet the upper back and follow the
+        // moving wing bone in flight and when the wing folds at a doorway.
+        part('fur',W,[0,0,0],[1,1,1],{shape:taperedTube([[side*.042,.406,-.084],
+          [side*.116,.446,-.131],[side*.226,.492,-.13],[side*.287,.548,-.13]],.046,.45)});
         part('detail',W,[side*.2,.50,-.13],[side,1,1],{shape:sprite?spriteWing:dragonWing,rough:sprite?.74:.64,emit:sprite?.06:0});
         // The player sees the wing backs during the walk. Model the leading
         // edge and ribs all the way through the membrane on both faces.
@@ -625,29 +909,33 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
             color:ribColor,rough:.69});
         }
         if(sprite){
-          for(const [x,y,r] of [[.485,.534,.036],[.418,.521,.021],[.427,.426,.029]]){
-            part('detail',W,[side*x,y,-.13],[r,r*.84,.023],{shape:smallSphere,color:FUR,emit:.16});
+          for(const [x,y,r] of [[.485,.534,.036],[.418,.521,.021],[.427,.426,.029],[.378,.413,.014],[.526,.562,.012]]){
+            part('detail',W,[side*x,y,-.13],[r,r*.84,.018],{shape:smallSphere,color:FUR,emit:.16});
           }
-          part('detail',W,[side*.211,.475,-.163],[side*.273,.177,.10],
+          part('detail',W,[side*.146,.455,-.136],[side*.273,.177,.10],
             {shape:leaf,rot:[0,0,-side*.51],color:ribColor,emit:.1});
         }
       }
     }
     if(frog){
-      rig.ears=true;
-      for(const side of [-1,1]){const E='ear'+(side<0?'L':'R');
-        part('fur',E,[side*.145,.861,.04],[.105,.089,.095],{shape:roundSphere});
-        part('fur','head',[side*.145,.807,.132],[.097,.091,.078]);
+      // The brow and eye share the skull transform, even when sleepy.
+      const brow=loft('frog brow',[[667,117,147,-91,126],[734,123,174,-79,129],
+        [812,106,189,-51,134],[889,77,168,-16,139],[929,49,121,21,139],[946,9,79,61,137]],{
+        steps:4,paint(x,y,z){return [0,1-.46*smooth(z,.124,.175)*(1-smooth(Math.hypot(x-.139,y-.816),.044,.085))];}
+      });
+      for(const side of [-1,1]){
+        part('fur','head',[0,0,0],[side,1,1],{shape:brow});
         const foot='leg'+(side<0?'L':'R');
-        part('detail',foot,[side*.25,.063,.15],[.17,.10,.17],{shape:webFoot,color:FUR,rough:.45});
-        for(const [x,z] of [[.105,.238],[.204,.3],[.307,.3],[.397,.256]]){
-          part('detail',foot,[side*x,.063,z],[.031,.026,.032],{color:pawTip,rough:.39,shape:smallSphere});
+        part('detail',foot,[side*.25,.028,.15],[side*.17,.026,.17],{shape:webFoot,color:FUR,rough:.82});
+        for(const [x,z] of [[.105,.238],[.204,.295],[.307,.295],[.395,.256]]){
+          part('detail',foot,[0,0,0],[1,1,1],{shape:taperedTube([[side*.224,.055,.075],[side*(x*.72+.068),.044,z*.76],[side*x,.03,z]],.023,.47),color:FUR,rough:.84});
+          part('detail',foot,[side*x,.027,z],[.031,.021,.032],{color:pawTip,rough:.73,shape:smallSphere});
         }
         for(const [x,y,z,r] of [[.076,.71,-.187,.032],[.138,.684,-.166,.025],[.114,.633,-.18,.022]]){
           part('detail','head',[side*x,y,z],[r,r,.018],{shape:smallSphere,rot:[.18,-side*.48],color:pawTip,rough:.45});
         }
       }
-      part('detail','head',[0,.864,.105],[.061,.061,.062],{shape:star,color:'#ffd94e',rough:.46,emit:.15});
+      part('detail','head',[0,.832,.082],[.061,.061,.062],{shape:star,color:'#ffd94e',rough:.46,emit:.15});
     }
     if(sp==='blorb'){
       for(let j=0;j<3;j++)part('fur','head',[0,0,0],[1,1,1],{shape:taperedTube([
@@ -664,7 +952,14 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
         sp==='flarn'?[[0,.30,-.12],[0,.265,-.31],[.035,.30,-.48],[.045,.38,-.57]]:
         [[0,.30,-.12],[0,.27,-.30],[0,.33,-.52],[0,.38,-.55]];
       part('fur','tail',[0,0,0],[1,1,1],{shape:taperedTube(points,.062,sp==='flarn'?.18:.64)});
-      const tip=points.at(-1);part('detail','tail',tip,sp==='flarn'?[.042,.072,.025]:[.044,.049,.043],{shape:sp==='flarn'?cone:roundSphere,color:ACCENT,rough:skin?.6:.99,fuzz:skin?0:.8});
+      if(sp==='flarn'){
+        part('detail','tail',[.045,.371,-.531],[.028,.074,.033],{shape:kittenEar,rough:.86,rot:[-.42,0,0]});
+      }else{
+        const brush=loft('tail tip',[[0,23,37,-27],[41,42,39,-38],[81,31,25,-31],[123,3,3,-4]],{
+          sides:16,brush:()=>.009,paint:(x,y)=>[smooth(y,.01,.07),1]});
+        part('fur','tail',sp==='twiggle'?[0,.344,-.54]:[.064,.422,-.50],[1,1,1],
+          {shape:brush,rot:[sp==='twiggle'?.22:1.42,0,0]});
+      }
     }
     if(sprite){
       for(const points of [[[0,.85,0],[.02,.99,0],[.065,1.079,0]],[[.02,.86,.012],[.13,.95,.005],[.15,.995,0]]])
@@ -687,7 +982,7 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
     mesh.name='creature';mesh.bind(skeleton,new THREE.Matrix4());
     // At rest the skinned body is exactly the merged geometry; animation only
     // ever moves parts a few centimetres, so a padded sphere culls safely.
-    // Bounds are measured the way the separate spheres always were (each part's
+    // Bounds are measured the way the separate parts always were (each part's
     // own box, turned with it), so every size the tests and camera use is kept.
     const box=new THREE.Box3();for(const p of list){if(!p.geo.boundingBox)p.geo.computeBoundingBox();box.union(p.geo.boundingBox.clone().applyMatrix4(p.matrix));}
     mesh.boundingBox=box;mesh.boundingSphere=geo.boundingSphere.clone();mesh.boundingSphere.radius*=1.3;
@@ -697,11 +992,6 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
   for(const name of ['sleepEyes','happyEyes','mouthOpen'])B[name].scale.setScalar(1e-4);
 
   // ----- animation state -------------------------------------------------
-  const st={t:Math.random()*10,phase:Math.random()*Math.PI*2,walk:0,run:0,bob:0,bobVel:0,lastBob:0,lift:0,hopT:-1,hopK:1,airborne:false,airPose:0,land:0,lean:0,roll:0,lastYaw:null,lastWorld:null,lastTime:null,
-    feet:Object.fromEntries(['legL','legR','armL','armR'].map(n=>[n,{anchor:new THREE.Vector3(),local:new THREE.Vector3(),lastWorld:null,stance:false}])),strideX:0,strideZ:1,lastScale:null,
-    sit:0,lie:0,stretch:0,sniff:0,shake:0,scratch:0,fold:0,lookYaw:0,lookPitch:0,
-    expr:{sleep:0,happy:0,tired:0,yawn:0,sad:0},blinkIn:1+Math.random()*3,blink:0,wobbleIn:3+Math.random()*4,wobble:0,
-    want:{expression:'idle',pose:{},look:[0,0],fold:0,grime:0}};
   function setExpression(name){st.want.expression=name||'idle';}
   function setPose(pose){st.want.pose=pose||{};}
   function look(yaw=0,pitch=0){st.want.look=[clamp(yaw,-1.1,1.1),clamp(pitch,-.5,.6)];}
@@ -774,13 +1064,17 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
     const float=rig.floater?(.06+(reduced?0:Math.sin(st.t*2)*.035)):0;
     if(reduced)lift=0;
     const breathe=reduced?0:(1-walkW)*Math.sin(st.t*(st.expr.sleep>.5?2.8:5.6))*(st.expr.sleep>.5?.03:.018);
-    st.bobVel=dt>0?(lift-st.lastBob)/dt:0;st.lastBob=lift;
-    const squash=reduced?0:clamp(st.bobVel*.5,-.07,.07)+hopSquash-st.land*.11;
+    const elevation=lift+hopLift;
+    st.bobVel=dt>0?(elevation-st.lastBob)/dt:0;st.lastBob=elevation;
+    const squash=reduced?0:clamp(st.bobVel*.14,-.024,.024)+hopSquash*.65-st.land*.11;
     const sy=(1+squash+breathe)*(1-.08*st.sit-.2*st.lie)*(1-.06*st.stretch),sxz=1/Math.sqrt(Math.max(.5,1+squash))*(1+.1*st.lie);
     // Breathing and squash only change the torso; the head, arms, wings and
     // tail ride on its top so nothing grows taller than the pet at rest.
     B.torso.scale.set(sxz,sy,sxz*(1+.08*st.stretch));
     for(const name of ['head','armL','armR','tail','wingL','wingR']){const r=B[name].userData.rest;B[name].position.set(r.x,r.y*Math.min(sy,1+breathe*.3),r.z);}
+    // Tuck the chin down towards the scent. Otherwise the rear of the
+    // skull and the tips of the ears tip up when a nose tilts forwards.
+    B.head.position.y-=.029*st.sniff+.009*st.scratch;
     if(rig.petpetId==='snail'){B.head.position.y-=.16;B.head.position.z+=.09;}
     B.body.position.set(0,lift+hopLift+float-.05*st.sit-(rig.cat?.1:0)*st.lie,0);
     st.lean=approach(st.lean,reduced?0:v*.035*walkW,k);
@@ -814,6 +1108,9 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
       const poseY=rig.cat?-.13*st.sit-.18*st.lie:-.025*st.sit+.02*st.lie;
       B[name].position.set(rest.x*(rig.floater?.65:1+.2*st.lie)+step.z*st.strideX,rest.y+step.y+float+poseY+hopLift+(rig.hopper?lift:0)+st.airPose*.085+
         (rig.floater?.06:0)+(st.scratch&&side>0?.05*st.scratch:0),rest.z+step.z*st.strideZ+.05*st.sit+.08*st.lie-.08*st.stretch-(rig.floater?.08:0));
+      // Toe roll eases out completely before the stance anchor engages.
+      const roll=clamp((step.y-.004)*2.2,0,.17);
+      B[name].rotation.x=rig.cat||reduced?0:-roll+.23*hopAir+.17*st.airPose;
       if(rig.petpetId==='snail')B[name].position.set(rest.x*.65,rest.y-.035,rest.z-.03);
       else plant(name,walkW>.1&&step.y<.004&&!st.airborne&&st.lie<.05&&st.sit<.05);
     }
@@ -830,21 +1127,50 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
           side*(.15*st.lie+(reduced?0:.08*st.shake*Math.sin(st.t*30))));
       }
     }
-    // Ears: bounce a beat behind the body, droop when tired, sad or asleep.
-    if(rig.ears){const droop=.35*st.expr.tired+.45*st.expr.sad+.3*st.lie,flick=reduced?0:clamp(-st.bobVel*.8,-.25,.25)+(st.scratch?Math.sin(st.t*22)*.2*st.scratch:0);
-      B.earL.rotation.set(flick+.2*droop,0,droop);B.earR.rotation.set(flick+.2*droop,0,-droop);}
-    if(rig.tail){const wagAmp=.15+.35*st.expr.happy+.1*walkW,wagRate=3+9*st.expr.happy+4*walkW;
-      B.tail.rotation.set(-.25*st.run+.6*st.fold,(reduced?0:Math.sin(st.t*wagRate))*wagAmp*(1-st.lie*.8),0);}
-    if(rig.wings){const flap=reduced?0:Math.sin(st.t*(rig.floater?16:12))*(rig.floater?.3:.12+.25*walkW+.3*st.expr.happy)*(1-st.fold);
-      B.wingL.rotation.set(0,.9*st.fold,-flap);B.wingR.rotation.set(0,-.9*st.fold,flap);}
+    // Soft ears follow the body with a small delay. The spring is gentler
+    // on horned animals. Each ear turns towards a sound independently.
+    if(rig.ears){
+      const droop=.35*st.expr.tired+.45*st.expr.sad+.3*st.lie;
+      const stiffness=sp==='flarn'||sp==='twiggle'?.18:1;
+      st.earLag=approach(st.earLag,reduced?0:clamp(-st.bobVel*.52,-.29,.29),reduced?1:1-Math.exp(-dt*12));
+      const flick=reduced?0:st.earLag+Math.sin(st.t*22)*.2*st.scratch;
+      for(const side of [-1,1]){
+        const twitch=reduced?0:.125*Math.pow(.5+.5*Math.cos(st.t*2.3+side*.32),28)*(1-st.expr.sleep);
+        B[side<0?'earL':'earR'].rotation.set(stiffness*(flick+.2*droop+twitch),
+          stiffness*(side*twitch+st.lookYaw*.18),-side*droop*stiffness);
+      }
+    }
+    if(rig.tail){
+      // Integrate the wag rate. Multiplying the absolute clock by a new
+      // rate every frame made the tail jump whenever the pet cheered.
+      st.tailPhase+=dt*(3+7*st.expr.happy+3*walkW);
+      st.tailTurn=approach(st.tailTurn,reduced?0:clamp(-turnRate*.12,-.32,.32),k);
+      const amplitude=reduced?0:(.15+.29*st.expr.happy+.1*walkW)*(1-st.lie*.8);
+      B.tail.rotation.set(-.25*st.run+.6*st.fold+Math.cos(st.tailPhase)*amplitude*.16,
+        Math.sin(st.tailPhase)*amplitude+st.tailTurn,0);
+    }
+    if(rig.wings){
+      st.wingPhase+=dt*((rig.floater?14:8)+4*walkW+2*st.expr.happy);
+      const amplitude=reduced?0:(rig.floater?.32:.1+.22*walkW+.24*st.expr.happy)*(1-st.fold);
+      // An elliptical stroke pitches the leading edge during recovery.
+      const flap=Math.sin(st.wingPhase)*amplitude,sweep=Math.cos(st.wingPhase)*amplitude*.62;
+      B.wingL.rotation.set(sweep*.52,.9*st.fold-sweep,-flap);
+      B.wingR.rotation.set(sweep*.52,-.9*st.fold+sweep,flap);
+    }
     // Face: blink every few seconds; closed eyes when asleep; ^ ^ when happy.
     st.blinkIn-=dt;if(st.blinkIn<=0){st.blink=.14;st.blinkIn=2.5+Math.random()*3.5;}
     st.blink=Math.max(0,st.blink-dt);
     const closed=Math.max(st.expr.sleep,st.expr.happy);
-    const open=(1-closed)*(st.blink>0?.08:1)*(1-.45*st.expr.tired);
-    B.eyes.scale.set(1,Math.max(1e-4,open),Math.max(1e-4,closed>.98?0:1));
-    B.sleepEyes.scale.setScalar(Math.max(1e-4,st.expr.sleep));
-    B.happyEyes.scale.setScalar(Math.max(1e-4,st.expr.happy*(1-st.expr.sleep)));
+    const open=(1-smooth(closed,0,.68))*(1-.96*Math.sin(st.blink*Math.PI/.14))*(1-.45*st.expr.tired);
+    // Keep the lids over their sockets. Retire the iris completely before
+    // opening the curved lids, so a second eye never shows through.
+    if(open<.01)B.eyes.scale.setScalar(1e-4);
+    else B.eyes.scale.set(1,open,1);
+    const sleepy=smooth(st.expr.sleep,.46,.91),smiling=smooth(st.expr.happy,.46,.91);
+    if(sleepy<.01)B.sleepEyes.scale.setScalar(1e-4);
+    else B.sleepEyes.scale.set(1,sleepy,sleepy);
+    if(smiling<.01)B.happyEyes.scale.setScalar(1e-4);
+    else B.happyEyes.scale.set(1,smiling,smiling);
     const mouthOpen=Math.max(st.expr.yawn*1.35,st.expr.happy*.75);
     B.mouthOpen.scale.set(Math.max(1e-4,mouthOpen),Math.max(1e-4,mouthOpen*(1+st.expr.yawn*.6)),Math.max(1e-4,mouthOpen));
     B.mouth.scale.set(1,Math.max(1e-4,(1-st.expr.sad*1.6)*(1-st.expr.yawn)),1);
@@ -897,14 +1223,24 @@ export function petpet(id){
       add('head',[s*.033,.871,.003],[.045,.089,.036],palette[0],sphere,[.3,0,-.48],'fur');
     }
     add('head',[0,.59,.30],[.13,.055,.11],'#ef8b3f',roundSphere);
-    for(const s of [-1,1]){add('wing'+(s<0?'L':'R'),[s*.27,.41,-.01],[.14,.065,.12],palette[0],roundSphere,[0,0,s*.3],'fur');
-      add('leg'+(s<0?'L':'R'),[s*.16,.015,.16],[.11,.03,.15],'#ec8a37',roundSphere);}
+    for(const s of [-1,1]){for(let j=0;j<3;j++)add('wing'+(s<0?'L':'R'),[s*.145,.431-j*.047,.04],[s*(.244-.027*j),.236,.217],
+        j===2?'#e8ac4d':palette[0],leaf,[.16,.42*s,s*(.16-j*.16)],'fur');
+      const foot='leg'+(s<0?'L':'R');
+      add(foot,[s*.127,.022,.11],[s*.132,.104,.163],'#ec8a37',webFoot);
+      add(foot,[0,0,0],[s,1,1],'#e28635',loft('duck ankle',[[17,23,126,-8,127],[47,39,81,-33,124],
+        [106,27,5,-57,116],[177,33,18,-58,108],[246,43,37,-61,96]]));
+    }
     add('tail',[0,.40,-.27],[.11,.09,.13],palette[0],cone,[-.7,0,0],'fur');
   }else if(id==='snail'){
-    // A continuous low sole is the contact surface; the borrowed Craepet
-    // limbs below are hidden so the shell reads as a gliding snail.
-    add('body',[0,.105,.01],[.29,.095,.35],palette[0],roundSphere,null,'fur');
+    // A continuous low sole replaces the feet, following the body as it glides.
+    add('body',[0,0,0],[1,1,1],palette[0],loft('snail foot',[[0,157,324,-224],[22,213,379,-317],
+      [74,226,368,-308],[151,160,303,-196],[226,103,231,-43],[295,26,168,73]],{
+      paint:(x,y,z)=>[1-smooth(y,.037,.092),.88]}));
     add('body',[0,.415,-.205],[.315,.328,.31],'#e6ba7b',roundSphere);
+    for(let j=-1;j<=1;j++){
+      add('body',[0,.415,-.205+j*.081],[.304*(1-j*j*.029),.319*(1-j*j*.029),.131],
+        '#df9758',new THREE.TorusGeometry(1,.047,5,28));
+    }
     // Inset the coil into the shell along the surface normal.
     const coil=[];
     for(let j=0;j<=32;j++){
@@ -917,45 +1253,44 @@ export function petpet(id){
       add('head',[s*.11,1.05,.09],[.045,.045,.045],'#fff7e6');
     }
   }else if(id==='hedge'){
-    for(let i=0;i<40;i++){
-      const a=i*2.399,y=.26+(i%7)*.08;
-      add('body',[Math.cos(a)*.19,y,-.078-Math.abs(Math.sin(a))*.119],
-        [.065,.21,.065],i%3?'#70513e':'#ac7556',cone,[-.79,0,-Math.cos(a)*.84]);
+    for(let i=0;i<85;i++){
+      const a=i*2.399,y=.236+(i%8)*.088;
+      add(y>.52?'head':'body',[Math.cos(a)*.182,y,-.07-Math.abs(Math.sin(a))*.101],
+        [.047,.197,.043],i%3?'#70513e':'#ac7556',cone,[-.87,0,-Math.cos(a)*1.02]);
     }
-    add('head',[0,.57,.26],[.075,.045,.10],'#3b2d29',roundSphere);
+    add('head',[0,.60,.262],[.045,.032,.038],'#3b2d29',noseLeather);
   }else if(id==='moth'){
     for(const s of [-1,1]){add('wing'+(s<0?'L':'R'),[s*.40,.55,-.09],[.23,.21,.025],'#eee0ff',roundSphere,[0,0,s*.25]);
-      add('wing'+(s<0?'L':'R'),[s*.35,.37,-.10],[.15,.12,.025],'#aa83d6',roundSphere,[0,0,-s*.25]);
+      add('wing'+(s<0?'L':'R'),[s*.293,.393,-.10],[.204,.125,.025],'#aa83d6',roundSphere,[0,0,-s*.25]);
       const wing='wing'+(s<0?'L':'R');
+      for(const [x,y] of [[.556,.515],[.502,.457],[.429,.379],[.34,.33]])add(wing,[s*x,y,-.09],[.027,.025,.038],'#fff6bb',smallSphere);
       add(wing,[s*.47,.596,-.09],[.096,.089,.035],'#a775c7',sphere);
       add(wing,[s*.47,.596,-.09],[.053,.051,.039],'#ffdb95',sphere);
       add('head',[0,0,0],[1,1,1],'#785c91',taperedTube([[s*.08,.82,0],[s*.11,.98,0],[s*.19,1.05,0]],.018,.68));
       add('head',[s*.19,1.05,0],[.03,.03,.03],'#fff3ca',sphere);
     }
   }else if(id==='starling'){
-    add('head',[0,.59,.29],[.075,.045,.10],'#d88935',cone,[Math.PI/2,0,0]);
-    for(const s of [-1,1])for(let j=0;j<3;j++){
-      add('wing'+(s<0?'L':'R'),[s*(.39-j*.028),.554-j*.057,-.11],[.208-j*.023,.052,.040],
-        ['#dc8838','#edb83f','#ffdf8a'][j],roundSphere,[0,0,s*(.4-j*.19)]);
+    add('torso',[0,.383,.187],[.069,.069,.076],'#e6a021',star);
+    add('head',[0,.598,.271],[.071,.146,.053],'#d88935',cone,[Math.PI/2,0,0]);
+    for(const s of [-1,1])for(let j=0;j<5;j++){
+      add('wing'+(s<0?'L':'R'),[s*(.089+j*.017),.469-j*.029,-.079],[s*(.489-j*.049),.192-j*.014,.14],
+        ['#de7e36','#ef9641','#edb83f','#f7cc61','#ffdf8a'][j],leaf,[0,0,s*(.52-j*.136)]);
     }
-    add('tail',[0,.34,-.31],[.11,.035,.20],'#d88935',roundSphere);
+    for(const s of [-1,0,1])add('tail',[s*.048,.269,-.132],[.336,.152,.142],s?'#c76b29':'#ea9639',leaf,[0,1.569+s*.19,.31]);
   }else if(id==='wisp'){
-    for(let i=0;i<5;i++){const a=i*Math.PI*2/5;add('head',[Math.cos(a)*.17,.88,Math.sin(a)*.13],[.04,.08,.04],'#f9ffff',roundSphere,null,'fur');}
+    for(let i=0;i<5;i++){const a=i*Math.PI*2/5;add('head',[Math.cos(a)*.106,.848,Math.sin(a)*.083],[.04,.08,.04],'#f9ffff',roundSphere,null,'fur');}
   }else if(id==='blobbin'){
     for(const s of [-1,1]){add('head',[s*.15,.92,0],[.035,.15,.035],palette[0],sphere,null,'fur');
       add('head',[s*.15,.99,0],[.075,.075,.06],palette[1],roundSphere);
-      add('leg'+(s<0?'L':'R'),[s*.23,.015,.13],[.14,.025,.12],palette[0],roundSphere);}
+    }
   }
   const winged=['duckling','moth','starling'].includes(id);
-  const root=creature({species,winged,sliding:id==='snail'},{body:palette[0],accent:palette[1]},extras);root.scale.setScalar(.35);
+  const root=creature({species,winged,webbed:id==='duckling',bird:id==='duckling'||id==='starling',sliding:id==='snail'},{body:palette[0],accent:palette[1]},extras);root.scale.setScalar(.35);
   const rig=root.userData.rig;rig.petpetId=id;
   if(winged)rig.wings=true;
   if(id==='duckling')rig.bones.head.scale.set(.85,.85,.85);
-  if(id==='snail'){
-    rig.bones.head.scale.set(.68,.60,.75);
-    for(const name of ['armL','armR','legL','legR'])rig.bones[name].scale.setScalar(1e-4);
-  }
-  if(id==='hedge')rig.bones.head.scale.set(.8,.8,.8);
+  if(id==='snail')rig.bones.head.scale.set(.79,.72,.86);
+  if(id==='hedge')rig.bones.head.scale.set(.97,.97,.98);
   if(id==='blobbin')rig.bones.head.scale.set(1.2,.75,1);
   // Its small world scale makes each planted stride shorter, so its paws
   // naturally cycle faster while keeping up with the owner.
