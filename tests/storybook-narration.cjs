@@ -157,6 +157,18 @@ function installMediaHarness({ speechMode = 'auto', audioMode = 'auto', unsuppor
       await page.locator('#self-btn').click(); assert.equal((await snapshot(page)).plays.length, 2);
     });
 
+    await test('a first word tap in self-reading mode seeks and highlights the chosen word', {}, async (page, open) => {
+      await open();
+      await page.locator('#self-btn').click();
+      await page.locator('#next-btn').click();
+      const ms = await page.evaluate(() => SPOOKY_NARRATION['ellie-ribbon-parade-1'].wordMs[8]);
+      await page.locator('#page-text .w').nth(8).click();
+      const start = await page.evaluate(() => __narrationTest.plays.at(-1).currentTime);
+      assert.ok(ms > 0 && Math.abs(start - (ms / 1000 - 0.06)) < 0.001);
+      await page.evaluate(t => { __narrationTest.plays.at(-1).currentTime = t; }, ms / 1000);
+      await page.locator('#page-text .w.now[data-i="8"]').waitFor();
+    });
+
     await test('rapid navigation ignores old media promises and events, including after Stop', { audioMode: 'defer' }, async (page, open) => {
       await open();
       await page.evaluate(() => { document.getElementById('next-btn').click(); document.getElementById('prev-btn').click(); document.getElementById('next-btn').click(); });

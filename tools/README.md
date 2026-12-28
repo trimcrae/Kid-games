@@ -34,6 +34,23 @@ recording a content revision for offline caches. Verify page changes and
 replay in the browser. CI checks the committed readings. It never generates
 story audio. The original clips remain for stories without a full new reading.
 
+For closer tap-to-read timing, align the printed words with each new storybook
+page after importing it. This optional local step uses NumPy and ONNX Runtime
+with `onnx/model_quantized.onnx` and `vocab.json` from
+[Xenova/wav2vec2-base-960h](https://huggingface.co/Xenova/wav2vec2-base-960h).
+Keep both files outside the repository.
+
+```sh
+python3 tools/align_story_words.py /path/to/model_quantized.onnx /path/to/vocab.json
+node tests/storybook-library.cjs
+node tests/storybook-narration.cjs
+```
+
+The aligner records the start of each tappable word in milliseconds. It
+skips pages with existing timings unless passed `--force`. A new import clears
+any previous word starts for the replaced clip. The reader can still estimate
+word timing from speech intervals until that page is aligned.
+
 ## Other game prompts
 
 | Game | Clips | What's spoken |

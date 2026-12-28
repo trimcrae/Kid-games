@@ -2745,26 +2745,22 @@
     if (!current) return;
     const name = clipName(current.id, page);
     let fromTime = 0;
-    if (startWord && currentClip === name) {
-      ensureTiming();
+    if (startWord) {
+      // The first tap in self-reading mode can be on any word, before
+      // this page has ever loaded into the audio element.
+      ensureTiming(name);
       if (wordTimes && wordTimes[startWord]) fromTime = Math.max(0, wordTimes[startWord].a - 0.06);
     }
     narrate(name, fromTime, true, current.pages[page].text, startWord);
   }
 
   /* ---- word highlighting ------------------------------------
-     audio/manifest.js tells us, for every sentence in the clip,
-     the stretches of time the voice is actually sounding (the
-     narrator's pauses at commas, dashes and full stops are left
-     out). Words are dealt out across those stretches: a pause
-     lands after the word that carries the comma, and inside a
-     stretch the time is shared out by how long each word is.
-     That keeps the bouncing highlight on the word being spoken,
-     close enough that a 6-year-old can follow along.
+     The new recordings include a start time for each tappable
+     word. Other recordings use the stretches of time the voice
+     is sounding, distributing words by length and punctuation.
      ----------------------------------------------------------- */
-  const SENTENCE_GAP = 0.45;              // matches build_audio.py
-  // build_audio.py starts a new sentence after . ! ? or an ellipsis, plus any
-  // closing quote/bracket; a decorative emoji stuck on the end doesn't count.
+  const SENTENCE_GAP = 0.45;              // original sentence-based recordings
+  // Ignore closing quotes, brackets and decorative emoji after punctuation.
   const DECOR = /[\u{1F300}-\u{1FAFF}\u2728\u2B50\u2764\uFE0F]/gu;
   const ENDS_SENTENCE = /(?:[.!?]+|…)["'”’)\]]*$/;
   // ...and pauses for breath at a comma, colon, semicolon or dash
@@ -2908,8 +2904,15 @@
     return times;
   }
 
-  function ensureTiming() {
-    if (!wordTimes) wordTimes = buildTiming(narrator.duration, clipTiming(currentClip));
+  function ensureTiming(name = currentClip) {
+    if (wordTimes) return wordTimes;
+    const starts = CLIPS?.[name]?.wordMs;
+    if (Array.isArray(starts) && starts.length === wordSpans.length) {
+      wordTimes = starts.map(ms => ({ a: ms / 1000 }));
+    } else {
+      const duration = name === currentClip ? narrator.duration : NaN;
+      wordTimes = buildTiming(duration, clipTiming(name));
+    }
     return wordTimes;
   }
 
