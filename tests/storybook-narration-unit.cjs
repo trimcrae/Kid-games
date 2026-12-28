@@ -103,6 +103,14 @@ const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 let passed = 0;
 async function test(label, run) { await run(); passed++; console.log('PASS: ' + label); }
 (async () => {
+  await test('recording revisions invalidate cached audio even when the words stay the same', () => {
+    const h = harness();
+    h.context.window.SPOOKY_NARRATION['book-0'].revision = 'new-recording';
+    h.api.renderPage(false);
+    assert.equal(new URL(h.state.plays[0].src).searchParams.get('v'), 'new-recording');
+    h.get('next-btn').click();
+    assert.equal(new URL(h.state.plays[1].src).searchParams.get('v'), 'revision');
+  });
   await test('render, Next, Back and replay request playback synchronously and stop prior page', async () => {
     const h = harness(); h.api.renderPage(false); assert.equal(h.state.plays.length, 1);
     h.get('next-btn').click(); assert.equal(h.state.plays.length, 2); assert.ok(h.state.plays[0].clip.paused);

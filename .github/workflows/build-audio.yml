@@ -1,39 +1,28 @@
-name: Build story narration audio
+name: Check story narration audio
 
-# Pre-renders the read-aloud narration for the Spooky Princess Stories with
-# Piper (neural TTS) and commits the .mp3 clips back to the repo.
-# GitHub's runners have open internet, so they can download the Piper voice
-# model from HuggingFace (which sandboxed dev environments cannot reach).
-#
-# Run it from the Actions tab ("Run workflow"), or it runs automatically when
-# the story text or the build script changes. Clips that already exist are
-# kept: build_audio.py only renders a page whose mp3 is missing or whose words
-# have changed (Piper's voice varies a little per render, so a re-render would
-# change how a familiar story sounds). Tick "force" to re-render everything.
-
+# OpenAI Sound readings are imported after listening. Keep CI read-only so
+# it can never replace a reviewed reading with a different voice.
 on:
   workflow_dispatch:
-    inputs:
-      force:
-        description: "Re-render every clip, not just the missing/changed ones"
-        type: boolean
-        default: false
   push:
     paths:
+      - "games/adventure/story-data.js"
+      - "games/adventure/stories-long.js"
+      - "games/adventure/audio/**"
+      - "games/spooky-stories/audio/**"
+      - "tools/extract_texts.js"
       - "games/spooky-stories/storybook.js"
       - "games/spooky-stories/classics.js"
       - "games/spooky-stories/family-stories.js"
       - "games/spooky-stories/volume-two.js"
       - "games/spooky-stories/ellie-stories.js"
-      - "games/spooky-stories/audio/build_audio.py"
       - ".github/workflows/build-audio.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-audio-${{ github.ref }}
-  # Only the latest story text should produce and publish narration.
   cancel-in-progress: true
 
 jobs:
@@ -53,7 +42,7 @@ jobs:
         run: |
           npm install --no-package-lock --no-audit --no-fund
           # Hosted Ubuntu already has Chromium libraries and English/emoji fonts.
-          # Avoid optional font apt downloads before rendering the narration.
+          # Avoid optional font downloads for the playback checks.
           node node_modules/playwright-core/cli.js install --no-shell chromium
           node -e 'const { chromium } = require("playwright-core"); require("node:fs").appendFileSync(process.env.GITHUB_ENV, `CHROMIUM_PATH=${chromium.executablePath()}\n`);'
 
@@ -61,20 +50,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Piper + ffmpeg
-        # pinned: build_audio.py works around a piper-tts CLI bug (multi-sentence
-        # input renders static), so keep the version deterministic
-        run: pip install piper-tts==1.5.0 imageio-ffmpeg
-
-      - name: Download the voice (en_US-lessac-medium)
-        working-directory: games/spooky-stories/audio
-        run: python3 -m piper.download_voices --download-dir ./voices en_US-lessac-medium
-
-      - name: Render narration
-        working-directory: games/spooky-stories/audio
-        env:
-          FORCE_RENDER: ${{ inputs.force && '1' || '' }}
-        run: python3 build_audio.py
+      - name: Check script and recording revisions
+        run: python3 games/spooky-stories/audio/build_audio.py --check
 
       - name: Check every book has matching narration
         run: node tests/storybook-library.cjs
@@ -93,18 +70,3 @@ jobs:
           name: ellie-storybook-screenshots
           path: ${{ runner.temp }}/storybook-ellie
           if-no-files-found: ignore
-
-      - name: Commit narration audio
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "games/spooky-stories/audio"
-          if git diff --cached --quiet; then
-            echo "No audio changes to commit."
-          else
-            git commit -m "Render story narration audio [skip ci]"
-            # the art and audio bots can both land on this branch at once,
-            # so pick up anything pushed meanwhile before pushing ours
-            git pull --rebase origin "${{ github.ref_name }}"
-            git push
-          fi

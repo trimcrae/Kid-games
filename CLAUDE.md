@@ -73,8 +73,10 @@ have open internet, so let the pipelines do it.** Commit the source change
 (story text, art manifest, …) and push; a workflow renders the asset and
 commits it back:
 
-- **Story narration** → `.github/workflows/build-audio.yml` runs Piper
-  (`en_US-lessac-medium`) over the `text:` strings and commits the `.mp3`s.
+- **Story narration** uses OpenAI Sound through the connected account.
+  Read `tools/README.md` for generating and importing reviewed readings.
+  `.github/workflows/build-audio.yml` checks Storybook and Adventure clips.
+  The separate Piper workflow is only for non-story game prompts.
 - **Story art** → `.github/workflows/generate-art.yml` fetches painterly PNGs.
 - **Photo Expedition's real photographs** → `.github/workflows/fetch-expedition-photos.yml`
   runs `tools/fetch-expedition-photos.mjs`, which searches Wikimedia Commons
