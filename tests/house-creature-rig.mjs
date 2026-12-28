@@ -4,6 +4,8 @@
 // in any pose, or cost more than three draw calls per creature.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 import * as THREE from '../house-test/vendor/three.module.min.js';
 import {creature,petpet,disposeCreature,PET_SCALE} from '../house-test/creatures.mjs';
 
@@ -215,3 +217,33 @@ console.log(`PASS creature rig: ${species.length} bodies + eggs + 2 cats keep th
 
 // Every creature shares one coat program: the same shader source and cache key.
 {const a=build({species:'zibbit'}),b=build({species:'glimmr',egg:true}),p=petpet('moth');const keys=new Set();for(const c of [a,b,p])c.traverse(m=>{if(m.isSkinnedMesh){keys.add(m.material.customProgramCacheKey()+'|'+m.material.onBeforeCompile.toString().length+'|'+m.material.type);}});assert.equal(keys.size,1,'creatures compile more than one shader program: '+[...keys]);}
+
+// Walk with every item in the real wardrobe. The two scarves share a cut,
+// but a cook's toque, mining helmet, crown, etc. need distinct silhouettes.
+{
+  const context={window:{}};
+  vm.runInNewContext(fs.readFileSync(new URL('../games/craepets/pets.js',import.meta.url),'utf8'),context);
+  const {SPECIES,WEAR}=context.window.CPPets;
+  for(const {id:species} of SPECIES){
+    const hats=new Map();
+    for(const {id,slot} of WEAR){
+      const root=build({species,wear:{[slot]:id}}),rig=root.userData.rig;
+      assert(draws(root)<=3,species+' '+id+' exceeded the draw budget');
+      rig.update(.05,{moving:true,speed:1.3});
+      root.updateMatrixWorld(true);
+      const mesh=rig.meshes[0],{position,color}=mesh.geometry.attributes;
+      assert(color.array.every(Number.isFinite),species+' '+id+' invalid colour');
+      if(slot==='head'){
+        const shape=createHash('sha256').update(position.array).digest('hex');
+        assert(!hats.has(shape),species+' '+id+' reused the shape of '+hats.get(shape));
+        hats.set(shape,id);
+      }
+      for(let i=0;i<position.count;i+=57){
+        const point=mesh.applyBoneTransform(i,new THREE.Vector3().fromBufferAttribute(position,i));
+        assert(point.toArray().every(Number.isFinite),species+' '+id+' invalid skinned position');
+      }
+      disposeCreature(root);
+    }
+  }
+  console.log('PASS '+SPECIES.length*WEAR.length+' wearable combinations and distinct hat geometry');
+}

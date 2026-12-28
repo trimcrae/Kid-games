@@ -3,8 +3,8 @@ import {christmasWeek,onChristmasEnd} from './christmas-week.mjs';
 import {bulbMap} from './christmas-tree.mjs';
 import {flowerPatch,gardenShrub,mergePlantParts,nativeTrees,turf} from './jungle.mjs?v=20261226-seasons';
 import {lots,neighborhoodBoxes,grandmaStreetGround} from './neighborhood-layout.mjs?v=20261129-grandma-west';
-import {disposeCreature} from './creatures.mjs?v=20261222-valley';
-import {furnishing} from './furnishings.mjs?v=20261222-valley';
+import {disposeCreature} from './creatures.mjs?v=20261228-models';
+import {furnishing} from './furnishings.mjs?v=20261228-models';
 // Craepet Street: an imaginary lane of little cottages beyond the real front
 // yard, one per family profile. The walking colliders are the plain boxes in
 // neighborhood-layout.mjs (tests use them); everything drawn here is dressing
@@ -80,6 +80,12 @@ function surfaceTexture(kind){
       const board=y%32;
       value=board<2?150:board<5?192+board*6:251-board*.65;
       value+=jitter()*5-2.5;
+    }else if(kind==='boards'){
+      // Stagger the joins. The grain and narrow bevel on each board repeat
+      // seamlessly, leaving the owner's saved floor colour in the material.
+      const row=Math.floor(y/32),offset=(row*71)%256;
+      const grain=Math.sin(y*1.6+2*Math.sin(x*Math.PI/64)+row*17);
+      value=(y%32<2||(x+offset)%256<2)?142:230+grain*6+14*Math.sin(7*row)+jitter()*4;
     }else if(kind==='slates'){
       const row=Math.floor(y/32),col=(x+(row%2)*16)%32;
       value=y%32<3?122:col<2?162:203+25*Math.sin(row*33+Math.floor((x+(row%2)*16)/32)%8*11);
@@ -186,11 +192,77 @@ function lightStrings(group,props){
   return lights;
 }
 
+// Give each door an identifiable porch and carry its colour into the room.
+// All trim goes into the existing street batch, outside the walkable opening.
+function porch(props,glass,glow,x,front,i,door){
+  const iron='#354753',oak='#8a533a',brass='#edb34f',tile='#765052';
+  const y=1.48,z=front-.42;
+  if(i%2){
+    // Shallow curved metal hood with contrasting standing seams.
+    const hood=new THREE.CylinderGeometry(.95,.95,.92,12,1,true,-1.04,2.08);
+    // The underside is visible as a pet walks under the hood.
+    const lining=hood.clone(),indices=lining.index.array;
+    for(let j=0;j<indices.length;j+=3)[indices[j],indices[j+1]]=[indices[j+1],indices[j]];
+    lining.computeVertexNormals();
+    props.push(part(hood,x,1.01,z,tile,-Math.PI/2),part(lining,x,1.01,z,oak,-Math.PI/2));
+    for(const depth of [-.46,-.19,.08,.35]){
+      props.push(part(new THREE.TorusGeometry(.952,.024,5,14,2.08),x,1.01,z+depth,TRIM,0,0,Math.PI/2-1.04));
+    }
+  }else{
+    const rise=i%3===0?.39:.275,pitch=Math.atan2(rise,.88);
+    for(const s of [-1,1]){
+      props.push(box(Math.hypot(.88,rise)+.08,.069,.92,x+s*.44,y+rise*.5,z,tile,0,0,-s*pitch));
+      props.push(box(Math.hypot(.88,rise)+.08,.093,.057,x+s*.44,y+rise*.5,z-.46,TRIM,0,0,-s*pitch));
+    }
+    props.push(gable(1.68,rise,.06,x,y-.021,z-.414,door));
+    for(let j=-1;j<=1;j++)props.push(box(.09,.09,.024,x+j*.184,y+.092,z-.45,TRIM,0,0,Math.PI/4));
+  }
+  props.push(box(1.69,.078,.09,x,y-.025,z-.42,TRIM));
+  for(const side of [-1,1]){
+    const post=x+side*.752;
+    props.push(box(.077,.61,.081,post,y-.301,front-.134,oak),
+      box(.078,.077,.801,post,y-.082,z,oak),
+      box(.062,.065,.734,post,y-.323,z,TRIM,.755));
+  }
+  // A small copper hanging light and a doormat with an inlaid paw.
+  props.push(cyl(.018,.15,x,1.478,z,iron),cyl(.085,.028,x,1.403,z,iron));
+  glow.push(ball(.068,x,1.346,z,null,1.14));
+  props.push(ball(.089,x,GROUND+.092,front-.273,'#5b3831',.048));
+  for(let j=0;j<4;j++){
+    const a=(j-1.5)*.702;
+    props.push(ball(.036,x+.135*Math.sin(a),GROUND+.092,front-.278-.141*Math.cos(a),'#5b3831',.108));
+  }
+  // Interior skirting and a divided window on the back wall. The small
+  // contrast band on the round rug is visible from the follow camera.
+  const back=front+4.88;
+  props.push(box(4.42,.139,.061,x,GROUND+.104,back,TRIM),
+    part(new THREE.TorusGeometry(.914,.027,5,32).scale(1,1,.19),x,GROUND+.050,front+2.7,TRIM,Math.PI/2));
+  glass.push(box(1.28,.79,.024,x,.695,back));
+  for(const s of [-1,0,1]){
+    props.push(box(.053,.868,.061,x+s*.66,.695,back-.021,TRIM),
+      box(1.375,.047,.064,x,.695+s*.413,back-.021,TRIM));
+    if(s)props.push(
+      box(.064,.14,4.8,x+s*2.171,GROUND+.104,front+2.5,TRIM),
+      box(.081,.12,4.8,x+s*2.16,1.59,front+2.5,oak),
+      box(.085,.052,4.8,x+s*2.157,1.522,front+2.5,TRIM),
+      box(.266,.919,.12,x+s*.823,.721,back-.015,door),
+      box(.317,.039,.135,x+s*.823,.612,back-.015,brass));
+  }
+  props.push(box(4.36,.121,.1,x,1.59,back-.021,oak),
+    box(4.36,.052,.105,x,1.522,back-.023,TRIM));
+  // A frosted pendant above the rug, in the existing lantern batch.
+  props.push(cyl(.014,.366,x,1.494,front+2.7,iron),cyl(.089,.036,x,1.32,front+2.7,brass),
+    part(new THREE.CylinderGeometry(.085,.261,.175,12,1,true),x,1.214,front+2.7,door));
+  glow.push(ball(.155,x,1.157,front+2.7,null,.71));
+  props.push(box(1.893,.055,.153,x,1.192,back-.047,oak),box(1.49,.063,.2,x,.268,back-.057,TRIM));
+}
+
 export function createNeighborhood(scene,world,season='summer'){
   world.addBoxes(neighborhoodBoxes);
   const group=new THREE.Group();group.name='Craepet street';scene.add(group);
   const props=[],glass=[],glow=[],sites=[];
   const siding=surfaceTexture('siding'),slates=surfaceTexture('slates'),lawn=surfaceTexture('lawn');
+  const boards=surfaceTexture('boards');boards.repeat.set(2.5,3);
   const grass=new THREE.MeshStandardMaterial({color:turf[season],roughness:1,map:lawn});
   const plain=color=>new THREE.MeshStandardMaterial({color,roughness:.9});
   function mesh(geo,material,{shadow=true}={}){const m=new THREE.Mesh(geo,material);m.castShadow=shadow;m.receiveShadow=true;group.add(m);return m;}
@@ -224,6 +296,7 @@ export function createNeighborhood(scene,world,season='summer'){
     mesh(mergeParts([box(4.42,2.5,.02,x,.43,z+2.41),box(.02,2.5,4.82,x-2.21,.43,z),box(.02,2.5,4.82,x+2.21,.43,z),
       box(1.6,2.5,.02,x-1.48,.43,front+.09),box(1.6,2.5,.02,x+1.48,.43,front+.09),box(1.2,.44,.02,x,1.46,front+.09),box(4.44,.02,4.84,x,1.7,z)]),lining,{shadow:false});
     const floorMat=plain('#ceaa7f'),roofMat=new THREE.MeshStandardMaterial({color:'#7c9b92',roughness:.8}),rugMat=plain(door);
+    floorMat.map=boards;
     mesh(new THREE.BoxGeometry(4.44,.025,4.83),floorMat).position.set(x,GROUND+.024,z);
     const rug=mesh(new THREE.CylinderGeometry(1.05,1.05,.012,28),rugMat,{shadow:false});rug.position.set(x,GROUND+.043,z+.2);
     // Gabled roof: two sloped slabs with overhanging eaves, gable ends in the
@@ -240,6 +313,11 @@ export function createNeighborhood(scene,world,season='summer'){
     props.push(box(1.3,.025,3,x,GROUND+.022,22.5,'#e2d6bd'));
     props.push(box(1.4,.08,.5,x,GROUND+.04,front-.3,'#c8bfb1'),box(.9,.012,.55,x,GROUND+.086,front-.32,'#a4724d'));
     props.push(box(.46,1.3,.46,x+1.25,2.75,z+1.3,'#b0674f'),box(.56,.1,.56,x+1.25,3.43,z+1.3,'#8e5340'));
+    porch(props,glass,glow,x,front,i,door);
+    // Courses of brick under the pot, with a shadow inside its lip.
+    for(let j=0;j<6;j++)props.push(box(.462,.014,.462,x+1.25,2.69+j*.122,z+1.3,'#dc9982'));
+    props.push(cyl(.148,.272,x+1.25,3.592,z+1.3,'#a4553d'),
+      cyl(.171,.075,x+1.25,3.731,z+1.3,'#be7053'),cyl(.123,.007,x+1.25,3.771,z+1.3,'#492f29'));
     // The door stands open inwards; its colour runs through the shutters.
     const hinge=new THREE.Vector3(x-.58,GROUND+1.0,front+.1);
     props.push(box(.92,2.0,.05,hinge.x+.45*Math.cos(-1.4),hinge.y,hinge.z-.45*Math.sin(-1.4),door,0,-1.4,0));
@@ -335,7 +413,12 @@ export function createNeighborhood(scene,world,season='summer'){
     // bookshelf until the resident furnishes it.
     const items=p.items?.length?p.items:[{id:'bed',name:'Pet bed',emoji:'🛏️'},{id:'plant',name:'Plant',emoji:'🪴'},{id:'lamp',name:'Lamp',emoji:'💡'},{id:'bookshelf',name:'Bookshelf',emoji:'📚'}];
     items.slice(0,spots.length).forEach((it,k)=>{const m=furnishing(it,k,{label:false});
-      const [sx,sz,ry]=spots[k];m.scale.setScalar(.65);m.position.set(sx,GROUND+.03,sz);m.rotation.y=ry;h.decor.add(m);});
+      const [sx,sz,ry]=spots[k];
+      const mount=it.hang?(k<5?.51:.414):0;
+      m.scale.setScalar(.65);
+      m.position.set(sx-Math.sin(ry)*mount,GROUND+(it.hang?.535:.034),sz-Math.cos(ry)*mount);
+      m.rotation.y=ry;h.decor.add(m);
+    });
     if(p.pet)h.sign.draw(p.pet.name,p.home||lot.name+"'s house");else h.sign.draw(lot.name+"'s cottage",'Waiting for a Craepet');
   }}};
 }
