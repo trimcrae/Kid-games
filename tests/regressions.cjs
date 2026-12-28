@@ -26,6 +26,7 @@ const suites = [
   { file: "house-master-kim.mjs", timeout: 30000 },
   { file: "life-prediction-credit.cjs", timeout: 15000 },
   { file: "life-prediction-credit-browser.cjs", timeout: 120000, browser: true },
+  { file: "craepets-art.cjs", timeout: 120000, browser: true },
   { file: "craepets-game-active-save.cjs", timeout: 30000 },
   { file: "craepets-game-active-save-browser.cjs", timeout: 180000, browser: true },
   { file: "craepets-active-save.cjs", timeout: 30000 },

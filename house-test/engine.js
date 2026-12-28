@@ -1625,7 +1625,7 @@
      LITTLE REACTIONS — the pet hops, hearts float up.
      ========================================================= */
   function hop(frames) {
-    if (!calm) { anim.hop = frames || 22; anim.phopIn = 7; }   // the petpet copies it seven frames later
+    if (!calm) { anim.hop = anim.hopLength = frames || 22; anim.phopIn = 7; }   // the petpet copies it seven frames later
     anim.happy = 70;
   }
   function hearts() {
@@ -1763,7 +1763,7 @@
      tx is where it has decided to wander to next; face is which way it
      is looking. They live outside the render so a redraw never makes
      the pet jump back to the middle. */
-  var anim = { t: 0, napping: false, cv: null, measure: true, hop: 0, phop: 0, phopIn: 0, wobble: 0, happy: 0,
+  var anim = { t: 0, walkTime: 0, lastTime: 0, napping: false, cv: null, measure: true, hop: 0, phop: 0, phopIn: 0, wobble: 0, happy: 0,
                x: 0.5, tx: null, face: 1, wanderAt: 0, shadow: null };
 
   function levelOf(pet) { return levelFor(pet && pet.xp); }
@@ -1776,6 +1776,16 @@
   /* Where the pet may stand, as fractions of the room's width: the range
      it wanders in, and where it settles when it is not wandering. */
   function petZone() { return { lo: 0.2, hi: 0.8, rest: 0.5 }; }
+
+  // Preserve the animation's 60 Hz timing on any display. A suspended
+  // tab resumes in its current pose without a sudden leap across the room.
+  function advancePose() {
+    var now = performance.now();
+    var ticks = anim.lastTime ? Math.max(0, Math.min(3, (now - anim.lastTime) * 0.06)) : 1;
+    anim.lastTime = now;
+    anim.t += ticks;
+    return ticks;
+  }
 
   /* The egg in the room: it sits in the middle, breathes a little, and
      rocks when it is tapped or when a right answer cracks it. */
@@ -1792,13 +1802,13 @@
     }
     var w = cv.width, h = cv.height;
     if (!w || !h) return;
-    anim.t++;
+    var ticks = advancePose();
     anim.x = petZone().rest;
     if (anim.shadow) anim.shadow.style.left = (anim.x * 100) + "%";
     var scale = Math.max(2, Math.floor(Math.min(h / 24, w / 26) * 0.9));
     scale = Math.min(scale, Math.round(MAX_CELL * Math.min(2, window.devicePixelRatio || 1)));
     var tilt = 0;
-    if (anim.wobble > 0 && !calm) { tilt = Math.sin(anim.wobble / 2) * 0.16 * (anim.wobble / 24); anim.wobble--; }
+    if (anim.wobble > 0 && !calm) { tilt = Math.sin(anim.wobble / 2) * 0.16 * (anim.wobble / 24); anim.wobble = Math.max(0, anim.wobble - ticks); }
     else if (!calm && anim.t % 240 > 228) tilt = Math.sin(anim.t / 1.5) * 0.06;     // a twitch now and then
     var crack = pet.egg.got >= 2 ? 2 : pet.egg.got >= 0.5 ? 1 : 0;
     P.drawEgg(cv, pet.colour, { scale: scale, cx: Math.round(anim.x * w), tilt: tilt, crack: crack,
@@ -1829,7 +1839,7 @@
     var w = cv.width, h = cv.height;
     if (!w || !h) return;
 
-    anim.t++;
+    var ticks = advancePose();
     var sleeping = pet.energy < 20 || anim.napping;
 
     // A Craepet grows a little with every level — about a sixth bigger by
@@ -1856,6 +1866,7 @@
     // the question can see it.
     var roomy = (view === "nest" || view === "visit") && !calm && !sleeping;
     var walking = false;
+    var dt = ticks / 60;
     var zone = petZone();
     if (roomy) {
       if (anim.tx === null && anim.t >= anim.wanderAt) {
@@ -1865,26 +1876,21 @@
       if (anim.tx !== null) {
         var d = anim.tx - anim.x;
         if (Math.abs(d) < 0.004) { anim.tx = null; }
-        else { anim.x += (d < 0 ? -1 : 1) * 0.0022; anim.face = d < 0 ? -1 : 1; walking = true; }
+        else { anim.x += (d < 0 ? -1 : 1) * Math.min(Math.abs(d), 0.132 * dt); anim.face = d < 0 ? -1 : 1; walking = true; }
       }
     } else if (anim.x !== zone.rest) {
-      anim.x += (zone.rest - anim.x) * 0.15;
+      anim.x += (zone.rest - anim.x) * (calm ? 1 : 1 - Math.pow(0.85, ticks));
       if (Math.abs(anim.x - zone.rest) < 0.002) anim.x = zone.rest;
       anim.tx = null;
     }
     if (anim.shadow) anim.shadow.style.left = (anim.x * 100) + "%";
 
-    // Which picture: asleep; walking (the feet alternate every eight
-    // frames, one step per bounce); happy (^ ^ eyes for a while after a
-    // treat, a game or a hop); or a blink now and then.
-    var step = Math.floor(anim.t / 8) % 2 === 1;
-    if (anim.happy > 0) anim.happy--;
+    if (anim.happy > 0) anim.happy = Math.max(0, anim.happy - ticks);
     var glad = anim.hop > 0 || anim.happy > 0;
-    var frame = sleeping ? "sleep"
-      : glad ? ((walking && step) ? "happywalk" : "happy")
-      : (walking && step) ? "walk"
-      : (anim.t % 150 > 144) ? "blink"
-      : "idle";
+    anim.walkTime = walking ? anim.walkTime + dt : 0;
+    var pose = walking && P.walkPose(pet.species, anim.walkTime, glad);
+    var frame = sleeping ? "sleep" : pose ? pose.frame : glad ? "happy"
+      : (!calm && anim.t % 150 > 144) ? "blink" : "idle";
 
     // A Glimmr is a wisp and floats: it drifts up and down on the spot.
     // Every other Craepet is an animal with its feet on the floor: at rest
@@ -1893,16 +1899,16 @@
     var floats = pet.species === "glimmr";
     var bob = calm ? 0
       : floats   ? Math.round(Math.sin(anim.t / (sleeping ? 40 : 16)) * scale * (sleeping ? 0.35 : 0.6))
-      : walking  ? Math.round(Math.abs(Math.sin(anim.t * Math.PI / 8)) * scale * -(pet.species === "snorbit" ? 0.7 : 0.25))
+      : walking  ? Math.round(pose.lift * scale)
                  : 0;
     var breathe = (calm || floats || walking) ? 0
       : sleeping ? Math.sin(anim.t / 40) * 0.03
                  : Math.sin(anim.t / 16) * 0.018;
     // a little jump for joy: fed, played with, dressed up, a wish granted
     if (anim.hop > 0) {
-      var k = anim.hop / 22;
+      var k = anim.hop / (anim.hopLength || 22);
       bob -= Math.round(Math.sin(k * Math.PI) * scale * 2.4);
-      anim.hop--;
+      anim.hop = Math.max(0, anim.hop - ticks);
     }
     P.draw(cv, pet.species, pet.colour, { frame: frame, level: lv, scale: scale, bob: bob, breathe: breathe, wear: pet.wear,
                                           cx: Math.round(anim.x * w), flip: anim.face < 0 });
@@ -1910,7 +1916,7 @@
     if (pet.petpet && pet.petpet.id) {
       var want = anim.x - anim.face * 0.13;
       if (anim.px === undefined) anim.px = want;
-      anim.px += (want - anim.px) * 0.06;
+      anim.px += (want - anim.px) * (calm ? 1 : 1 - Math.pow(0.94, ticks));
       var pscale = Math.max(2, Math.round(scale * 0.7));
       // the moth, wisp and starling fly; the others walk and breathe
       var pfloats = /^(moth|wisp|starling)$/.test(pet.petpet.id);
@@ -1922,10 +1928,13 @@
       var pbreathe = (calm || pfloats || moving) ? 0 : Math.sin(anim.t / (sleeping ? 40 : 14) + 1) * 0.02;
       // ...and copies the pet's jump for joy a beat later: a quicker, smaller
       // hop of its own rather than the two rising and landing as one.
-      if (anim.phopIn > 0 && --anim.phopIn === 0) anim.phop = 18;
+      if (anim.phopIn > 0) {
+        anim.phopIn = Math.max(0, anim.phopIn - ticks);
+        if (!anim.phopIn) anim.phop = 18;
+      }
       if (anim.phop > 0) {
         pbob -= Math.round(Math.sin(anim.phop / 18 * Math.PI) * pscale * 2);
-        anim.phop--;
+        anim.phop = Math.max(0, anim.phop - ticks);
       }
       P.drawPetpet(cv, pet.petpet.id, { cx: Math.round(anim.px * w), scale: pscale, bob: pbob, breathe: pbreathe, flip: anim.face < 0 });
     }
