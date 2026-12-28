@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f8f6ee" />
+    <meta name="robots" content="noindex" />
+    <title>Creature studio · McRae Family Arcade</title>
+    <link rel="icon" href="../assets/icons/icon-192.png" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <a class="brand" href="../">McRae Family Arcade</a>
+          <h1>Creature studio</h1>
+        </div>
+        <nav aria-label="Jump to previews">
+          <a href="#videos">Videos</a>
+          <a href="#compare">Before &amp; after</a>
+          <a href="#listen">Listen</a>
+        </nav>
+      </header>
+      <section id="viewer" aria-label="Interactive 3D models">
+        <div class="switch" aria-label="Model collection" role="group">
+          <button id="house" aria-pressed="true">Craepets</button>
+          <button id="wild" aria-pressed="false">Photo Expedition</button>
+        </div>
+        <div id="stage">
+          <div class="scene">
+            <small id="tag"></small>
+            <div id="status" role="status">Loading the models…</div>
+            <canvas id="view" tabindex="0" aria-label="3D creature. Drag or use arrow keys to rotate."></canvas>
+            <div id="hint">Drag to rotate</div>
+          </div>
+          <div class="row">
+            <div class="choose">
+              <button id="prev" aria-label="Previous creature">‹</button>
+              <select id="names" aria-label="Creature"></select>
+              <button id="next" aria-label="Next creature">›</button>
+            </div>
+            <div class="section">
+              <button id="idle">Idle</button>
+              <button id="walk">Walk</button>
+              <button id="special">Hop</button>
+              <button id="play">Pause</button>
+            </div>
+          </div>
+          <div id="poses">
+            <button id="sit">Sit</button><button id="stretch">Stretch</button> <button id="sniff">Sniff</button
+            ><button id="sleep">Sleep</button>
+            <button id="dress">Outfit</button>
+          </div>
+        </div>
+        <div class="bar">
+          <div class="section">
+            <button id="reset">Reset view</button>
+            <button id="spin">Turntable</button>
+            <button id="step" aria-label="Step one frame">Step</button>
+          </div>
+          <label class="range">Zoom<input id="zoom" type="range" min="65" max="230" value="100" /></label>
+          <label class="range"
+            >Speed<input id="speed" type="range" min="10" max="150" value="100" /><output id="rate"
+              >1×</output
+            ></label
+          >
+        </div>
+        <div class="legend">
+          <span id="note"></span><span class="key">Space to pause · Period to step one frame</span>
+        </div>
+      </section>
+      <section id="videos" aria-labelledby="video-title">
+        <div class="title">
+          <h2 id="video-title">Animals in motion</h2>
+          <a href="#viewer">Back to 3D ↑</a>
+        </div>
+        <p>Four silent clips. Tap play to watch or scrub through a movement.</p>
+        <div class="grid">
+          <article id="safari">
+            <h3>Safari walk cycles <small>12 sec</small></h3>
+            <video
+              controls
+              playsinline
+              preload="none"
+              poster="media/safari.jpg"
+              width="960"
+              height="540"
+              src="media/safari.mp4"
+              aria-label="Lion, elephant, zebra and giraffe walking on the savanna"
+            ></video>
+            <p>Four <a href="../games/photo-expedition/">Photo Expedition</a> animals in a staged savanna.</p>
+          </article>
+          <article id="nest">
+            <h3>Meet the Craepets <small>18 sec</small></h3>
+            <video
+              controls
+              playsinline
+              preload="none"
+              poster="media/nest.jpg"
+              width="1120"
+              height="630"
+              src="media/nest.mp4"
+              aria-label="Seven Craepets walking, dressing up and falling asleep"
+            ></video>
+            <p>All seven pets in a seasonal animation test using their Nest artwork.</p>
+          </article>
+          <article id="playback">
+            <h3>Inside the Nest <small>9 sec</small></h3>
+            <video
+              controls
+              playsinline
+              preload="none"
+              poster="media/play.jpg"
+              width="792"
+              height="360"
+              src="media/play.mp4"
+              aria-label="Puddlepop and a hedgehog crossing the Nest, reacting to a tap and settling down"
+            ></video>
+            <p>A <a href="../games/craepets/">Craepets</a> gameplay test with Puddlepop and a hedgehog.</p>
+          </article>
+          <article id="walkthrough">
+            <h3>3D house cast <small>8 sec</small></h3>
+            <video
+              controls
+              playsinline
+              preload="none"
+              poster="media/house.jpg"
+              width="1280"
+              height="512"
+              src="media/house.mp4"
+              aria-label="Eight house characters walking, turning and hopping in a studio"
+            ></video>
+            <p>
+              Watch how the ears, tails and wings move on the <a href="../house-test/">3D house</a> characters.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section id="compare" aria-labelledby="picture-title">
+        <div class="title">
+          <h2 id="picture-title">Before &amp; after</h2>
+          <a href="#viewer">Back to 3D ↑</a>
+        </div>
+        <p>The first pass is on the left and the revised models are on the right. Tap a sheet to enlarge it.</p>
+        <div class="grid">
+          <a href="media/craepets.jpg"
+            ><img
+              loading="lazy"
+              src="media/craepets.jpg"
+              width="1380"
+              height="2863"
+              alt="First and revised models for all seven Craepets"
+          /></a>
+          <a href="media/wildlife.jpg"
+            ><img
+              loading="lazy"
+              src="media/wildlife.jpg"
+              width="1380"
+              height="3141"
+              alt="Eight safari animals before and after the second modelling pass"
+          /></a>
+        </div>
+      </section>
+      <section id="listen" aria-labelledby="audio-title">
+        <div class="title">
+          <h2 id="audio-title">Story voices</h2>
+          <a href="#viewer">Back to 3D ↑</a>
+        </div>
+        <p>
+          Hear the openings of <a href="../games/spooky-stories/">Boo the Ghost’s Spooky Birthday</a> and
+          <a href="../games/adventure/">The Great Family Campout</a>.
+        </p>
+        <audio aria-label="Story narration sample" controls preload="none" src="media/stories.mp3"></audio>
+        <details>
+          <summary>Read along</summary>
+          <p>Guess what? Tonight is Boo the ghost’s birthday, and the castle is ready to party!</p>
+          <p>
+            Under a million stars, the whole family sits by the campfire. Suddenly — a tiny WHIMPER comes from
+            the dark woods. Baby Kieran points. What should they do?
+          </p>
+        </details>
+      </section>
+    </main>
+    <script>
+      // Keep the recordings available on browsers without a working 3D context.
+      const stage = document.getElementById('viewer');
+      function showClips() {
+        stage.hidden = true;
+        document.querySelectorAll('a[href="#viewer"]').forEach((link) => (link.hidden = true));
+        const status = document.createElement('p');
+        status.textContent = 'The 3D viewer couldn’t start. You can still watch all four clips below.';
+        stage.after(status);
+      }
+      const media = document.querySelectorAll('audio,video');
+      for (const player of media) {
+        player.addEventListener('play', () => {
+          for (const other of media) if (other !== player && !other.paused) other.pause();
+        });
+        player.addEventListener(
+          'error',
+          () => {
+            const direct = document.createElement('a');
+            direct.textContent = player.tagName === 'VIDEO' ? 'Open video directly' : 'Open audio directly';
+            direct.href = player.src;
+            player.after(direct);
+          },
+          { once: true },
+        );
+      }
+      import('./studio.mjs').catch(showClips);
+    </script>
+  </body>
+</html>

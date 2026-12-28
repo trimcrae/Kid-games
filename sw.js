@@ -204,6 +204,8 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = localUrl(req.url, SCOPE);
   if (!url) return;
+  // Let Safari request byte ranges for inline studio playback without a cached full response.
+  if (url.pathname.startsWith(SCOPE.pathname + "creature-studio/media/") && /\.(mp4|mp3)$/i.test(url.pathname)) return;
 
   if (req.mode === "navigate" || /\.(?:m?js|css)$/i.test(url.pathname) || url.pathname.endsWith("/house-test/yoto-daily.json")) {
     const fresh = fetch(req, { cache: "no-cache" });

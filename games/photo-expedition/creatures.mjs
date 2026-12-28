@@ -45,7 +45,7 @@ function scales(THREE, colour) {
 
 /* ---------------- species ---------------- */
 /* Sizes are metres. len = body length, sh = shoulder height. */
-const SPECIES = {
+export const SPECIES = {
   lion:      { rig: "quad", len: 1.9, sh: 1.05, w: 0.6, colour: "#c9a15c", belly: "#e0c48e", head: 0.42, snout: 0.5, neck: [0.35, 0.3], legs: 0.22, ears: 0.12, tail: [1.0, 0.06, "tuft"], mane: true, speed: 1.2, flee: 5.5, alert: 26, herd: 3, graze: 0.5, habitat: "dry" },
   elephant:  { rig: "quad", len: 4.2, sh: 3.1, w: 1.8, colour: "#8a8583", head: 0.9, snout: 0, neck: [0.2, 0.1], legs: 0.45, ears: 0.9, bigEars: true, tail: [1.4, 0.05], trunk: true, tusks: true, speed: 1.0, flee: 4.5, alert: 22, herd: 4, graze: 0.5, habitat: "any" },
   giraffe:   { rig: "quad", len: 2.6, sh: 3.0, w: 0.9, slope: 0.28, colour: "#e0a95c", pattern: ["patches", "#8a5a2a"], head: 0.4, snout: 0.5, neck: [2.3, 1.05], legs: 0.2, ears: 0.14, ossicones: true, tail: [1.0, 0.04, "tuft"], speed: 1.4, flee: 6, alert: 24, herd: 3, graze: 0.4, browse: true, habitat: "any" },
@@ -529,7 +529,7 @@ export function makeCreature(THREE, id, materials = new Map()) {
 }
 
 /* ---------------- animation ---------------- */
-function animate(cr, t, moving, dt) {
+export function animate(cr, t, moving, dt) {
   const P = cr.parts, S = cr.spec, gait = moving ? 1 : 0;
   const f = S.rig === "quad" ? (2.6 + 6 / (S.len + 1)) * (cr.fleeing ? 1.8 : 1) : 4;
   if (S.rig === "quad" || S.rig === "shelled" || S.rig === "lizard") {

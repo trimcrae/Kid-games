@@ -1,0 +1,47 @@
+name: Creature studio on mobile WebKit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'creature-studio/**'
+      - 'tests/creature-studio.cjs'
+      - '.github/workflows/creature-studio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: creature-studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: tests
+    env:
+      STUDIO_WEBKIT: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: node node_modules/playwright-core/cli.js install --with-deps webkit
+      - name: Test touch controls, inline media and fallback
+        run: node creature-studio.cjs
+      - name: Check published playback once Pages has this version
+        if: github.ref == 'refs/heads/main'
+        env:
+          STUDIO_URL: https://trimcrae.github.io/Kid-games/creature-studio/
+        run: |
+          for attempt in {1..35}; do
+            if curl -fsSL --max-time 12 "${STUDIO_URL}?v=${GITHUB_SHA}" | cmp -s - ../creature-studio/index.html &&
+               curl -fsSL --max-time 12 "${STUDIO_URL}studio.mjs?v=${GITHUB_SHA}" | cmp -s - ../creature-studio/studio.mjs; then
+              node creature-studio.cjs
+              exit $?
+            fi
+            sleep 8
+          done
+          echo 'The matching page has not deployed.'
+          exit 1

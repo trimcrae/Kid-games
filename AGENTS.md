@@ -7,6 +7,18 @@ this repo.
 is not done until it is on `main` (that is what deploys to GitHub Pages). No PR
 is required unless the user asks for one.
 
+## iPhone delivery
+
+The user often opens results on an iPhone where workspace file links fail in
+the Files app. Lead with a verified HTTPS link that opens in Safari or include
+the result inline. Keep file downloads optional. For arcade changes, link to
+the deployed page on https://trimcrae.github.io/Kid-games/ and check the page
+at phone size. Include inline playback for media previews. The character
+viewer and animation clips are at `creature-studio/`.
+
+Respect the project's existing privacy rules. Keep private assets and review
+notes off the public site.
+
 ## Generated-image cleanup (user instruction, 2026-09-19)
 
 Clean up unnecessary local generated images as work proceeds. Once a reviewed
