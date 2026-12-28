@@ -69,7 +69,61 @@ for(const sp of species){
     last={z,y};}
   assert(reverseStances>10&&reverseSlip<.006,`backward planted paw slid ${reverseSlip.toFixed(3)} m`);
 }
-// Blinks happen on their own; a sleeping pet's eyes stay shut.
+// Each moving foot should flex during recovery, then lie flat by touchdown.
+// Ears follow a hop, and cheering or stopping cannot jump a tail
+// discontinuously to a different angle in the middle of a wag.
+{
+  const c=build({species:'puddlepop'}),rig=c.userData.rig;
+  const {legL,tail,earL,earR}=rig.bones;
+  let flex=0,wag=0,lag=0,asymmetry=0,prior=null;
+  for(let frame=0;frame<240;frame++){
+    const moving=frame>=24&&frame<95;
+    if(frame===54)rig.setExpression('happy');
+    if(frame===80)rig.setExpression('idle');
+    if(frame===130)rig.hop(1);
+    if(moving)c.position.z+=.016;
+    rig.update(1/60,{moving,speed:moving?.96:0});
+    if(frame===68){
+      assert(rig.bones.happyEyes.scale.y>.9&&rig.bones.eyes.scale.x<.01,'iris showed through a closed lid');
+      assert.equal(rig.bones.happyEyes.scale.x,1,'smiling lids slid in towards the nose');
+    }
+    if(moving){
+      flex=Math.max(flex,Math.abs(legL.rotation.x));
+      if(Math.abs(legL.position.y-legL.userData.rest.y)<.004)
+        assert(Math.abs(legL.rotation.x)<.001,'a stance paw tipped off the floor');
+    }
+    if(frame>=130&&frame<165)lag=Math.max(lag,Math.abs(earL.rotation.x));
+    asymmetry=Math.max(asymmetry,Math.abs(earL.rotation.y+earR.rotation.y));
+    wag=Math.max(wag,Math.abs(tail.rotation.y));
+    if(prior!==null)assert(Math.abs(tail.rotation.y-prior)<.15,'wag skipped during a change in speed or expression');
+    prior=tail.rotation.y;
+  }
+  assert(flex>.1&&wag>.23&&lag>.14&&asymmetry>.04,'missing paw, ear or tail motion');
+  rig.update(1/60,{reduced:true});
+  for(const bone of [legL,earL,earR,tail])
+    assert(bone.quaternion.angleTo(new THREE.Quaternion())<.001,bone.name+' kept moving under reduced motion');
+  disposeCreature(c);
+}
+// A wing must sweep back as well as flap. The area swept in this plane is
+// zero for a single rigid hinge, even if the model itself is mounted at a tilt.
+for(const id of ['glimmr','flarn','duckling','moth','starling']){
+  const c=id==='glimmr'||id==='flarn'?build({species:id}):petpet(id);
+  const rig=c.userData.rig,{wingL,wingR}=rig.bones;
+  let sweep=0,last=null;
+  for(let frame=0;frame<90;frame++){
+    rig.update(1/60);
+    const {y,z}=wingL.rotation;
+    if(last)sweep+=last.y*z-last.z*y;
+    assert(Math.abs(y+wingR.rotation.y)+Math.abs(z+wingR.rotation.z)<.001,id+' lost mirrored wing motion');
+    last={y,z};
+  }
+  assert(Math.abs(sweep)>.04,id+' lacks a wing recovery stroke');
+  rig.fold(1);run(c,1);
+  assert(Math.abs(wingL.rotation.z)<.002&&wingL.rotation.y>.85,id+' failed to tuck wings');
+  rig.fold(0);run(c,1,{reduced:true});
+  assert(wingL.quaternion.angleTo(new THREE.Quaternion())<.001,id+' kept flapping under reduced motion');
+  disposeCreature(c);
+}
 // A stationary turn and a sideways step both move feet through a real gait.
 // During stance their world positions remain planted even as the root turns
 // or slides; swing paws stay on their own side of the body.

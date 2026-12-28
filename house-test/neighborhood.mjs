@@ -3,8 +3,8 @@ import {christmasWeek,onChristmasEnd} from './christmas-week.mjs';
 import {bulbMap} from './christmas-tree.mjs';
 import {flowerPatch,gardenShrub,mergePlantParts,nativeTrees,turf} from './jungle.mjs?v=20261226-seasons';
 import {lots,neighborhoodBoxes,grandmaStreetGround} from './neighborhood-layout.mjs?v=20261129-grandma-west';
-import {disposeCreature} from './creatures.mjs?v=20261228-models';
-import {furnishing} from './furnishings.mjs?v=20261228-models';
+import {disposeCreature} from './creatures.mjs?v=20261228-coats';
+import {furnishing} from './furnishings.mjs?v=20261228-coats';
 // Craepet Street: an imaginary lane of little cottages beyond the real front
 // yard, one per family profile. The walking colliders are the plain boxes in
 // neighborhood-layout.mjs (tests use them); everything drawn here is dressing
