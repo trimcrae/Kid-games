@@ -23,6 +23,7 @@ on:
   push:
     paths:
       - "tools/craepets-art/render.py"
+      - "tools/craepets-art/collect.py"
       - ".github/workflows/render-craepets-art.yml"
 
 permissions:
@@ -35,7 +36,12 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        sheet: [blorb, snorbit, flarn, twiggle, puddlepop, zibbit, glimmr, extras]
     steps:
       - uses: actions/checkout@v4
 
@@ -46,8 +52,39 @@ jobs:
       - name: Install Blender (bpy) and Pillow
         run: pip install "bpy==5.0.*" pillow
 
-      - name: Render the sheets
-        run: python3 tools/craepets-art/render.py --samples 64 ${{ (github.event_name == 'workflow_dispatch' && inputs.force) && '--force' || '' }}
+      - name: Render a complete species with a consistent coat across poses
+        env:
+          SHEET: ${{ matrix.sheet }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: |
+          folder="$RUNNER_TEMP/pack"
+          mkdir -p "$folder"
+          if [ "$SHEET" = extras ]; then
+            python3 tools/craepets-art/render.py --only egg,petpets --samples 64 $FORCE
+            cp games/craepets/art/{egg*,petpets}.webp "$folder/"
+          else
+            python3 tools/craepets-art/render.py --only species --species "$SHEET" --samples 64 $FORCE
+            cp games/craepets/art/"$SHEET"*.webp "$folder/"
+          fi
+          cp games/craepets/art/manifest.js "$folder/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sheets-${{ matrix.sheet }}
+          path: ${{ runner.temp }}/pack
+          retention-days: 1
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: render
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sheets-*
+          path: ${{ runner.temp }}/groups
+      - name: Assemble and validate all groups
+        run: python3 tools/craepets-art/collect.py "$RUNNER_TEMP/groups" games/craepets/art
 
       - name: Commit the art
         run: |

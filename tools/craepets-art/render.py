@@ -10,7 +10,7 @@ model: the shapes are code, the light is physics, and the result is
 reproducible from this file alone.
 
 Output (all under games/craepets/art/):
-    <species>.webp     one sprite sheet per creature: six expression frames
+    <species>.webp     one sprite sheet per creature: ten expression and gait frames
                        in WHITE fur, and every wardrobe item rendered ON
                        that creature (body hidden but occluding) so hats
                        sit right on every head.
@@ -52,7 +52,7 @@ FRAME_W, FRAME_H = 16, 22     # a creature tile, in cells (two cells of extra ha
 PP_W, PP_H = 8, 8             # a petpet tile, in cells
 UNIT = 0.25                   # world units per cell  (a creature is ~3.5 wide)
 
-FRAMES = ["idle", "blink", "happy", "sleep", "walk", "happywalk"]
+FRAMES = ["idle", "blink", "happy", "sleep", "walk", "happywalk", "stride", "pass", "step", "settle"]
 
 # ---- palette of FIXED features (never re-tinted by the game) --------------
 COL = {
@@ -135,9 +135,9 @@ class Scene:
         # sides roll off and the underside is left to the bounce. A light
         # in FRONT of the creature lights the whole face we see and the
         # render comes out flat.
-        light((-2.2, -2.5, 9.5), 455, 5, (1.0, 0.97, 0.92))             # key: big softbox, high and a little left
-        light((5.5, -3.5, 2.6), 100, 6, (0.8, 0.88, 1.0))                # fill: dim and cool
-        light((2.8, 4.5, 4.2), 260, 3, (1.0, 0.9, 0.8))                 # rim: a warm edge light, behind right
+        light((-4.8, -4.0, 7.5), 400, 4.7, (1.0, 0.97, 0.92))             # key: big softbox, high and a little left
+        light((5.5, -3.5, 2.6), 84, 6, (0.8, 0.88, 1.0))                # fill: dim and cool
+        light((2.8, 4.5, 4.2), 195, 3.5, (1.0, 0.9, 0.8))                 # rim: a warm edge light, behind right
         light((0.0, -5.5, 0.35), 80, 7, (1.0, 0.94, 0.86), (0, 0, 0.9))   # floor bounce on the underside
 
     def _floor(self):
@@ -225,8 +225,18 @@ class Scene:
         key = "clay-" + kind
         for m, k in self.mats.items():
             if m.name == key: return m
-        return self.mat(key, COL["clay"], kind, rough=self.clay_rough, spec=0.25, sss=0.3,
-                        sheen=0.25, sheen_rough=0.6)
+        m = self.mat(key, COL["clay"], kind, rough=self.clay_rough, spec=0.12, sss=0.065,
+                        sheen=0.14, sheen_rough=0.6)
+        tree = m.node_tree
+        noise = tree.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 43
+        noise.inputs["Detail"].default_value = 3
+        bump = tree.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.42
+        bump.inputs["Distance"].default_value = 0.018
+        tree.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        tree.links.new(bump.outputs["Normal"], tree.nodes["Principled BSDF"].inputs["Normal"])
+        return m
 
     def fur_mat(self, kind="body", rgb=None):
         """The coat: white (tintable) or a fixed colour. Registered like any
@@ -258,6 +268,15 @@ class Scene:
         nt.links.new(obj.outputs["Location"], sub.inputs[1])
         nt.links.new(sub.outputs[0], nrm.inputs[0])
         nt.links.new(nrm.outputs[0], b.inputs["Normal"])
+        # Break up the uniform albedo by individual guard hair. Suppress
+        # bright specular dots so the grain survives the ID tinting pass.
+        hair = nt.nodes.new("ShaderNodeHairInfo")
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        col = rgb if rgb is not None else COL["clay"]
+        ramp.color_ramp.elements[0].color = (*[v * 0.38 for v in col], 1)
+        ramp.color_ramp.elements[1].color = (*col, 1)
+        nt.links.new(hair.outputs["Random"], ramp.inputs[0])
+        nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
         self.mats[m] = kind
         return m
 
@@ -328,13 +347,13 @@ class Scene:
         return self.mat("eyewhite", COL["white"], kind, rough=0.12, coat=1.0, coat_rough=0.05)
 
     def eye_iris(self, hexcol, kind="eye"):
-        return self.mat("iris", srgb(hexcol), kind, rough=0.3, coat=1.0, coat_rough=0.05)
+        return self.mat("iris", srgb(hexcol), kind, rough=0.47, spec=0.26)
 
     def eye_pupil(self, kind="eye"):
-        return self.mat("pupil", COL["pupil"], kind, rough=0.08, spec=0.7, coat=1.0, coat_rough=0.03)
+        return self.mat("pupil", srgb("#2d1924"), kind, rough=0.32, spec=0.34)
 
     def eye_glint(self, kind="eye"):
-        return self.mat("glint", (1, 1, 1), kind, rough=0.1, emit=3.5)
+        return self.mat("glint", (1, 1, 1), kind, rough=0.1, emit=1.2)
 
     # ---- primitives ----------------------------------------------------------
     def _finish(self, o, m, name, smooth=True):
@@ -497,20 +516,23 @@ def ell_front_y(c, rad, x, z):
 class Creature:
     """Builds one species into a Scene. `frame` picks the expression.
     Subclasses set the body and add ears/horns/tails in `trim()`."""
-    body_c = (0, 0, 1.55)
-    body_r = (1.45, 1.38, 1.5)
-    eye_dx, eye_z, eye_r = 0.54, 1.95, 0.33
-    cheek_dx, cheek_z = 0.95, 1.5
-    mouth_z, mouth_w = 1.5, 0.3
+    body_c = (0, 0, 2.24)
+    body_r = (1.05, .92, .90)
+    # The muzzle projects beyond the jaw. The brow recedes over the eyes.
+    eye_dx, eye_z, eye_r = .456, 2.24, .198
+    mouth_z, mouth_w = 1.92, .19
+    chest, haunch, leg = .76, .88, .245
+    chin = .94
+    snout = .2
     feet = True
-    foot_dx, foot_y, foot_r = 0.78, -0.7, 0.42
-    foot_scale = (1, 1.25, 0.55)
-    iris = "#c98a2e"              # eye colour (never tinted)
+    foot_dx, foot_y, foot_r = .48, -.61, .286
+    foot_scale = (1, 1.28, .61)
+    iris = "#b27b3e"
     nose = True
-    skin_rough = 0.8
-    # the coat: hair length per body part (0 or missing = bare skin)
-    fur = {"body": 0.22, "belly": 0.13, "foot": 0.08, "ear": 0.1, "tail": 0.25,
-           "body2": 0.3, "body3": 0.25, "body4": 0.2, "paw": 0.09, "tuft": 0.12, "tuft2": 0.2, "spark": 0.2, "spark2": 0.16}
+    skin_rough = .87
+    fur = {"body": .14, "chest": .22, "bib": .17, "hip": .18,
+           "foot": .07, "ear": .09, "paw": .095, "tuft": .16,
+           "tuft2": .13, "ruff": .14, "muzzle": .052, "tip": .12}
 
     def __init__(self, S, frame="idle"):
         self.S, self.frame = S, frame
@@ -524,21 +546,61 @@ class Creature:
 
     # ---- pieces ------------------------------------------------------------
     def build(self):
-        """The body — everything that stays put between frames. The face
-        is built by set_frame(), so one creature (and one coat of hair,
-        which Blender lays differently every time a scene is rebuilt)
-        serves every expression: the fur never jumps between frames."""
         S = self.S
-        self.body.append(S.sphere("body", self.body_c, 1.0, S.clay("body"), scale=self.body_r))
+        x, y, z = self.body_c
+        rx, ry, rz = self.body_r
+        # The skull widens through the zygomatic arch, then tapers
+        # to a narrower chin. Keep this profile in sync with front().
+        skull = S.sphere("body", self.body_c, 1, S.clay(), scale=self.body_r)
+        for v in skull.data.vertices:
+            u = v.co.z
+            v.co.x *= self.cheek_width(u)
+            v.co.y += .115 * u
+        skull.data.update()
+        self.body.append(skull)
+        self.torso()
         self.trim()
-        self.belly()
-        if self.fur:
-            # Little arms tucked against the belly, outlined by contact shadows.
-            for side in (-1, 1):
-                x = side * self.body_r[0] * 0.72
-                self.body.append(S.petal("paw", (x, self.front(x, 0.99, -0.14), 0.99),
-                                         (0.215, 0.21, 0.38), side * 33, S.clay(), 0.15))
-        if self.feet: self.make_feet()
+        if self.feet:
+            self.make_feet()
+        if self.nose:
+            self.muzzle()
+
+    def cheek_width(self, u):
+        return 1 + .105 * math.exp(-((u+.22)/.3)**2) - .16 * max(0, -u)**2
+
+    def torso(self):
+        S = self.S
+        # An upright sitting pose: narrow shoulders, arching back, flanks
+        # swept forward into folded haunches and solid forelimbs.
+        chest = S.petal("chest", (0, .105, 1.026), (self.chest, .75, .878), 0, S.clay(), .21)
+        self.body.append(chest)
+        self.body.append(S.petal("bib", (0, -.464, .958), (self.chest*.61, .24, .696), 0,
+                                 S.clay("accent"), -.22, .18))
+        for side in (-1, 1):
+            hx = (self.haunch - .16) * side
+            self.body.append(S.petal("hip", (hx, .15, .564),
+                                     (self.haunch*.46, .564, .558), side*13, S.clay(), .03))
+            self.body.append(S.petal("heel", (hx*1.13, -.152, .189),
+                                     (.263, .404, .168), side*8, S.clay("accent"), .07))
+            # Shoulders are wider than the wrists.
+            z = self.foot_r * self.foot_scale[2]
+            limb = S.petal("paw", (side*self.foot_dx, self.foot_y+.07, .78),
+                           (self.leg, .257, .79-z*.52), side*5, S.clay(), -.28)
+            self.body.append(limb)
+            self.feet_objs.append((limb, side))
+
+    def muzzle(self):
+        S = self.S
+        z = self.mouth_z + .07
+        for side in (-1, 1):
+            x = side * self.mouth_w * .61
+            self.body.append(S.petal("muzzle", (x, self.front(x,z)-.012, z),
+                                     (self.mouth_w*1.18, self.snout, .174), side*18,
+                                     S.clay("accent"), .08))
+        for side in (-1, 1):
+            x, z = side*self.eye_dx, self.eye_z + self.eye_r + .107
+            self.body.append(S.petal("brow", (x,self.front(x,z)+.008,z), (.042,.044,.116),
+                                     side*69, S.clay("accent"), .41))
 
     def set_frame(self, frame):
         """Swap in the face for `frame`, pose the feet and strike the pose."""
@@ -552,25 +614,34 @@ class Creature:
         self.pose()
         S.body_objs = self.body + self.face_objs
 
-    step_angle = math.radians(4)
-    hop = 0.06                    # how far a walking step lifts the body
+    # A planted foot, toe-off, swing and weight transfer. Each row gives
+    # roll, vertical hip travel, left and right foot lift, and ear lag.
+    GAIT = {"walk": (3.2, .038, .21, 0, -6),
+            "happywalk": (3.2, .038, .21, 0, -6),
+            "stride": (1.65, .02, .10, 0, -3),
+            "pass": (1.25, .014, .035, 0, 4),
+            "step": (-3.2, .038, 0, .21, 6),
+            "settle": (-1.7, .021, 0, .092, -3)}
 
     def pose(self):
-        """The whole creature — coat and all, since a hair system moves
-        with its object — is tilted and lifted for a walking step: it rocks
-        onto the planted foot and the lifted-foot side rises, the way a
-        toddler waddles. The other frames stand still (the game does the
-        breathing and bobbing)."""
-        if self.frame not in ("walk", "happywalk") or not self.feet: return
         from mathutils import Matrix
+        tilt, rise, left, right, lag = self.GAIT.get(self.frame, (0,0,0,0,0))
+        if not tilt: return
         bpy.context.view_layer.update()
-        pivot = Vector((self.foot_dx, 0, 0))                 # the planted (right) foot
-        # Track the centre of the body so the far wing/leaf stays in frame.
-        sway = -self.eye_z * math.sin(self.step_angle)
-        T = (Matrix.Translation(pivot + Vector((sway, 0, self.hop)))
-             @ Matrix.Rotation(self.step_angle, 4, "Y") @ Matrix.Translation(-pivot))
+        angle = math.radians(tilt)
+        pivot = Vector((0, 0, self.eye_z))
+        def rotate(o, center, rotation, delta):
+            o.matrix_world = (Matrix.Translation(center+delta) @ Matrix.Rotation(rotation,4,"Y")
+                              @ Matrix.Translation(-center) @ o.matrix_world)
+        moving = {o.name for o, _ in self.feet_objs}
         for o in self.body + self.face_objs:
-            o.matrix_world = T @ o.matrix_world
+            if o.name in moving or o.name.startswith(("hip", "heel")): continue
+            # Counterbalance the shoulders with delayed movement of the
+            # soft appendages. Glasses follow the face, not the tips.
+            if o.name.startswith(("ear", "wing", "leaf", "tuft")):
+                anchor = Vector((o.location.x * .65, 0, o.location.z - .55))
+                rotate(o, anchor, math.radians(lag*.64), Vector((0,0,0)))
+            rotate(o, pivot, angle, Vector((angle*.66, 0, rise)))
 
     def trim(self): pass
 
@@ -601,16 +672,15 @@ class Creature:
             if not L: continue
             kind = S.mats.get(o.data.materials[0], "fixed")
             if kind not in ("body", "accent"): continue
-            S.fur(o, S.fur_mat(kind), L, weight=self.face_weight)
+            S.fur(o, S.fur_mat(kind), L, density=130, children=32, radius=.007,
+                  down=1.42, clump=.34, curl=.006, weight=self.face_weight)
 
     def front(self, x, z, inset=0.0):
-        return ell_front_y(self.body_c, self.body_r, x, z) + inset
-
-    def belly(self):
-        S = self.S
-        cx, cy, cz = self.body_c; rx, ry, rz = self.body_r
-        self.body.append(S.sphere("belly", (cx, cy - ry * 0.5, cz - rz * 0.48), 1.0,
-                                  S.clay("accent"), scale=(rx * 0.6, ry * 0.56, rz * 0.42)))
+        if z < self.body_c[2] - self.body_r[2]:
+            return ell_front_y((0, .06, 1), (self.chest, .85, 1.25), x, z) + inset
+        u = (z - self.body_c[2])/self.body_r[2]
+        return (ell_front_y(self.body_c, self.body_r, x/self.cheek_width(u), z)
+                + self.body_r[1]*.115*u + inset)
 
     def eyes(self):
         S = self.S
@@ -637,70 +707,58 @@ class Creature:
                         a = math.pi * (1 - i / 6.0)
                         px, pz = x + math.cos(a) * r * 1.05, z - r * 0.35 + math.sin(a) * r * 1.0
                         pts.append((px, self.front(px, pz) - 0.02, pz))
-                self.face_objs.append(S.tube("lid", pts, 0.055 if mode == "happy" else 0.045, k))
+                self.face_objs.append(S.tube("lid", pts, 0.036 if mode == "happy" else 0.027, k))
 
     def open_eye(self, x, y, z, r):
-        """Nest the iris in a dark rim. Twin catchlights stay put as the pet steps."""
+        """A recessed oval iris with a tapered eyelid and a single catchlight."""
         S = self.S
-        self.face_objs.append(S.sphere("eye", (x, y, z), r, S.eye_white(), scale=(1, 0.56, 1.1)))
-        x *= 0.965
-        rim = S.mat("limbal", srgb("#301e37"), "eye", rough=0.26)
-        for name, depth, dz, radius, mat in [
-            ("rim", 0.40, 0.09, 0.863, rim),
-            ("iris", 0.49, 0.07, 0.792, S.eye_iris(self.iris)),
-            ("pupil", 0.64, 0.16, 0.575, S.eye_pupil())
+        side = 1 if x>0 else -1
+        for name, depth, radius, mat in [
+            ("rim", .04, 1.02, S.mat("rim", srgb("#372230"), "eye", rough=.66)),
+            ("iris", .18, .9, S.eye_iris(self.iris)),
+            ("pupil", .40, .651, S.eye_pupil())
         ]:
-            self.face_objs.append(S.sphere(name, (x, y - r * depth, z + r * dz), r * radius, mat,
-                                           scale=(1, 0.39, 1.08)))
-        for dx, dz, rad in [(-0.28, 0.47, 0.18), (0.29, -0.09, 0.079)]:
-            self.face_objs.append(S.sphere("glint", (x + r * dx, y - r * 0.845, z + r * dz), r * rad, S.eye_glint()))
+            self.face_objs.append(S.sphere(name, (x*(1-depth*.14), y-r*depth, z+r*depth*.3),
+                                           r*radius, mat, scale=(1,.52,1.105),
+                                           rot=(0,side*.11,side*.24)))
+        self.face_objs.append(S.sphere("glint", (x*.967 - r*.29, y-r*.713, z+r*.48),
+                                       r*.125, S.eye_glint()))
 
     def whiskers(self, reach):
         S = self.S
-        m = S.fixed("whisker", "#59384c", rough=0.5)
+        m = S.fixed("whisker", "#63484a", rough=.88)
         for side in (-1, 1):
             for i in (-1, 0, 1):
-                self.body.append(S.tube("whisker", [(side * 0.69, self.front(0.69, 1.48, -0.08), 1.47 + i * 0.045),
-                                                     (side * 0.95, -1.28, 1.58 + i * 0.13),
-                                                     (side * reach, -0.93, 1.43 + i * 0.21)], 0.015, m, (0.25, 1.3, 0.1)))
-
-    def mouth(self):
-        S = self.S
-        m = S.fixed("mouth", "#3a2036", rough=0.4)
-        small = self.frame == "sleep"
-        w = self.mouth_w * (0.35 if small else 1.0)
-        big = self.frame in ("happy", "happywalk")
-        pts = []
-        for i in range(7):
-            t = -1 + i / 3.0
-            x = t * w
-            z = self.mouth_z - (1 - t * t) * w * (0.55 if big else 0.4) + w * 0.35
-            pts.append((x, self.front(x, z) - 0.05, z))
-        self.face_objs.append(S.tube("mouth", pts, 0.045 if big else 0.036, m, (0.24, 1, 1, 1, 1, 1, 0.24)))
-        if big:
-            y = self.front(0, self.mouth_z, -0.039)
-            self.face_objs.append(S.sphere("grin", (0, y, self.mouth_z - w * 0.31), w, m,
-                                           scale=(0.63, 0.14, 0.4)))
-            self.face_objs.append(S.sphere("tongue", (0, y - w * 0.115, self.mouth_z - w * 0.46), w,
-                                           S.fixed("tongue", "#ff7c94"), scale=(0.38, 0.065, 0.18)))
-
-    def make_nose(self):
-        if not self.nose: return
-        S = self.S
-        z = self.mouth_z + (self.eye_z - self.mouth_z) * 0.52
-        self.face_objs.append(S.petal("nose", (0, self.front(0, z, -0.029), z), (0.134, 0.1, 0.10), 180,
-                                      S.fixed("nose", "#432839", rough=0.27, coat=0.46), 0.42))
-
-    def cheeks(self):
-        """A blush of pink on each cheek (fixed colour, never tinted)."""
-        S = self.S
-        m = S.fixed("cheek", "#ff9db5", rough=0.7)
-        for sx in (-1, 1):
-            x, z = sx * self.cheek_dx, self.cheek_z
-            self.face_objs.append(S.sphere("cheek", (x, self.front(x, z) - 0.055, z), 0.171, m, scale=(1, 0.39, 0.55), rot=(0, 0, sx * 0.52)))
+                self.body.append(S.tube("whisker", [(side*.26,-1.035,self.mouth_z+.093+i*.046),
+                                                     (side*.69,-1.19,self.mouth_z+.12+i*.114),
+                                                     (side*reach,-.79,self.mouth_z+.07+i*.175)],
+                                        .010, m, (.68, 1, .04)))
 
     def face(self):
-        self.eyes(); self.make_nose(); self.mouth(); self.cheeks()
+        self.eyes()
+        S = self.S
+        m = S.fixed("lip", "#432833", rough=.84)
+        grin = self.frame in ("happy", "happywalk")
+        if self.nose:
+            z = self.mouth_z + .165
+            y = self.front(0, z) - self.snout
+            self.face_objs.append(S.petal("nose", (0, y, z), (.115, .075, .070), 180,
+                                          S.fixed("nose", "#55333c", rough=.71), .46))
+            for side in (-1,1):
+                self.face_objs.append(S.tube("lip", [(0,y-.018,z-.04),(0,y-.019,z-.112),
+                    (side*.054,y-.033,z-.177),(side*.13,y-.055,z-.195),
+                    (side*.192,y-.024,z-(.105 if grin else .149))], .018, m, (.55,1,1,.8,.23)))
+            if grin:
+                self.face_objs.append(S.petal("tongue", (0,y-.014,z-.204), (.075,.026,.089), 180,
+                                               S.fixed("tongue","#cd6471",rough=.7),.18))
+        else:
+            pts = []
+            for i in range(11):
+                t = i/5-1
+                x = t*self.mouth_w
+                z = self.mouth_z + t*t * (.204 if grin else .115)
+                pts.append((x,self.front(x,z)-.008,z))
+            self.face_objs.append(S.tube("smile",pts,.021,m,[.12]+[1]*9+[.12]))
 
     def make_feet(self):
         S = self.S
@@ -717,10 +775,16 @@ class Creature:
                 self.body.append(toe); self.feet_objs.append((toe, sx))
 
     def pose_feet(self):
-        # set_frame has already restored each digit to its own rest pose.
-        if self.frame in ("walk", "happywalk"):
-            for o, sx in self.feet_objs:
-                if sx < 0: o.location += Vector((0, -0.18, 0.32))
+        if self.frame not in self.GAIT: return
+        _, _, left, right, _ = self.GAIT[self.frame]
+        for o, side in self.feet_objs:
+            up = left if side<0 else right
+            if o.name.startswith("paw"):
+                o.location += Vector((0, -up*.5, up*.44))
+                o.rotation_euler.x -= up*.78
+            else:
+                o.location += Vector((0, -up*.78, up))
+                o.rotation_euler.x -= up*.43
 
     # ---- anchors for the wardrobe ----------------------------------------
     def head_top(self):
@@ -731,18 +795,17 @@ class Creature:
         return [(sx * self.eye_dx, self.front(sx * self.eye_dx, self.eye_z), self.eye_z, self.eye_r) for sx in (-1, 1)]
 
     def neck(self):
-        """(z, horizontal radius, depth radius) of the body just under the chin."""
-        cx, cy, cz = self.body_c; rx, ry, rz = self.body_r
-        z = cz - rz * 0.22
-        k = math.sqrt(max(0.0, 1 - ((z - cz) / rz) ** 2))
-        return (z, rx * k, ry * k)
+        return (1.295, self.chest*1.12, .891)
 
 
 class Blorb(Creature):
     """Round, bouncy and permanently pleased. No ears at all — a ball of
     fluff like a chinchilla."""
+    body_r = (1.15, .96, .91)
+    eye_dx, eye_r = .487, .213
+    chest, haunch = .91, 1.045
     iris = "#b8752a"
-    fur = dict(Creature.fur, body=0.285, belly=0.17)
+    fur = dict(Creature.fur, body=.202, chest=.245)
 
     def trim(self):
         S = self.S
@@ -753,15 +816,15 @@ class Blorb(Creature):
 
 class Snorbit(Creature):
     """Two tall ears and enormous back feet."""
-    body_c = (0, 0, 1.5); body_r = (1.42, 1.35, 1.42)
+    body_r = (.962, .86, .866)
     iris = "#6b4a2a"
-    foot_dx, foot_y, foot_r, foot_scale = 0.92, -0.75, 0.55, (1.1, 1.3, 0.5)
+    foot_dx, foot_y, foot_r, foot_scale = .425, -.68, .292, (1.07, 1.55, .63)
 
     def trim(self):
         S = self.S
         for sx in (-1, 1):
             angle = sx * (16 if sx < 0 else 9)
-            self.body.append(S.petal("ear", (sx * 0.62, 0.05, 3.33), (0.355, 0.24, 0.88),
+            self.body.append(S.petal("ear", (sx * 0.62, 0.05, 3.33), (0.318, 0.23, 0.87),
                                      angle, S.clay(), -0.12, 0.67))
             self.body.append(S.petal("earin", (sx * 0.62, -0.201, 3.36), (0.204, 0.09, 0.699),
                                      angle, S.clay("accent"), -0.09, 1.2))
@@ -770,21 +833,30 @@ class Snorbit(Creature):
 
 class Flarn(Creature):
     """A pocket dragon: two horns and two folded wings. Smooth skin, no coat."""
-    body_c = (0, 0, 1.55); body_r = (1.42, 1.35, 1.5)
+    body_r = (.95, .88, .942)
+    nose = False
+    mouth_z, mouth_w = 1.86, .336
+    eye_r = .18
     iris = "#8fb63a"; skin_rough = 0.65; fur = {}
 
     def trim(self):
         S = self.S
         horn = S.clay("accent")
+        for i in range(5):
+            self.body.append(S.petal("plate", (0,-.681,.624+i*.189),
+                                     (.28+i*.026,.093,.143),0,horn,.31))
+        for side in (-1,1):
+            self.body.append(S.sphere("nostril",(side*.115,self.front(.115,2.031),2.031),
+                                      .04,S.fixed("nose","#58444a"),scale=(.72,.7,1)))
         for sx in (-1, 1):
             self.body.append(S.tube("horn", [(sx * 0.63, 0, 2.58), (sx * 0.89, -0.04, 2.95),
                                               (sx * 1.12, -0.18, 3.26), (sx * 0.94, -0.04, 3.73)],
                                     0.32, horn, (1, 0.91, 0.59, 0.018)))
             for i in range(3):
-                self.body.append(S.petal("wing", (sx * (1.54 - 0.05 * i), 0.18 - 0.1 * i, 1.68 - 0.27 * i),
+                self.body.append(S.petal("wing", (sx * (1.245 - 0.064 * i), 0.18 - 0.1 * i, 1.68 - 0.27 * i),
                                          (0.22, 0.19, 0.78 - 0.105 * i), sx * (20 + 12 * i), horn, 0.48))
-            self.body.append(S.tube("spar", [(sx * 1.21, -0.12, 1.18), (sx * 1.49, -0.04, 2.09),
-                                              (sx * 1.80, 0.13, 2.46)], 0.107, S.clay(), (1, 1, 0.06)))
+            self.body.append(S.tube("spar", [(sx * 0.79, -0.12, 1.18), (sx * 1.24, -0.04, 2.09),
+                                              (sx * 1.57, 0.13, 2.46)], 0.107, S.clay(), (1, 1, 0.06)))
             for i in range(3):
                 x, z = sx * (0.30 - i * 0.10), 2.50 + 0.12 * i
                 self.body.append(S.petal("scale", (x, self.front(x, z), z), (0.077, 0.069, 0.12),
@@ -795,10 +867,13 @@ class Flarn(Creature):
 
 class Twiggle(Creature):
     """A leafy little fawn from the deep woods."""
-    body_c = (0, 0, 1.55); body_r = (1.4, 1.35, 1.5)
+    body_r = (.917, .875, .98)
+    eye_dx, eye_r = .409, .175
+    chest, leg, haunch = .665, .19, .76
+    snout = .287
     iris = "#5a3d22"
     fur = dict(Creature.fur, body=0.18, belly=0.11)
-    foot_dx = 0.72
+    foot_dx, foot_r = .365, .215
 
     def trim(self):
         S = self.S
@@ -815,16 +890,16 @@ class Twiggle(Creature):
 
 class Puddlepop(Creature):
     """Half kitten, half raindrop: pointed ears and a curl of tail."""
-    body_c = (0, 0, 1.55); body_r = (1.32, 1.3, 1.55)
+    body_r = (1.055, .891, .87)
     iris = "#63b26a"
-    eye_dx, cheek_dx = 0.48, 0.9
-    foot_dx = 0.68
+    eye_dx, eye_r = .442, .196
+    foot_dx = .427
 
     def trim(self):
         S = self.S
         for sx in (-1, 1):
-            self.body.append(S.petal("ear", (sx * 0.85, 0, 3.07), (0.36, 0.27, 0.61), sx * 15, S.clay()))
-            self.body.append(S.petal("earin", (sx * 0.87, -0.241, 3.10), (0.24, 0.12, 0.418),
+            self.body.append(S.petal("ear", (sx * 0.758, 0, 2.936), (0.36, 0.27, 0.61), sx * 15, S.clay()))
+            self.body.append(S.petal("earin", (sx * 0.765, -0.241, 2.984), (0.24, 0.12, 0.418),
                                      sx * 15, S.clay("accent")))
         self.whiskers(1.5)
         self.body.append(S.tube("tail", [(0.75, 0.39, 0.56), (1.65, 0.28, 0.19), (1.93, 0.24, 0.69),
@@ -835,19 +910,21 @@ class Puddlepop(Creature):
 class Zibbit(Creature):
     """A star frog: wide flat head, bulging eyes on top, a huge grin. Moist
     smooth skin, no coat, and nostrils rather than a nose."""
-    body_c = (0, 0, 1.3); body_r = (1.7, 1.4, 1.28)
-    iris = "#e0a83a"; skin_rough = 0.4; fur = {}; nose = False
-    eye_dx, eye_z, eye_r = 0.82, 2.3, 0.36
-    cheek_dx, cheek_z = 1.2, 1.35
-    mouth_z, mouth_w = 1.3, 0.72
-    foot_dx, foot_y, foot_r, foot_scale = 0.95, -0.75, 0.5, (1.25, 1.4, 0.36)
+    body_c = (0, 0, 1.78); body_r = (1.165, .972, .684)
+    chest, haunch, leg = .85, 1.13, .181
+    iris = "#e0a83a"; skin_rough = 0.79; fur = {}; nose = False
+    eye_dx, eye_z, eye_r = .651, 2.259, .253
+    mouth_z, mouth_w = 1.616, .663
+    foot_dx, foot_y, foot_r, foot_scale = .612, -.717, .32, (1.05, 1.24, .41)
+
+    def neck(self): return (1.12, .86, .92)
 
     def eyes(self):
         """Eyes that sit ON TOP of the flat head, like a frog's, with the
         pupils on the side of each eyeball that faces the camera."""
         S = self.S
         mode = {"blink": "closed", "sleep": "sleepy", "happy": "happy", "happywalk": "happy"}.get(self.frame, "open")
-        EY = -0.82
+        EY = -0.66
         for sx in (-1, 1):
             x, z, r = sx * self.eye_dx, self.eye_z, self.eye_r
             self.face_objs.append(S.sphere("socket", (x, EY + 0.22, z), r * 1.31, S.clay()))
@@ -867,15 +944,15 @@ class Zibbit(Creature):
     def trim(self):
         S = self.S
         for side in (-1, 1):
-            self.body.append(S.sphere("nostril", (side * 0.14, self.front(0.14, 1.68), 1.68), 0.049,
+            self.body.append(S.sphere("nostril", (side * 0.14, self.front(0.14, 1.89), 1.89), 0.049,
                                       S.fixed("nostril", "#523340"), scale=(0.75, 1, 1)))
             for i in range(3):
-                x, z = side * (1.19 + 0.138 * i), 1.76 - i * 0.091
+                x, z = side * (0.82 + .115 * i), 1.76 - i * 0.091
                 self.body.append(S.sphere("spot", (x, self.front(x, z), z), 0.091 - 0.015 * i, S.clay("accent")))
         self.body.append(S.star("star", (0, -0.15, 2.72), 0.42, 0.18, 0.16, S.clay("accent")))
 
     def eye_anchor(self):
-        return [(sx * self.eye_dx, -0.82, self.eye_z, self.eye_r) for sx in (-1, 1)]
+        return [(sx * self.eye_dx, -0.66, self.eye_z, self.eye_r) for sx in (-1, 1)]
 
     def head_top(self):
         return (0, 0.05, 2.69)
@@ -883,25 +960,23 @@ class Zibbit(Creature):
 
 class Glimmr(Creature):
     """A wisp of a sprite that hums when happy. No feet: it floats."""
-    body_c = (0, 0, 2.0); body_r = (1.28, 1.25, 1.28)
-    iris = "#6d7fe0"
-    eye_dx, eye_z = 0.48, 2.35
-    cheek_dx, cheek_z = 0.92, 1.9
-    mouth_z, mouth_w = 1.82, 0.28
+    body_c = (0, 0, 2.34)
+    body_r = (.897, .815, .93)
+    iris = "#8175de"
+    eye_dx, eye_z, eye_r = .398, 2.35, .18
+    mouth_z, mouth_w = 2.051, .187
+    nose = False
     feet = False
 
-    def build(self):
+    def torso(self):
         S = self.S
-        # a teardrop: a round head that tapers away into a wisp of a tail
-        self.body.append(S.sphere("body", self.body_c, 1.0, S.clay("body"), scale=self.body_r))
-        self.body.append(S.sphere("body2", (0, 0.05, 1.05), 0.88, S.clay("body"), scale=(1, 0.95, 1)))
-        self.body.append(S.tube("trail", [(0, 0, 1.27), (-0.12, 0, 0.73), (0.27, 0, 0.13), (1.03, 0, 0.50)],
-                                0.78, S.clay(), (1, 0.73, 0.34, 0.01)))
-        self.trim(); self.belly()
-
-    def belly(self):
-        S = self.S
-        self.body.append(S.sphere("belly", (0, -0.6, 1.25), 1.0, S.clay("accent"), scale=(0.7, 0.55, 0.72)))
+        self.body.append(S.petal("chest", (0,.01,1.46), (.642,.653,.833), 0, S.clay(), -.23))
+        self.body.append(S.petal("bib", (0,-.468,1.379), (.445,.236,.587), 0, S.clay("accent"), -.22))
+        self.body.append(S.tube("trail", [(0,0,1.37),(-.23,0,.73),(.11,0,.29),(1.08,0,.68)],
+                                .573, S.clay(), (1,.92,.36,.016)))
+        for side in (-1,1):
+            self.body.append(S.petal("paw", (side*.601,-.36,1.33), (.153,.192,.43),
+                                     side*52, S.clay(), -.36))
 
     def trim(self):
         S = self.S
@@ -910,13 +985,13 @@ class Glimmr(Creature):
         self.body.append(S.sphere("tuft2", (0.38, 0, 3.4), 0.2, tuft, scale=(0.55, 0.55, 0.8), rot=(0, math.radians(40), 0)))
         for sx in (-1, 1):
             for i in range(3):
-                self.body.append(S.petal("wing", (sx * 1.42, 0.14 - 0.1 * i, 2.35 - 0.36 * i),
+                self.body.append(S.petal("wing", (sx * 1.151, 0.14 - 0.1 * i, 2.35 - 0.36 * i),
                                          (0.229, 0.142, 0.63 - i * 0.116), sx * (35 + 36 * i), tuft, 0.47))
-            self.body.append(S.star("sparkle", (sx * 1.52, -0.07, 2.37), 0.176, 0.055, 0.07,
+            self.body.append(S.star("sparkle", (sx * 1.249, -0.07, 2.37), 0.176, 0.055, 0.07,
                                     S.fixed("sparkle", "#ffda77", emit=0.8), points=4))
 
     def neck(self):
-        return (1.65, 1.15, 1.12)
+        return (1.43, .73, .82)
 
     def head_top(self):
         # the tallest head in the valley: hats sit a little deeper so the
@@ -1076,11 +1151,11 @@ def wear_face(S, c, style, colour, lens=None):
     eyes = c.eye_anchor()
     inner = []
     for (x, y, z, r) in eyes:
-        R = r * 1.25
+        R = r * 1.36
         # The nested eyes stand proud of the cheeks. Bring the entire
         # frame forward so the holdout never punches through a lens.
-        y -= 0.245
-        z += 0.08
+        y -= .132
+        z += .054
         P.append(S.torus("lens", (x, y - 0.14, z), R, 0.045, m, rot=(math.radians(90), 0, 0)))
         if style == "shades":
             P.append(S.cylinder("dark", (x, y - 0.12, z), R, 0.03, S.fixed("lens", lens, rough=0.15),
@@ -1095,7 +1170,7 @@ def wear_face(S, c, style, colour, lens=None):
         inner.append((x - (R + 0.02) * (1 if x > 0 else -1), y - 0.14, z))
         # an arm back to the side of the head
         side = 1 if x > 0 else -1
-        P.append(S.tube("arm", [(x + side * R, y - 0.14, z), (x + side * (R + 0.35), y + 0.35, z + 0.02),
+        P.append(S.tube("arm", [(x + side * R, y - 0.14, z), (x + side * (R + 0.195), y + 0.35, z + 0.02),
                                 (side * (c.body_r[0] * 0.98), c.body_c[1] + 0.1, z + 0.05)], 0.035, m))
     P.append(S.tube("bridge", [inner[0], ((inner[0][0] + inner[1][0]) / 2, inner[0][1] - 0.02, inner[0][2] + 0.03), inner[1]], 0.04, m))
     return P
@@ -1451,9 +1526,14 @@ def portrait_info(tiles, species):
     with Image.open(paths["idle-id"]) as idle:
         top = idle.getchannel("A").getbbox()[1]
         info = {"portraitTop": max(0, top - CELL // 2)}
-        if species.feet and "walk-id" in paths:
-            with Image.open(paths["walk-id"]) as walk:
-                info["step"] = {"from": eye_centre(idle), "to": eye_centre(walk), "angle": species.step_angle}
+        info["poses"] = {}
+        for frame, (angle, *_) in species.GAIT.items():
+            if frame + "-id" not in paths: continue
+            with Image.open(paths[frame + "-id"]) as mask:
+                info["poses"][frame] = {"from": eye_centre(idle), "to": eye_centre(mask),
+                                        "angle": math.radians(angle)}
+        if "walk" in info["poses"]:
+            info["step"] = info["poses"]["walk"]
     return info
 
 
@@ -1541,7 +1621,7 @@ def main():
             todo = [w for w in wear_ids if not have(tile(f"{sid}-wear-{w}"))]
             if todo:
                 S, c = creature("idle")
-                S.sc.cycles.samples = max(24, args.samples * 3 // 4)
+                S.sc.cycles.samples = max(16, args.samples // 2)
                 S.set_holdout(S.body_objs, True)
                 S.floor.hide_render = True        # the creature's own tile has the floor shadow
                 # the coat is in the creature's own tile too: a holdout body
