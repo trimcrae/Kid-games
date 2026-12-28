@@ -989,6 +989,24 @@ function buildLandmark(THREE, id, site, N) {
   const g = new THREE.Group();
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
 
+  // Group small architectural parts by finish. A line of planks or a
+  // set of rigging costs a single draw, even on the close-up camera.
+  const box = (x,y,z,w,h,d) => new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+  const batch = (pieces,colour) => add(mergeForms(THREE,pieces),std({color:colour}));
+  function chest(x,y,z) {
+    const lid = new THREE.CylinderGeometry(.65,.65,2,20,1,false,0,Math.PI).rotateZ(Math.PI/2);
+    const boards = [lid.translate(0,1,0)];
+    for (let i=0;i<5;i++) boards.push(box(0,.1+i*.2,0,2,.192,1.3));
+    batch(boards,0x94542b).position.set(x,y,z);
+    const brass=[box(0,.86,.692,.31,.41,.1),box(0,.997,0,2.06,.095,1.36)];
+    for (const s of [-1,1]) {
+      const band = new THREE.TorusGeometry(.667,.048,7,22,Math.PI).rotateY(Math.PI/2);
+      brass.push(band.translate(s*.775,1,0));
+      for(const face of [-1,1]) brass.push(box(s*.775,.5,face*.655,.107,1,.046));
+    }
+    batch(brass,0xe1b55d).position.set(x,y,z);
+  }
+
   if (id === "baobab") {
     const trunk = bumpy(THREE, new THREE.CylinderGeometry(2.2, 4.2, 16, 12, 6), 0.06, 5); trunk.translate(0, 8, 0);
     const wood=[trunk],crowns=[];
@@ -998,38 +1016,106 @@ function buildLandmark(THREE, id, site, N) {
       wood.push(taperedCurve(THREE,[[Math.cos(a),12,Math.sin(a)],[x*.45,17,z*.45],[x,y,z]],1,.14,12,8));
       crowns.push([x,y,z,2.9,1.2,2.9,66,1.7]);
     }
+    for (let i=0;i<12;i++) {
+      const a=i*Math.PI/6,x=Math.cos(a),z=Math.sin(a);
+      wood.push(taperedCurve(THREE,[[x*2,5,z*2],[x*3.9,1,z*3.9],[x*6.4,-.32,z*6.4]],1.22,.31,8,8));
+    }
     add(mergeForms(THREE,wood),barkMaterial(THREE,'#ad9a85'));
     const leafMat=foliageMaterial(THREE);
     add(leafCloud(THREE,crowns,41,'#809952'),leafMat);
     return { mesh: g, radius: 11, height: 24, centreY: 13, collide: 4.5 };
   }
   if (id === "temple") {
-    const stone = std({ color: 0x8c8c7a, flatShading: true });
-    for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(18 - i * 4, 1.6, 18 - i * 4), stone, 0, 0.8 + i * 1.6, 0);
-    for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) add(new THREE.CylinderGeometry(0.7, 0.8, 6, 8), stone, x, 9.4, z);
-    add(new THREE.BoxGeometry(11, 1, 11), stone, 0, 12.9, 0);
-    const idol = add(new THREE.SphereGeometry(0.9, 10, 8), std({ color: 0xffc83d, metalness: 0.9, roughness: 0.25 }), 0, 7.3, 0);
-    idol.scale.set(1, 1.3, 0.8);
-    const moss = std({ color: 0x3f6b2a });
-    for (let i = 0; i < 10; i++) add(bumpy(THREE, new THREE.SphereGeometry(1.5, 6, 5), 0.3, i), moss, (N.rnd() - 0.5) * 16, 1 + N.rnd() * 5, (N.rnd() - 0.5) * 16);
+    const stone=[],trim=[];
+    for (let i=0;i<4;i++) {
+      const size=18-i*3.3;
+      stone.push(box(0,.8+i*1.6,0,size,1.58,size));
+      trim.push(box(0,1.53+i*1.6,0,size+.24,.16,size+.24));
+    }
+    for(const x of [-3.3,3.3]) for(const z of [-3.3,3.3]) {
+      for(let i=0;i<8;i++)stone.push(new THREE.CylinderGeometry(.71,.74,.72,12).translate(x,6.77+i*.74,z));
+      for(const y of [6.61,12.1])trim.push(box(x,y,z,1.78,.44,1.78));
+    }
+    for(let i=0;i<20;i++) trim.push(box(0,.16+i*.32,10.44-i*.34,3.3,.32,.72));
+    stone.push(box(0,12.86,0,10.56,.98,10.56));
+    trim.push(box(0,13.42,0,11,.24,11),box(0,13.69,0,9.9,.39,9.9));
+    add(mergeForms(THREE,stone),sandstoneMaterial(THREE,0x9c9580,2));
+    batch(trim,0x787561);
+    const gold=[box(0,6.62,0,2.15,.46,1.64),new THREE.SphereGeometry(1,16,12).scale(.83,1.1,.68).translate(0,7.83,0)];
+    for(const sx of [-1,1])gold.push(new THREE.ConeGeometry(.31,.78,7).translate(sx*.54,8.6,0));
+    add(mergeForms(THREE,gold),std({color:0xffc83d,metalness:.48,roughness:.28}));
+    const vines=[];
+    // Keep the original number of noise samples so scenery and spawn points
+    // in existing expeditions remain deterministic.
+    for(let i=0;i<10;i++) {
+      const x=(N.rnd()-.5)*9, length=2+N.rnd()*6, z=(N.rnd()<.5?-1:1)*5.32;
+      vines.push(taperedCurve(THREE,[[x,13.56,z*.91],[x+.25,12.9,z],[x-.18,13-length,z*.96]],.135,.028,12,6));
+    }
+    batch(vines,0x406229);
     return { mesh: g, radius: 12, height: 14, centreY: 6, collide: 9 };
   }
   if (id === "wreck") {
-    const wood = std({ color: 0x4a3a2a });
-    const hull = new THREE.CylinderGeometry(4, 2, 26, 10, 1, false); hull.rotateZ(Math.PI / 2); hull.scale(1, 1, 0.55);
-    const h = add(hull, wood, 0, 3, 0); h.rotation.x = 0.35; h.rotation.y = 0.4;
-    const mast = add(new THREE.CylinderGeometry(0.25, 0.35, 22, 6), wood, 2, 12, 0); mast.rotation.z = 0.25;
-    add(new THREE.BoxGeometry(2.4, 1.6, 1.6), std({ color: 0x8a5a2a }), 6, 1.5, 3);   // the chest
-    add(new THREE.BoxGeometry(2.6, 0.5, 1.8), std({ color: 0xffc83d, metalness: 0.8, roughness: 0.3 }), 6, 2.5, 3);
+    const hull=[],rails=[],rigging=[];
+    // Keel and strakes follow a common bowed profile. Gaps toward the stern
+    // leave the frames visible through the broken planking.
+    const rib=(x,t)=>Math.sqrt(Math.max(0,1-(x/13)**2))*(1.2+t*2.3);
+    const deck=(x,t)=>.36+t*4.8+(x/13)**2*1.8;
+    for(let x=-12;x<=12;x+=2) {
+      const points=[];
+      for (let j=-4;j<=4;j++)points.push([x,deck(x,Math.abs(j)/4),Math.sign(j)*rib(x,Math.abs(j)/4)]);
+      rails.push(taperedCurve(THREE,points,.21,.21,18,6));
+    }
+    for(const s of [-1,1])for(let i=0;i<10;i++) {
+      const t=i/9,points=[];
+      for(let x=(i%4===1?-9:-13);x<=13;x++)points.push([x,deck(x,t),s*rib(x,t)]);
+      hull.push(taperedCurve(THREE,points,.29,.265,28,7));
+    }
+    rails.push(taperedCurve(THREE,[[-13,0,0],[0,.22,0],[13,0,0]],.49,.35,14,8));
+    rails.push(taperedCurve(THREE,[[2,0,0],[0,10,0],[-3,22,0]],.44,.2,14,8));
+    for(const y of [11,17]) {
+      const x=(10-y)*.25,r=y>12?4:5;
+      rails.push(taperedCurve(THREE,[[x,y,-r],[x,y,0],[x,y,r]],.21,.11,8,6));
+      for(const s of [-1,1])rigging.push(taperedCurve(THREE,[[x,y,r*s],[x-1,y-4,3*s],[-4,5.2,3.35*s]],.055,.052,14,5));
+    }
+    batch(hull,0x714932);batch(rails,0x472f24);batch(rigging,0x8c7252);
+    chest(6,0,4);
     return { mesh: g, radius: 16, height: 22, centreY: 6, collide: 8 };
   }
-  if (id === "sledge" || id === "hut" || id === "pirate") {
-    const wood = std({ color: 0x6b4a2a });
-    if (id === "sledge") { add(new THREE.BoxGeometry(3, 0.3, 1.4), wood, 0, 0.6, 0); add(new THREE.BoxGeometry(3.2, 0.15, 0.2), wood, 0, 0.15, -0.6); add(new THREE.BoxGeometry(3.2, 0.15, 0.2), wood, 0, 0.15, 0.6); add(new THREE.BoxGeometry(0.2, 0.5, 1.4), wood, 1.3, 1, 0); return { mesh: g, radius: 3, height: 1.5, centreY: 0.6, collide: 1.2 }; }
-    if (id === "pirate") { add(new THREE.BoxGeometry(2, 1.2, 1.3), wood, 0, 0.4, 0); add(new THREE.CylinderGeometry(0.65, 0.65, 2, 10, 1, false, 0, Math.PI), std({ color: 0x8a5a2a }), 0, 1, 0).rotation.z = Math.PI / 2; const rock = add(bumpy(THREE, new THREE.SphereGeometry(5, 9, 7), 0.25, 44), std({ color: 0x2a2626, flatShading: true }), 6, 1, -4); rock.scale.set(1.6, 0.9, 1); return { mesh: g, radius: 9, height: 5, centreY: 1, collide: 2 }; }
-    add(new THREE.BoxGeometry(8, 3.6, 6), wood, 0, 1.8, 0);
-    const roof = add(new THREE.ConeGeometry(6, 2.4, 4), std({ color: 0x3a2a1a }), 0, 4.8, 0); roof.rotation.y = Math.PI / 4;
-    add(new THREE.BoxGeometry(1.2, 2.2, 0.2), std({ color: 0x2a1a0a }), 0, 1.1, 3.05);
+  if (id === "sledge") {
+    const wood=[],runners=[];
+    for (let i=0;i<9;i++) wood.push(box(-1.34+i*.31,.57,0,.288,.116,1.44));
+    for(const s of [-1,1]) {
+      runners.push(taperedCurve(THREE,[[-1.67,.088,s*.61],[1.22,.088,s*.61],[1.65,.26,s*.61],[1.73,.7,s*.61]],.087,.076,24,8));
+      for (const x of [-1.04,0,1.04])wood.push(box(x,.32,.61*s,.127,.49,.13));
+      wood.push(taperedCurve(THREE,[[-1.2,.51,s*.61],[-1.38,1.06,s*.61],[-1.62,1.32,s*.61]],.066,.06,8,7));
+    }
+    wood.push(box(-1.61,1.32,0,.144,.127,1.36));
+    batch(wood,0x996340);batch(runners,0x5b4840);
+    return { mesh: g, radius: 3, height: 1.5, centreY: .6, collide: 1.2 };
+  }
+  if (id === "pirate") {
+    chest(0,0,0);
+    const basalt=mineralMaterial(THREE,0x4c4440,44);basalt.vertexColors=false;
+    const rock=add(bumpy(THREE,new THREE.SphereGeometry(5,16,12),.25,44),basalt,6,1,-4);
+    rock.scale.set(1.6,.9,1);
+    return { mesh: g, radius: 9, height: 5, centreY: 1, collide: 2 };
+  }
+  if (id === "hut") {
+    const planks=[],frames=[],glass=[];
+    for(let i=0;i<16;i++) planks.push(box(0,.105+i*.218,0,8,.212,6));
+    for(const s of [-1,1]){
+      const x=s*2.43;
+      glass.push(box(x,2.06,3.05,1.44,1.22,.1));
+      for (const dx of [-.76,0,.76])frames.push(box(x+dx,2.06,3.132,.087,1.41,.14));
+      for (const dy of [-.66,0,.66])frames.push(box(x,2.06+dy,3.14,1.66,.091,.139));
+      for (const z of [-3,3])frames.push(box(s*3.94,1.76,z,.23,3.54,.235));
+      frames.push(box(s*.7,1.2,3.11,.14,2.4,.22));
+    }
+    frames.push(box(0,2.4,3.11,1.55,.17,.22),box(0,.09,3.42,1.84,.18,.82));
+    batch(planks,0x815639);batch(frames,0xc9b897);batch(glass,0x456075);
+    const roof=new THREE.ConeGeometry(6.6,2.4,4).rotateY(Math.PI/4).scale(1,1,.8);
+    add(roof,std({color:0xdce7ed}),0,4.64,0);
+    batch([box(0,1.15,3.04,1.3,2.3,.12),box(2.4,5,-.98,.54,2.2,.56),box(2.4,6.11,-.98,.64,.2,.68)],0x412f23);
     return { mesh: g, radius: 8, height: 6, centreY: 2.5, collide: 5.5 };
   }
   if (id === "volcano") return { mesh: g, radius: 120, height: 70, centreY: 40, collide: false };

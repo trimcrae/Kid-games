@@ -3,51 +3,23 @@ import * as T from '../../house-test/vendor/three.module.min.js';
 
 const positions=[-3.92,-1.96,0,1.96,3.92];
 const faces=[null,[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]];
-const patterns=[[],[[0,0]],[[-1,1],[1,-1]],[[-1,1],[0,0],[1,-1]],[[-1,-1],[-1,1],[1,-1],[1,1]],[[-1,-1],[-1,1],[0,0],[1,-1],[1,1]],[[-1,-1],[-1,0],[-1,1],[1,-1],[1,0],[1,1]]];
-const up=new T.Vector3(0,1,0), front=new T.Vector3(0,0,1);
+import {ivoryBody,pipWells} from './die-geometry.mjs?v=polish2';
+const up=new T.Vector3(0,1,0);
 const lerp=(a,b,t)=>a+(b-a)*t, clamp=(t)=>Math.min(1,Math.max(0,t));
 const ease=t=>1-Math.pow(1-clamp(t),3);
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 const AXIS=new T.Vector3();
 const size=.99;
-function rounded(side,r){
-  const g=new T.BoxGeometry(side,side,side,7,7,7), p=g.attributes.position;
-  const v=new T.Vector3(), c=new T.Vector3(), edge=side/2-r;
-  for(let i=0;i<p.count;i++){
-    v.fromBufferAttribute(p,i);
-    c.copy(v).clampScalar(-edge,edge);
-    v.sub(c).normalize().multiplyScalar(r).add(c);
-    p.setXYZ(i,v.x,v.y,v.z);
-  }
-  g.computeVertexNormals();
-  // Set the shared edge normals analytically instead of leaving a seam from box faces.
-  const n=g.attributes.normal;
-  for(let i=0;i<p.count;i++){
-    v.fromBufferAttribute(p,i);c.copy(v).clampScalar(-edge,edge);v.sub(c).normalize();n.setXYZ(i,v.x,v.y,v.z);
-  }
-  return g;
-}
 function rest(n,heading){
   const align=new T.Quaternion().setFromUnitVectors(new T.Vector3(...faces[n||1]),up);
   return new T.Quaternion().setFromAxisAngle(up,heading).multiply(align);
 }
 function solidDice(){
   const group=new T.Group();
-  const die=new T.Mesh(rounded(size,.14),new T.MeshPhysicalMaterial({color:0xffebcc,roughness:.25,clearcoat:.62,clearcoatRoughness:.37}));
-  group.add(die);
-  const ring=new T.CircleGeometry(.071,18), well=new T.CircleGeometry(.058,18);
-  const edging=new T.MeshStandardMaterial({color:0xb48172,roughness:.42});
-  const ink=new T.MeshStandardMaterial({color:0x382039,roughness:.55});
-  for(let n=1;n<=6;n++){
-    const normal=new T.Vector3(...faces[n]); const face=new T.Group();
-    face.quaternion.setFromUnitVectors(front,normal); face.position.copy(normal).multiplyScalar(size/2+.0009);
-    for(const [x,y] of patterns[n]){
-      const plate=new T.Mesh(ring,edging), pip=new T.Mesh(well,ink);
-      plate.position.set(x*.225,y*.225,0);pip.position.set(x*.225,y*.225,.001);
-      face.add(plate,pip);
-    }
-    group.add(face);
-  }
+  const die=new T.Mesh(ivoryBody,new T.MeshPhysicalMaterial({color:0xffebcc,roughness:.25,clearcoat:.62,clearcoatRoughness:.21}));
+  const ink=new T.MeshStandardMaterial({color:0x321b32,roughness:.34});
+  group.add(die,new T.Mesh(pipWells,ink));
+  group.scale.setScalar(size/1.15);
   return {group,die};
 }
 function makeTexture(kind){
@@ -70,9 +42,10 @@ function makeTexture(kind){
   return tex;
 }
 const scratch=new T.Matrix4();
+const radius=size*.192/1.15;
 function halfHeight(q){
   const m=scratch.makeRotationFromQuaternion(q).elements;
-  return (Math.abs(m[1])+Math.abs(m[5])+Math.abs(m[9]))*(size/2-.14)+.14;
+  return (Math.abs(m[1])+Math.abs(m[5])+Math.abs(m[9]))*(size/2-radius)+radius;
 }
 
 export function makeTray({canvas,stage,onHold,onImpact,onFailure}){

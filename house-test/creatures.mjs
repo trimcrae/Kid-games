@@ -34,16 +34,37 @@ const webFoot=profile([[-.72,-.70],[-1,-.18],[-.92,.72],[-.50,.44],[-.30,1],[0,.
 webFoot.rotateX(Math.PI/2);
 const starPoints=[];for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.45:1;starPoints.push([Math.cos(a)*r,Math.sin(a)*r]);}
 const star=profile(starPoints,.22,.04);
+// Sculpt the broad volumes in unit space so every skin, tint and pose shares
+// the same silhouette. Taper the shoulders into the neck and keep those
+// heavy cheeks just below the eyes. The back of the head is visible in play.
+function sculpt(source,warp){
+  const shape=source.clone(),p=shape.attributes.position;
+  for(let i=0;i<p.count;i++)p.setXYZ(i,...warp(p.getX(i),p.getY(i),p.getZ(i)));
+  shape.computeVertexNormals();
+  return shape;
+}
+const torso=sculpt(roundSphere,(x,y,z)=>[x*(1-.22*y),y,z*(1-.14*y)]);
+const cheekHead=sculpt(new THREE.SphereGeometry(1,32,20),(x,y,z)=>{
+  const cheek=Math.exp(-((y+.34)**2)*9);
+  return [x*(1+.073*cheek),y,z*(1+.037*cheek)];
+});
+const paw=sculpt(sphere,(x,y,z)=>[x*(1+.15*z),y<0?y*(1+.22*(1+y)):y-.13*z,z]);
+const kittenEar=sculpt(roundSphere,(x,y,z)=>{
+  const t=(1-y)*.5;
+  return [x*(.26+1.29*t),y,z*(.31+1.21*t)-.32*(1-t)**2];
+});
+const rabbitEar=sculpt(roundSphere,(x,y,z)=>[x*(1+.23*y),y,z-.44*y*y]);
+const eggShell=sculpt(roundSphere,(x,y,z)=>[x*(1-.12*y),y,z*(1-.12*y)]);
 const wispBody=roundSphere.clone();
 {const p=wispBody.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),t=(y+1)/2;
-  const taper=.18+.82*Math.sin(Math.min(1,t*1.28)*Math.PI/2);p.setXYZ(i,p.getX(i)*taper+.16*(1-t)*(1-t),y,p.getZ(i)*taper);}wispBody.computeVertexNormals();}
+  const taper=.18+.82*Math.sin(Math.min(1,t*1.28)*Math.PI/2);p.setXYZ(i,p.getX(i)*taper+.70*(1-t)*(1-t),y,p.getZ(i)*taper);}wispBody.computeVertexNormals();}
 // Two offset loops for the folds of the scarf, plus two trailing ends.
 // They are shared source geometry like the paws, never separate draws.
 const scarfLoop=new THREE.TorusGeometry(1,.18,8,24);
 const fringe=new THREE.CylinderGeometry(1,1,1,12);
 const shared=new Set([scarfLoop,fringe,sphere,roundSphere,smallSphere,cone,arc,dragonWing,spriteWing,leaf,webFoot,wispBody,star]);
 function taperedTube(points,radius=.035,tip=.55){
-  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),g=new THREE.TubeGeometry(curve,16,radius,8,false);
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),g=new THREE.TubeGeometry(curve,Math.max(12,points.length*2),radius,8,false);
   const p=g.attributes.position,u=g.attributes.uv;
   for(let i=0;i<p.count;i++){const t=u.getX(i),c=curve.getPointAt(t),k=1-(1-tip)*t;
     p.setXYZ(i,c.x+(p.getX(i)-c.x)*k,c.y+(p.getY(i)-c.y)*k,c.z+(p.getZ(i)-c.z)*k);}
@@ -121,6 +142,15 @@ function mergeParts(parts,{surface=false}={}){
       else{col[v*3]=p.color.r;col[v*3+1]=p.color.g;col[v*3+2]=p.color.b;}
       // Fade at the tips of the paws and the lower rim of the iris. Store
       // pigments on the vertex, keeping the coat and its patterns in one draw.
+      if(p.tabby){
+        // Dye the coat itself, including the nap behind both ears. The
+        // taper keeps the stripes from forming a band around the muzzle.
+        const y=P.getY(i),sx=p.tabby==='back'?P.getZ(i):P.getX(i);
+        const sweep=(sx+.075*Math.sin(4*y))*(p.tabby==='back'?17:21);
+        const dark=1-.58*THREE.MathUtils.smoothstep(y,.16,.7)
+          *THREE.MathUtils.smoothstep(Math.cos(sweep),-.22,.67);
+        for(let channel=0;channel<3;channel++)col[v*3+channel]*=dark;
+      }
       if(p.tip){
         const t=THREE.MathUtils.smoothstep(-P.getY(i),.05,.83);
         col[v*3]+=(p.tip.r-col[v*3])*t;
@@ -259,14 +289,144 @@ function footstep(phase,reach,height){
   return {z:reach*(-1+2*smooth),y:height*Math.sin(Math.PI*swing)};
 }
 
-function winterScarf(part){
-  const yarn={color:'#da233c',fuzz:.86},cream={color:'#fff1cc',fuzz:.75};
+// The wardrobe shares bones and vertex colours with the animal. Each item
+// is made at its wearing position, including the backs seen in the follow camera.
+const brim=new THREE.CylinderGeometry(1,1,1,28);
+const band=new THREE.TorusGeometry(1,.084,6,26);
+const heartOutline=[];
+for(let j=0;j<28;j++){
+  const t=Math.PI*j/14;
+  heartOutline.push([Math.sin(t)**3,(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/15+.1]);
+}
+function spectacles(points){
+  const path=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,y,0)),true);
+  return new THREE.TubeGeometry(path,48,.111,6,true);
+}
+const glasses={heartglasses:spectacles(heartOutline),starglasses:spectacles(starPoints),
+  glasses:new THREE.TorusGeometry(1,.11,6,24)};
+const pirateFront=profile([[-.25,-.018],[-.29,.14,-.14,.047,-.09,.142],
+  [-.052,.218,.052,.218,.09,.142],[.14,.047,.29,.14,.25,-.018]],.025,.005);
+
+function dressPet(part,wear,body,eyeX,eyeY,eyeZ){
+  const gold='#ffc446',ink='#30293e',white='#fff3dc',ruby='#e83e61',iris='#8058c8';
+  const h=wear.head;
+  const head=(p,s,color,shape=sphere,rot=null,rough=.65,emit=0)=>
+    part('detail','head',p,s,{shape,color,rot,rough,emit});
+  const ring=(y,r,c,tilt=0)=>head([0,y,0],[r,r*.95,r],c,band,[Math.PI/2+tilt,0,0],.35);
+  const button=(p,r,c)=>head(p,[r,r,r],c,smallSphere,null,.35,.09);
+  if(h==='halo'){
+    ring(1.012,.216,gold);
+    for(const side of [-1,1])head([side*.175,1.021,.114],[.033,.046,.014],white,star,null,.2,.5);
+  }else if(h==='bow'||h==='bunnyears'){
+    for(const s of [-1,1]){
+      if(h==='bow'){
+        head([s*.102,.903,.077],[.115,.076,.045],ruby,sphere,[0,0,s*.36]);
+        head([s*.088,.902,.115],[.068,.021,.012],'#aa264e',sphere,[0,0,s*.26]);
+      }else{
+        head([s*.116,1,.012],[.068,.222,.053],white,rabbitEar,[0,0,-s*.31]);
+        head([s*.116,1,.052],[.043,.172,.016],'#fc859d',rabbitEar,[0,0,-s*.31]);
+      }
+    }
+    if(h==='bow')head([0,.88,.106],[.062,.061,.045],'#ff8796');
+    else ring(.842,.169,'#ee7692');
+  }else if(h==='flowercrown'){
+    ring(.846,.196,'#429651');
+    for(let j=0;j<9;j++){
+      const a=j*2*Math.PI/9;
+      const radial=(r,w,y)=>[r*Math.sin(a)+w*Math.cos(a),y,r*Math.cos(a)-w*Math.sin(a)];
+      for(let k=0;k<5;k++){
+        const b=2*Math.PI*k/5;
+        button(radial(.198,.036*Math.sin(b),.853+.036*Math.cos(b)),.029,['#ff7292',white,'#bc78d7'][j%3]);
+      }
+      button(radial(.217,0,.853),.025,gold);
+    }
+  }else if(/crown|princess|tiara/.test(h)){
+    const tiara=h==='princess'||h==='tiara',trim=tiara?'#ffc4ca':gold;
+    ring(.847,.18,trim);
+    for(let i=-3;i<=3;i++){
+      const a=i*Math.PI/7,x=.18*Math.sin(a),z=.17*Math.cos(a),height=.136-.024*Math.abs(i);
+      head([x,.848+height/2,z],[.044,height,.02],trim,cone,[0,a,0],.26);
+      if(h==='starcrown')head([x,.848+height,z],[.036,.036,.04],gold,star,[0,a,0],.32,.18);
+      else button([x,.848+height,z],i===0?.034:.021,tiara?'#d648a3':ruby);
+    }
+  }else if(h==='santahat'||h==='wizard'||h==='partyhat'){
+    const santa=h==='santahat',wizard=h==='wizard',base=santa?ruby:wizard?'#4a438b':iris;
+    head([0,.856,0],wizard?[.281,.033,.25]:[.182,.049,.171],santa?white:base);
+    head([0,.981,0],[.166,.294,.156],base,cone);
+    ring(.882,.145,santa?white:gold);
+    for(let i=0;i<9&&!santa;i++){
+      const a=i*2.4,y=.92+i%3*.055,r=(1.13-y)*.55;
+      head([r*Math.sin(a),y,r*Math.cos(a)],[.026,.026,.023],wizard?gold:[white,ruby,'#7ee4de'][i%3],
+        wizard?star:smallSphere,[0,a,0],.38,.13);
+    }
+    button([0,1.124,0],santa?.063:.037,santa?white:gold);
+  }else if(h==='chef'||h==='beanie'||h==='pumpkinhat'){
+    const chef=h==='chef',pumpkin=h==='pumpkinhat',c=chef?white:pumpkin?'#ee8327':'#4e8fd6';
+    if(chef)head([0,.911,0],[.18,.146,.171],white,brim);
+    head([0,chef?1.009:.91,0],[.204,.124,.195],c);
+    for(let i=0;i<10;i++){
+      const a=i*.2*Math.PI;
+      head([.143*Math.sin(a),chef?.996:.91,.134*Math.cos(a)],chef?[.093,.085,.092]:[.068,.116,.075],c,sphere,[0,a,0]);
+    }
+    if(!chef)head([0,1.044,0],pumpkin?[.039,.102,.039]:[.067,.069,.067],pumpkin?'#69954b':white,pumpkin?fringe:sphere,[0,0,.24]);
+    ring(.855,chef?.18:.201,chef?white:pumpkin?'#bf521d':'#2b579d');
+  }else if(h==='tophat'||h==='cowboy'||h==='pirate'||h==='helmet'){
+    const color=h==='cowboy'?'#a96835':h==='helmet'?gold:ink;
+    head([0,.857,0],[.274,.027,.229],color,brim);
+    if(h==='tophat')head([0,.971,0],[.162,.232,.151],color,brim);
+    else head([0,.903,0],[.20,.13,.183],color);
+    if(h==='pirate'){
+      for(const side of [-1,1]){
+        head([0,.845,.182*side],[1,1,1],ink,pirateFront);
+        head([0,.948,.205*side],[.063,.063,.038],white,star);
+      }
+    }else if(h==='helmet'){
+      head([0,.93,.184],[.061,.061,.032],ink);
+      head([0,.93,.201],[.045,.045,.024],white,sphere,null,.12,.8);
+    }else ring(.894,h==='cowboy'?.193:.16,h==='cowboy'?'#5e341d':ruby);
+  }
+  if(wear.face){
+    const f=wear.face,shade=f==='sunglasses';
+    const color=readable(f==='heartglasses'?ruby:f==='starglasses'?gold:ink,body);
+    const r=f==='starglasses'?.105:.09,z=eyeZ+.06;
+    for(const side of [-1,1]){
+      head([side*eyeX,eyeY,z],[r,r,r],color,glasses[f]||glasses.glasses,null,.32);
+      if(shade)head([side*eyeX,eyeY,z],[.089,.087,.012],ink,sphere,null,.16);
+      head([0,0,0],[1,1,1],color,taperedTube([[side*(eyeX+r*.93),eyeY,z],
+        [side*.25,eyeY+.01,.161],[side*.238,eyeY+.005,.021]],.009,.76));
+    }
+    head([0,eyeY+.012,z],[eyeX-.066,.009,.009],color);
+  }
+  const neck=wear.neck;
+  if(!neck)return;
+  const color=readable(({bluescarf:'#57c4ff',medal:gold,pearls:white,bowtie:iris})[neck]||'#ff5d6c',body).getStyle();
+  if(/scarf/.test(neck)){knittedScarf(part,color);return;}
+  const chest=(p,s,shape,c=color,rot=null)=>part('detail','torso',p,s,{color:c,rough:.42,shape,rot});
+  if(neck==='pearls'){
+    for(let j=0;j<24;j++){
+      const a=j*Math.PI/12;
+      chest([.238*Math.sin(a),.46-.071*Math.cos(a),.226*Math.cos(a)],[.032,.032,.032],smallSphere);
+    }
+  }else{
+    chest([0,.463,0],[.235,.218,.226],band,neck==='medal'?ruby:color,[Math.PI/2,0,0]);
+    if(neck==='medal'){
+      chest([0,.39,.23],[.071,.071,.028],sphere);
+      chest([0,.39,.256],[.045,.045,.035],star,white);
+    }else{
+      for(const side of [-1,1])chest([side*.055,.466,.222],[.066,.047,.027],sphere);
+      chest([0,.466,.245],[.029,.031,.022],sphere,'#b087e9');
+    }
+  }
+}
+
+function knittedScarf(part,color){
+  const yarn={color:color||'#da233c',fuzz:.86},cream={color:'#fff1cc',fuzz:.75};
   function knit(pos,size,shape,rot,style=yarn){
     part('detail','torso',pos,size,{shape,rot,...style});
   }
-  knit([0,.446,0],[.222,.200,.199],scarfLoop,[Math.PI/2+.065,0,0]);
-  knit([0,.484,0],[.231,.204,.211],scarfLoop,[Math.PI/2-.024,.065,0],{...yarn,color:'#ff3542'});
-  knit([0,.502,0],[.236,.21,.056],scarfLoop,[Math.PI/2-.024,.065,0],cream);
+  knit([0,.446,0],[.222,.228,.199],scarfLoop,[Math.PI/2+.065,0,0]);
+  knit([0,.484,0],[.231,.229,.211],scarfLoop,[Math.PI/2-.024,.065,0],{...yarn,color:color?new THREE.Color(color).lerp(new THREE.Color('#ffffff'),.18):'#ff3542'});
+  knit([0,.502,0],[.236,.233,.056],scarfLoop,[Math.PI/2-.024,.065,0],cream);
   // The player usually sees the knot from behind during a walk.
   for(const [angle,length] of [[.57,.206],[-.18,.146]]){
     const end=(t,h,style)=>knit([.086+t*Math.sin(angle),.46-t*Math.cos(angle),-.209],
@@ -276,7 +436,8 @@ function winterScarf(part){
     end(length*.84,.011,{color:'#ffc854'});
     end(length,.029,cream);
   }
-  knit([.087,.457,-.209],[.074,.058,.054],sphere,null,{...yarn,color:'#bb233b'});
+  knit([.087,.457,-.209],[.074,.058,.054],sphere,null,{...yarn,color:color?new THREE.Color(color).multiplyScalar(.7):'#bb233b'});
+  if(color)return;
   const brass={color:'#ffb526',rough:.28,emit:.13};
   knit([0,.401,.230],[.041,.045,.038],sphere,null,brass);
   knit([0,.392,.230],[.046,.012,.042],sphere,null,{...brass,color:'#ffdf62'});
@@ -294,21 +455,21 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
   const FUR=palette.body,ACCENT=palette.accent,sp=pet.species;
   const skin=sp==='flarn'||sp==='zibbit',skinRough=sp==='zibbit'?.42:.66;
   const parts=[];
-  const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler();
+  const _q=new THREE.Quaternion(),_e=new THREE.Euler();
   function place(pos,size,rot){_e.set(rot?.[0]||0,rot?.[1]||0,rot?.[2]||0);return new THREE.Matrix4().compose(new THREE.Vector3(...pos),_q.setFromEuler(_e).clone(),new THREE.Vector3(...size));}
   // part(kind, bone, position, size, {shape, rot, color, rough, emit})
-  function part(kind,bone,pos,size,{shape=sphere,rot=null,color=null,rough=.95,emit=0,attachY=null,fuzz=null,tip=null}={}){
+  function part(kind,bone,pos,size,{shape=sphere,rot=null,color=null,rough=.95,emit=0,attachY=null,fuzz=null,tip=null,tabby=null}={}){
     const fur=kind==='fur';
-    parts.push({geo:shape,tip:tip&&new THREE.Color(tip),matrix:place(pos,size,rot),bone:boneIndex[bone],color:new THREE.Color(fur?(color||FUR):(color||ACCENT)),pattern:fur&&!color?pattern:null,rough:fur?(skin?skinRough:1):rough,emit,attachY,fuzz:fuzz??(fur&&!skin?1:0)});
+    parts.push({geo:shape,tabby,tip:tip&&new THREE.Color(tip),matrix:place(pos,size,rot),bone:boneIndex[bone],color:new THREE.Color(fur?(color||FUR):(color||ACCENT)),pattern:fur&&!color?pattern:null,rough:fur?(skin?skinRough:1):rough,emit,attachY,fuzz:fuzz??(fur&&!skin?1:0)});
   }
   const rig={species:sp,egg:!!pet.egg,hopper:sp==='snorbit'&&!pet.egg,floater:sp==='glimmr'&&!pet.egg,
     ears:false,tail:false,wings:false};
   const DARK='#33242b',WHITE='#fffdf3';
   if(pet.egg){
-    part('detail','body',[0,.30,0],[.24,.32,.24],{shape:roundSphere,rough:.7});
+    part('detail','body',[0,.30,0],[.24,.32,.24],{shape:eggShell,rough:.7});
     // Nest each spot against the shell, with the broad edge tangent to it.
     for(let i=0;i<11;i++){
-      const a=i*2.4,y=(i%3-1)*.135,r=.24*Math.sqrt(1-(y/.32)**2)-.003;
+      const a=i*2.4,y=(i%3-1)*.135,r=.24*(1-.12*y/.32)*Math.sqrt(1-(y/.32)**2)-.003;
       const size=i%2?.054:.038;
       const pitch=-Math.atan2(y/.32**2,r/.24**2);
       const rot=new THREE.Euler(pitch,a,0,'YXZ').reorder('XYZ').toArray();
@@ -320,17 +481,17 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
     // and paws are white (an orange-and-white or a black-and-white cat).
     rig.ears=rig.tail=true;rig.cat=true;
     const white={color:WHITE},eye=palette.eyes||'#8fc24c';
-    part('fur','torso',[0,.36,-.02],[.17,.16,.32],{shape:roundSphere});
+    part('fur','torso',[0,.36,-.02],[.17,.16,.32],{shape:cheekHead,tabby:'back'});
     part('fur','torso',[0,.38,.14],[.15,.15,.14],{shape:roundSphere});
     part('fur','torso',[0,.37,-.20],[.16,.15,.14],{shape:roundSphere});
     part('fur','torso',[0,.29,-.02],[.13,.10,.27],{shape:roundSphere,...white});
     part('fur','torso',[0,.37,.20],[.10,.10,.07],white);
-    part('fur','head',[0,.48,.30],[.135,.125,.13],{shape:roundSphere});
+    part('fur','head',[0,.48,.30],[.135,.125,.13],{shape:cheekHead,tabby:'head'});
     for(const side of [-1,1]){
       const L=side<0?'L':'R';
       part('fur','head',[side*.07,.44,.36],[.06,.05,.05]);
-      part('fur','ear'+L,[side*.075,.60,.27],[.045,.10,.035],{shape:cone,rot:[0,0,-side*.15]});
-      part('detail','ear'+L,[side*.075,.595,.285],[.022,.06,.01],{shape:cone,rot:[0,0,-side*.15],color:'#f0a8b0',rough:.8});
+      part('fur','ear'+L,[side*.075,.60,.27],[.060,.087,.047],{shape:kittenEar,rot:[0,0,-side*.15]});
+      part('detail','ear'+L,[side*.075,.595,.305],[.034,.059,.014],{shape:kittenEar,rot:[0,0,-side*.15],color:'#f0a8b0',rough:.8});
       part('detail','eyes',[side*.055,.505,.405],[.03,.034,.018],{color:eye,rough:.3});
       part('detail','eyes',[side*.055,.505,.42],[.011,.03,.008],{color:'#1a120e',rough:.25});
       part('detail','eyes',[side*.055+.012,.515,.424],[.008,.009,.005],{color:WHITE,rough:.2,emit:.55});
@@ -362,21 +523,28 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
     if(frog)for(const name of ['eyes','sleepEyes','happyEyes']){
       B[name].position.y+=eyeY-.70;B[name].userData.rest.copy(B[name].position);
     }
-    part('fur','torso',sprite?[.025,.305,0]:[0,.36,0],sprite?[.25,.315,.22]:rabbit?[.235,.30,.215]:frog?[.26,.28,.22]:[.26,.30,.22],{shape:sprite?wispBody:roundSphere});
-    part('detail','torso',[0,.35,.181],sprite?[.13,.18,.036]:[.155,.195,.04],{shape:roundSphere,rough:skin?skinRough:.98,fuzz:skin?0:.72});
+    part('fur','torso',sprite?[.025,.305,0]:[0,.36,0],sprite?[.25,.315,.22]:rabbit?[.235,.30,.215]:frog?[.26,.28,.22]:[.26,.30,.22],{shape:sprite?wispBody:torso});
+    part('detail','torso',[0,.35,.191],sprite?[.13,.18,.036]:[.155,.195,.045],{shape:roundSphere,rough:skin?skinRough:.98,fuzz:skin?0:.72});
     // A neck overlaps both volumes, rather than leaving a seam under the chin.
     part('fur','head',[0,.53,.012],[.18,.105,.16],{shape:roundSphere});
-    part('fur','head',[0,frog?.646:.66,.025],frog?[.27,.192,.225]:rabbit?[.245,.225,.22]:[.255,.225,.22],{shape:roundSphere});
+    part('fur','head',[0,frog?.646:.66,.025],frog?[.27,.192,.225]:rabbit?[.245,.225,.22]:[.255,.225,.22],{shape:cheekHead,tabby:sp==='puddlepop'?'head':null});
     const pawTip=new THREE.Color(FUR).lerp(new THREE.Color(ACCENT),.67);
     const iris=frog?'#f7a234':sp==='flarn'?'#9bcf42':sp==='puddlepop'?'#52d295':sprite?'#a084ed':'#bc6a39';
     for(const side of [-1,1]){
       const L=side<0?'L':'R';
       if(!sprite){
-        part('fur','leg'+L,[side*.16,.09,.07],[rabbit?.112:.105,.10,rabbit?.17:.15],{shape:roundSphere});
+        part('fur','leg'+L,[side*.16,.09,.07],[rabbit?.112:.105,.10,rabbit?.17:.15],{shape:paw,tip:pawTip});
         // Blend the shoulder into the trunk as the hand swings, keeping the
         // upper fur attached instead of a separate floating oval.
-        part('fur','arm'+L,[side*.255,.35,.015],[.075,.16,.085],{tip:pawTip,attachY:[.40,.505]});
-        if(!frog)for(let toe=0;toe<2;toe++)part('detail','leg'+L,[side*.16+(toe-.5)*.046,.072,.197],[.004,.018,.023],{shape:smallSphere,color:ACCENT,rough:.97,fuzz:skin?0:.5});
+        if(!pet.winged&&!pet.sliding)part('fur','arm'+L,[side*.255,.35,.015],[.075,.16,.085],{tip:pawTip,attachY:[.40,.505]});
+        if(!frog)for(let toe=-1;toe<=1;toe++){
+          const x=side*.16+toe*.054;
+          part('fur','leg'+L,[x,.064,(rabbit?.214:.194)-.014*Math.abs(toe)],[.041,.047,.046],
+            {shape:smallSphere,tip:pawTip});
+          if(sp==='flarn')part('detail','leg'+L,[x,.055,.234-.013*Math.abs(toe)],[.019,.055,.021],
+            {shape:cone,rot:[1.73,0,0],rough:.46});
+        }
+        if(sp==='blorb'||rabbit)part('fur','arm'+L,[side*.252,.246,.036],[.075,.072,.088],{tip:pawTip});
       }else part('fur','arm'+L,[side*.255,.39,.01],[.075,.11,.065],{tip:pawTip});
       // Eye whites, irises and wet corneal highlights keep their own smooth
       // finish, even when the surrounding coat has a rough velvet surface.
@@ -403,21 +571,28 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
     }
     if(rabbit){rig.ears=true;for(const side of [-1,1]){
       const E='ear'+(side<0?'L':'R');
-      part('fur',E,[side*.14,1.02,0],[.085,.32,.07],{shape:roundSphere,rot:[0,0,-side*.2]});
-      part('detail',E,[side*.15,1.03,.052],[.043,.24,.021],{shape:roundSphere,rot:[0,0,-side*.2],rough:.98,fuzz:.65});
+      part('fur',E,[side*.14,1.02,0],[.085,.32,.07],{shape:rabbitEar,rot:[0,0,-side*.2]});
+      part('detail',E,[side*.144,1.03,.053],[.055,.25,.021],{shape:rabbitEar,rot:[0,0,-side*.2],rough:.98,fuzz:.65});
     }}
     if(sp==='puddlepop'){
       rig.ears=true;
       for(const side of [-1,1]){const E='ear'+(side<0?'L':'R');
-        part('fur',E,[side*.19,.89,0],[.10,.23,.075],{shape:cone,rot:[0,0,-side*.23]});
-        part('detail',E,[side*.19,.89,.045],[.055,.14,.018],{shape:cone,rot:[0,0,-side*.23],rough:.98,fuzz:.55});
-        for(let i=0;i<2;i++)part('detail','head',[side*.147,.567+(i-.5)*.018,.228],[.050,.003,.003],{rot:[0,-side*.1,side*(i-.5)*.15],color:ACCENT,rough:1});
+        part('fur',E,[side*.18,.867,0],[.101,.136,.087],{shape:kittenEar,rot:[0,0,-side*.34]});
+        part('detail',E,[side*.191,.884,.055],[.060,.092,.022],{shape:kittenEar,rot:[0,0,-side*.34],rough:.98,fuzz:.55});
+      }
+    }
+    if(sp==='puddlepop'||rabbit){
+      for(const side of [-1,1])for(let i=-1;i<=1;i++){
+        part('detail','head',[0,0,0],[1,1,1],{shape:taperedTube([[side*.065,.581+i*.009,.242],
+          [side*.154,.585+i*.020,.224],[side*.252,.573+i*.042,.193]],.004,.18),color:WHITE});
+        part('detail','head',[side*(.065-Math.abs(i)*.01),.581+i*.014,.25],[.005,.005,.005],
+          {shape:smallSphere,color:'#ac7372'});
       }
     }
     if(sp==='flarn'){
       rig.ears=true;
       for(const side of [-1,1])part('detail','ear'+(side<0?'L':'R'),[0,0,0],[1,1,1],
-        {shape:taperedTube([[side*.16,.795,-.012],[side*.18,.89,-.025],[side*.215,1.014,-.025]],.055,.08),rough:.48});
+        {shape:taperedTube([[side*.16,.795,-.012],[side*.201,.89,-.035],[side*.198,.975,-.045],[side*.161,1.014,-.038]],.057,.06),rough:.48});
       // Small overlapping scales along the crown and back identify a dragon
       // without covering its skin in the fur shader used by the mammals.
       for(const [y,z,tilt] of [[.87,-.07,-.52],[.795,-.155,-1],[.685,-.187,-1.4],[.57,-.166,-1.7]])
@@ -427,6 +602,7 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
       rig.ears=true;
       for(const side of [-1,1]){const E='ear'+(side<0?'L':'R');
         part('fur',E,[0,0,0],[1,1,1],{shape:taperedTube([[side*.14,.80,0],[side*.15,.93,0],[side*.23,1.015,0],[side*.17,1.091,0]],.019,.70)});
+        part('fur',E,[0,0,0],[1,1,1],{shape:taperedTube([[side*.15,.93,0],[side*.112,1,.012],[side*.103,1.045,.014]],.017,.42)});
         part('detail',E,[side*.15,.945,.008],[side*.253,.15,.06],{shape:leaf,rot:[0,0,side*.45],color:new THREE.Color(FUR).lerp(new THREE.Color(ACCENT),.25).getStyle(),rough:.82});
         part('detail',E,[0,0,0],[1,1,1],{shape:taperedTube([[side*.16,.95,.016],[side*.27,1.010,.016],[side*.375,1.060,.016]],.004,.50),color:ACCENT,rough:.95});
       }
@@ -439,9 +615,22 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
       rig.wings=true;
       for(const side of [-1,1]){const W='wing'+(side<0?'L':'R');
         part('detail',W,[side*.2,.50,-.13],[side,1,1],{shape:sprite?spriteWing:dragonWing,rough:sprite?.74:.64,emit:sprite?.06:0});
-        const ribColor=new THREE.Color(ACCENT).multiplyScalar(.72).getStyle();
-        for(const end of (sprite?[[.55,.59],[.46,.36]]:[[.59,.66],[.49,.435],[.34,.38]]))
-          part('detail',W,[0,0,0],[1,1,1],{shape:taperedTube([[side*.21,.50,-.112],[side*((.21+end[0])/2),(.50+end[1])/2+.016,-.11],[side*end[0],end[1],-.112]],.007,.6),color:ribColor,rough:.8});
+        // The player sees the wing backs during the walk. Model the leading
+        // edge and ribs all the way through the membrane on both faces.
+        const ribColor=new THREE.Color(ACCENT).lerp(new THREE.Color(FUR),.66).multiplyScalar(.73);
+        const ribs=sprite?[[.55,.59],[.46,.36]]:[[.59,.66],[.49,.435],[.34,.38]];
+        for(const [i,[x,y]] of ribs.entries()){
+          part('detail',W,[0,0,0],[1,1,1],{shape:taperedTube([[side*.21,.50,-.13],
+            [side*((.21+x)/2),(.50+y)/2+(i?.021:.073),-.13],[side*x,y,-.13]],i?.023:.026,.89),
+            color:ribColor,rough:.69});
+        }
+        if(sprite){
+          for(const [x,y,r] of [[.485,.534,.036],[.418,.521,.021],[.427,.426,.029]]){
+            part('detail',W,[side*x,y,-.13],[r,r*.84,.023],{shape:smallSphere,color:FUR,emit:.16});
+          }
+          part('detail',W,[side*.211,.475,-.163],[side*.273,.177,.10],
+            {shape:leaf,rot:[0,0,-side*.51],color:ribColor,emit:.1});
+        }
       }
     }
     if(frog){
@@ -449,11 +638,20 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
       for(const side of [-1,1]){const E='ear'+(side<0?'L':'R');
         part('fur',E,[side*.145,.861,.04],[.105,.089,.095],{shape:roundSphere});
         part('fur','head',[side*.145,.807,.132],[.097,.091,.078]);
-        part('detail','leg'+(side<0?'L':'R'),[side*.25,.063,.15],[.17,.10,.17],{shape:webFoot,color:FUR,rough:.45});
+        const foot='leg'+(side<0?'L':'R');
+        part('detail',foot,[side*.25,.063,.15],[.17,.10,.17],{shape:webFoot,color:FUR,rough:.45});
+        for(const [x,z] of [[.105,.238],[.204,.3],[.307,.3],[.397,.256]]){
+          part('detail',foot,[side*x,.063,z],[.031,.026,.032],{color:pawTip,rough:.39,shape:smallSphere});
+        }
+        for(const [x,y,z,r] of [[.076,.71,-.187,.032],[.138,.684,-.166,.025],[.114,.633,-.18,.022]]){
+          part('detail','head',[side*x,y,z],[r,r,.018],{shape:smallSphere,rot:[.18,-side*.48],color:pawTip,rough:.45});
+        }
       }
       part('detail','head',[0,.864,.105],[.061,.061,.062],{shape:star,color:'#ffd94e',rough:.46,emit:.15});
     }
     if(sp==='blorb'){
+      for(let j=0;j<3;j++)part('fur','head',[0,0,0],[1,1,1],{shape:taperedTube([
+        [-.042+j*.039,.844,.02],[.005+j*.036,.9-j*.014,.038],[.092+j*.027,.94-j*.026,.064]],.05,.04)});
       rig.ears=true;
       for(const side of [-1,1]){const E='ear'+(side<0?'L':'R');
         part('fur',E,[side*.19,.83,-.01],[.10,.12,.085],{shape:roundSphere});
@@ -472,23 +670,10 @@ export function creature(pet,palette={body:'#57c4ff',accent:'#dcf3ff'},extras=[]
       for(const points of [[[0,.85,0],[.02,.99,0],[.065,1.079,0]],[[.02,.86,.012],[.13,.95,.005],[.15,.995,0]]])
         part('detail','head',[0,0,0],[1,1,1],{shape:taperedTube(points,.027,.28),rough:.98,fuzz:.6,emit:.06});
     }
-    const wear=pet.wear||{},body=palette.body;
-    if(wear.head){
-      const h=wear.head,hat=readable(/crown|princess|halo|helmet/.test(h)?'#ffd863':/chef/.test(h)?'#fffdf3':/santa|bow/.test(h)?'#ef627b':'#996bdd',body).getStyle();
-      const o={color:hat,rough:.55};
-      if(h==='halo')part('detail','head',[0,1.01,0],[.23,.23,.23],{shape:new THREE.TorusGeometry(1,.11,8,24),rot:[Math.PI/2,0,0],...o});
-      else if(h==='bow'){for(const side of [-1,1])part('detail','head',[side*.1,.9,.04],[.12,.075,.05],o);}
-      else if(h==='bunnyears'){for(const side of [-1,1])part('detail','head',[side*.11,1.02,0],[.065,.23,.06],o);}
-      else if(/crown|princess/.test(h)){part('detail','head',[0,.86,0],[.23,.045,.20],o);for(let i=0;i<5;i++)part('detail','head',[(i-2)*.08,.96,.08],[.04,.16,.04],{shape:cone,...o});}
-      else {part('detail','head',[0,.87,0],[.27,.045,.23],o);part('detail','head',[0,1,0],[.18,.23,.16],{shape:/party|wizard|santa/.test(h)?cone:sphere,...o});}
-    }
-    if(wear.face){const color=readable(wear.face==='heartglasses'?'#ff5d8f':wear.face==='starglasses'?'#ffd166':'#242035',body).getStyle();
-      for(const side of [-1,1]){part('detail','head',[side*eyeX,eyeY,eyeZ+.040],[.088,.088,.088],{shape:new THREE.TorusGeometry(1,.136,8,20),color,rough:.4});if(wear.face==='sunglasses')part('detail','head',[side*eyeX,eyeY,eyeZ+.045],[.075,.073,.012],{color,rough:.2});}}
-    // A borrowed scarf only. Uniforms, petpets, and real wardrobe choices
-    // take priority. It never enters the player's inventory or save.
-    if(christmasWeek&&!wear.neck&&!extras.length)winterScarf(part);
-    if(wear.neck){const color=readable(wear.neck==='bluescarf'?'#57c4ff':wear.neck==='medal'?'#ffd166':wear.neck==='pearls'?'#fff6f0':wear.neck==='bowtie'?'#8a5cff':'#ff5d6c',body).getStyle();
-      part('detail','torso',[0,.49,.05],[.265,.035,.20],{color,rough:.8});if(wear.neck==='medal')part('detail','torso',[0,.4,.23],[.07,.07,.015],{color,rough:.3});else if(wear.neck==='bowtie')for(const side of [-1,1])part('detail','torso',[side*.055,.49,.23],[.065,.04,.025],{color,rough:.8});}
+    const wear=pet.wear||{};
+    dressPet(part,wear,FUR,eyeX,eyeY,eyeZ);
+    // A seasonal scarf never overrides a saved accessory or studio uniform.
+    if(christmasWeek&&!wear.neck&&!extras.length)knittedScarf(part);
   }
   for(const x of extras)part(x.kind||'detail',x.bone||'head',x.pos,x.size,
     {shape:x.shape||sphere,rot:x.rot,color:x.color,rough:x.rough??.9});
@@ -706,6 +891,11 @@ export function petpet(id){
   const extras=[];
   const add=(bone,pos,size,color,shape=sphere,rot=null,kind='detail')=>extras.push({bone,pos,size,color,shape,rot,kind});
   if(id==='duckling'){
+    add('head',[0,.554,.288],[.119,.039,.114],'#b35630',sphere);
+    for(const s of [-1,1]){
+      add('head',[s*.048,.634,.348],[.010,.007,.016],'#974a30',smallSphere);
+      add('head',[s*.033,.871,.003],[.045,.089,.036],palette[0],sphere,[.3,0,-.48],'fur');
+    }
     add('head',[0,.59,.30],[.13,.055,.11],'#ef8b3f',roundSphere);
     for(const s of [-1,1]){add('wing'+(s<0?'L':'R'),[s*.27,.41,-.01],[.14,.065,.12],palette[0],roundSphere,[0,0,s*.3],'fur');
       add('leg'+(s<0?'L':'R'),[s*.16,.015,.16],[.11,.03,.15],'#ec8a37',roundSphere);}
@@ -714,24 +904,40 @@ export function petpet(id){
     // A continuous low sole is the contact surface; the borrowed Craepet
     // limbs below are hidden so the shell reads as a gliding snail.
     add('body',[0,.105,.01],[.29,.095,.35],palette[0],roundSphere,null,'fur');
-    add('body',[.13,.45,-.15],[.32,.30,.28],'#e6ba7b',roundSphere);
-    // The spiral sits on the visible front quarter of the shell, and the
-    // shell projects well beyond the little head when seen from the side.
-    add('body',[.13,.46,.09],[.17,.17,.012],'#98664f',new THREE.TorusGeometry(1,.15,6,22));
-    add('body',[.13,.46,.105],[.08,.08,.012],'#fff0cb',new THREE.TorusGeometry(1,.18,6,18));
-    for(const s of [-1,1]){add('head',[s*.11,.93,.09],[.018,.20,.018],palette[0],sphere,null,'fur');
-      add('head',[s*.11,.98,.09],[.045,.045,.045],'#fff7e6');}
+    add('body',[0,.415,-.205],[.315,.328,.31],'#e6ba7b',roundSphere);
+    // Inset the coil into the shell along the surface normal.
+    const coil=[];
+    for(let j=0;j<=32;j++){
+      const a=j*.37,r=.015+j*.008;
+      coil.push([Math.sin(a)*r,.415+Math.cos(a)*r,-.205-.31*Math.sqrt(1-(r/.32)**2)]);
+    }
+    add('body',[0,0,0],[1,1,1],'#98664f',taperedTube(coil,.012,2));
+    for(const s of [-1,1]){
+      add('head',[s*.11,.932,.09],[.018,.129,.018],palette[0],sphere,null,'fur');
+      add('head',[s*.11,1.05,.09],[.045,.045,.045],'#fff7e6');
+    }
   }else if(id==='hedge'){
-    for(let i=0;i<22;i++){const a=i*2.399,y=.42+(i%4)*.075;
-      add('body',[Math.cos(a)*.23,y,Math.sin(a)*.12-.12],[.055,.18,.055],'#70513e',cone,[Math.sin(a)*.7,0,-Math.cos(a)*.7]);}
+    for(let i=0;i<40;i++){
+      const a=i*2.399,y=.26+(i%7)*.08;
+      add('body',[Math.cos(a)*.19,y,-.078-Math.abs(Math.sin(a))*.119],
+        [.065,.21,.065],i%3?'#70513e':'#ac7556',cone,[-.79,0,-Math.cos(a)*.84]);
+    }
     add('head',[0,.57,.26],[.075,.045,.10],'#3b2d29',roundSphere);
   }else if(id==='moth'){
     for(const s of [-1,1]){add('wing'+(s<0?'L':'R'),[s*.40,.55,-.09],[.23,.21,.025],'#eee0ff',roundSphere,[0,0,s*.25]);
       add('wing'+(s<0?'L':'R'),[s*.35,.37,-.10],[.15,.12,.025],'#aa83d6',roundSphere,[0,0,-s*.25]);
-      add('head',[s*.12,.96,0],[.014,.18,.014],'#785c91',sphere,null,'fur');}
+      const wing='wing'+(s<0?'L':'R');
+      add(wing,[s*.47,.596,-.09],[.096,.089,.035],'#a775c7',sphere);
+      add(wing,[s*.47,.596,-.09],[.053,.051,.039],'#ffdb95',sphere);
+      add('head',[0,0,0],[1,1,1],'#785c91',taperedTube([[s*.08,.82,0],[s*.11,.98,0],[s*.19,1.05,0]],.018,.68));
+      add('head',[s*.19,1.05,0],[.03,.03,.03],'#fff3ca',sphere);
+    }
   }else if(id==='starling'){
     add('head',[0,.59,.29],[.075,.045,.10],'#d88935',cone,[Math.PI/2,0,0]);
-    for(const s of [-1,1])add('wing'+(s<0?'L':'R'),[s*.38,.52,-.11],[.20,.10,.04],'#edb83f',roundSphere,[0,0,s*.3]);
+    for(const s of [-1,1])for(let j=0;j<3;j++){
+      add('wing'+(s<0?'L':'R'),[s*(.39-j*.028),.554-j*.057,-.11],[.208-j*.023,.052,.040],
+        ['#dc8838','#edb83f','#ffdf8a'][j],roundSphere,[0,0,s*(.4-j*.19)]);
+    }
     add('tail',[0,.34,-.31],[.11,.035,.20],'#d88935',roundSphere);
   }else if(id==='wisp'){
     for(let i=0;i<5;i++){const a=i*Math.PI*2/5;add('head',[Math.cos(a)*.17,.88,Math.sin(a)*.13],[.04,.08,.04],'#f9ffff',roundSphere,null,'fur');}
@@ -740,9 +946,10 @@ export function petpet(id){
       add('head',[s*.15,.99,0],[.075,.075,.06],palette[1],roundSphere);
       add('leg'+(s<0?'L':'R'),[s*.23,.015,.13],[.14,.025,.12],palette[0],roundSphere);}
   }
-  const root=creature({species},{body:palette[0],accent:palette[1]},extras);root.scale.setScalar(.35);
+  const winged=['duckling','moth','starling'].includes(id);
+  const root=creature({species,winged,sliding:id==='snail'},{body:palette[0],accent:palette[1]},extras);root.scale.setScalar(.35);
   const rig=root.userData.rig;rig.petpetId=id;
-  if(id==='duckling'||id==='moth'||id==='starling')rig.wings=true;
+  if(winged)rig.wings=true;
   if(id==='duckling')rig.bones.head.scale.set(.85,.85,.85);
   if(id==='snail'){
     rig.bones.head.scale.set(.68,.60,.75);

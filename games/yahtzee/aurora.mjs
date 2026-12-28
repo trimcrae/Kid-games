@@ -78,7 +78,7 @@ function warmLobby(){
     if(state||tray||document.hidden)return;
     prepareRoom(roomId);
     // Fetch and parse the renderer without starting a WebGL context.
-    import("./aurora-tray.mjs?v=20261213-glass1").catch(()=>{});
+    import("./aurora-tray.mjs?v=polish2").catch(()=>{});
   },180);
 }
 let skinId=skinForRoom(roomId).id;
@@ -243,7 +243,7 @@ function loadTray(){
   // Prefer a brief neutral loading state to showing the legacy tray and
   // replacing it on every cold reload. Slow or offline loads still fail open.
   startupTimer=setTimeout(flatMode,9000);
-  import("./aurora-tray.mjs?v=20261213-glass1").then(({makeTray})=>{
+  import("./aurora-tray.mjs?v=polish2").then(({makeTray})=>{
     if(stageReady)return;
     mountTray=()=>{
       mountTray=null;
