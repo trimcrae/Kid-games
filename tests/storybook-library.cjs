@@ -46,6 +46,14 @@ for (const story of STORIES) {
     const hash = crypto.createHash('sha1').update(spoken(raw)).digest('hex').slice(0,12);
     if (!entry || entry.text !== hash || !fs.existsSync(path.join(root, 'audio', name+'.mp3'))) missing.push(name);
     else { assert.ok(entry.voice.length > 0); assert.ok(fs.statSync(path.join(root,'audio',name+'.mp3')).size > 1000); }
+    if (entry?.wordMs) {
+      const words = raw.split(/\s+/).filter(w => /[0-9a-zÀ-ɏ]/i.test(w));
+      assert.equal(entry.wordMs.length, words.length, 'One start per tappable word: ' + name);
+      const end = entry.voice.at(-1).at(-1)[1] * 1000;
+      assert.equal(entry.wordMs[0], 0);
+      assert.ok(entry.wordMs.every((ms, i, times) =>
+        Number.isInteger(ms) && (!i || ms > times[i - 1]) && ms < end), 'Word order and bounds: ' + name);
+    }
     clips++;
   }
 }

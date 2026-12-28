@@ -8,8 +8,9 @@ use browser speech when a clip is unavailable.
 The reader loads `manifest.js` before `storybook.js`. Keys follow the forms
 `<storyId>-<pageIndex>` and `<storyId>-q<questionIndex>`, counting from zero.
 Each entry identifies the spoken text and includes measured speech intervals
-for word highlighting. New recordings also include a source and an MP3 digest
-so a cached reading changes when the performance changes.
+for word highlighting. Aligned pages store the start of each tappable word
+in milliseconds in `wordMs`. New recordings also include a source and an
+MP3 digest so a cached reading changes when the performance changes.
 
 Use the [story audio tools](../../../tools/README.md#storybook-and-adventure)
 to prepare scripts, import reviewed readings and run the checks. The GitHub
