@@ -4,7 +4,48 @@
    of that path is a valid 8-adjacent, non-repeating word path, and
    the words partition all cells. So the tiling is always valid. */
 
-function build(width, words) {
+// Keep each answer beside its hint. The first entry names the theme.
+function hunt(name, emoji, tier, width, clue, defs) {
+  const words = Object.keys(defs).map((word, i) => ({ word, spangram: i === 0 }));
+  return { name, emoji, tier, width, clue, words, defs, vary: true };
+}
+
+// A "backbite" joins one end of the snake to a neighboring cell along
+// its body, reversing the intervening section. Every cell stays in play.
+// Use a repeatable sequence so regeneration never moves a saved answer.
+function varyPath(order, width, height, theme, tier) {
+  let seed = 1;
+  for (const ch of theme) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+  function pick(n) {
+    seed = (seed * 16807) % 2147483647;
+    return seed % n;
+  }
+  if (pick(2)) order.reverse();
+  if (pick(2)) for (const cell of order) cell[1] = width - 1 - cell[1];
+
+  // Keep easy hunts in clear rows. Add bends for medium and tricky hunts.
+  const turns = [0, 0, 6, 32][tier];
+  for (let i = 0; i < turns; i++) {
+    const [r, c] = order[order.length - 1];
+    const neighbors = [];
+    for (let j = 0; j < order.length - 2; j++) {
+      const [y, x] = order[j];
+      if (Math.abs(r - y) + Math.abs(c - x) === 1) neighbors.push(j);
+    }
+    if (!neighbors.length) break;
+    const start = neighbors[pick(neighbors.length)] + 1;
+    const next = order.slice(0, start).concat(order.slice(start).reverse());
+    if (pick(2)) next.reverse();
+
+    // The golden word must still reach two opposite edges.
+    const span = next.slice(0, theme.length);
+    const across = span.some(p => p[1] === 0) && span.some(p => p[1] === width - 1);
+    const down = span.some(p => p[0] === 0) && span.some(p => p[0] === height - 1);
+    if (across || down) order.splice(0, order.length, ...next);
+  }
+}
+
+function build(width, words, variation) {
   const letters = words.map(w => w.word.toUpperCase()).join("");
   const total = letters.length;
   if (!width) {
@@ -21,6 +62,8 @@ function build(width, words) {
     if (r % 2 === 0) for (let c = 0; c < width; c++) order.push([r, c]);
     else for (let c = width - 1; c >= 0; c--) order.push([r, c]);
   }
+
+  if (variation) varyPath(order, width, height, words[0].word, variation);
 
   // grid
   const grid = Array.from({ length: height }, () => new Array(width).fill(""));
@@ -524,6 +567,513 @@ const PUZZLES = [
       OLYMPUS: "Greece's highest mountain, where the twelve great gods were said to live.",
     },
   },
+
+  // Easy — familiar places, short words and everyday actions.
+  hunt("Out on the Sand", "🏖️", 1, 5, "Waves tickle your toes here.", {
+    BEACH: "The strip of sand or stones where land meets water.",
+    CRAB: "A sea animal with two claws that often walks sideways.",
+    SAND: "Tiny grains of rock or shell that slip between your toes.",
+    WAVE: "A moving ridge of water. The wind can make one.",
+    SHELL: "A hard home that a snail grows as it gets bigger.",
+    SUN: "Our nearest star. Its light warms the shore.",
+  }),
+  hunt("Snuggle Up", "🛏️", 1, 5, "Brush your teeth and tuck yourself in.", {
+    NIGHT: "The dark part of the day when your side of Earth faces away from the Sun.",
+    BED: "The place where you stretch out to sleep.",
+    LAMP: "A light you can switch on to read.",
+    MOON: "Earth’s rocky neighbor. It shines by reflecting sunlight.",
+    DREAM: "A story your mind makes up while you sleep.",
+    BEAR: "A cuddly stuffed toy named after a big furry animal.",
+  }),
+  hunt("Tiny Visitors", "🐸", 1, 5, "Who lives by this little pool?", {
+    PONDS: "Small bodies of still water, often home to frogs.",
+    FROG: "An animal that starts life as a tadpole.",
+    FISH: "It uses gills to take oxygen from water.",
+    NEWT: "A small salamander with a long tail.",
+    REED: "A tall plant with a narrow stem that grows in wet places.",
+    DUCK: "A bird with webbed feet that work like paddles.",
+  }),
+  hunt("Juicy Bites", "🍎", 1, 5, "A juicy snack with seeds inside.", {
+    FRUIT: "The part of a plant that grows from a flower and can hold seeds.",
+    PEAR: "A sweet green or yellow snack with a narrow top and round bottom.",
+    PLUM: "A soft round snack with one hard pit in the middle.",
+    APPLE: "A crunchy snack with a core. Cut it across to see a star!",
+    LIME: "A small green cousin of the lemon.",
+    FIG: "A soft, sweet snack with lots of tiny crunchy seeds.",
+  }),
+  hunt("Ready to Roll", "🚌", 1, 6, "Look down the road. What rolls past?", {
+    WHEELS: "Round parts that turn to help a vehicle move.",
+    BUS: "A big vehicle with room for a whole class.",
+    CAR: "A vehicle with four tires that can take the family on a trip.",
+    BIKE: "A ride with two tires and pedals you push with your feet.",
+    VAN: "A roomy vehicle that can carry many people or boxes.",
+    TRUCK: "A vehicle built to haul heavy loads.",
+  }),
+  hunt("Lunch on the Lawn", "🧺", 1, 5, "Spread a blanket and eat outside.", {
+    PICNIC: "A meal you pack up to enjoy outdoors.",
+    JUICE: "A drink you can squeeze out of an orange.",
+    ROLL: "A small round loaf of bread.",
+    CUP: "A small open container to drink from.",
+    FORK: "A tool with little points called tines for picking up food.",
+    NUT: "A snack with a hard shell, like a walnut.",
+  }),
+  hunt("Get Dressed", "🧦", 1, 5, "Pick an outfit from your closet.", {
+    CLOTHES: "Things we wear to stay warm, cool or dry.",
+    HAT: "Wear one on your head to shade your eyes.",
+    SOCK: "A soft cover for one foot that fits inside a shoe.",
+    SHIRT: "A top with a hole for your head and one for each arm.",
+    BELT: "A band you buckle around your waist.",
+    SHOE: "It has a sole on the bottom and protects your foot.",
+    TIE: "A strip of cloth that knots around your collar.",
+  }),
+  hunt("After School", "🛝", 1, 5, "Climb aboard at the playground.", {
+    PARKS: "Outdoor places where people can play or walk.",
+    SWING: "A hanging seat that moves back and forth.",
+    SLIDE: "A smooth slope you can ride down.",
+    BENCH: "A long seat with room for a friend.",
+    GRASS: "A green plant with thin leaves called blades.",
+  }),
+  hunt("Splash Time", "🫧", 1, 5, "Scrub away the mud and rinse off the bubbles.", {
+    BATHS: "Times when you get clean by sitting in water.",
+    SOAP: "It helps water wash away oil and dirt.",
+    TUB: "A big bowl you can sit in to wash.",
+    FOAM: "A crowd of tiny bubbles packed together.",
+    DUCK: "A yellow rubber bird that floats.",
+    TOWEL: "A cloth that soaks up water to dry your skin.",
+  }),
+  hunt("To the Rescue", "🚒", 1, 5, "Hear the siren? Help is on the way!", {
+    RESCUE: "To bring someone out of danger.",
+    HOSE: "A bendy tube that sprays water.",
+    LADDER: "Two long sides with steps called rungs between them.",
+    FIRE: "Flames that give off heat and light.",
+    ALARM: "A loud signal that warns you of danger.",
+  }),
+  hunt("Feathered Friends", "🐦", 1, 5, "Who lives up in the branches?", {
+    BIRDS: "Animals with feathers that hatch from eggs.",
+    WING: "One of the parts a flying animal flaps to lift itself.",
+    BEAK: "The hard mouth a robin uses to grab a worm.",
+    NEST: "A safe spot built to hold eggs and chicks.",
+    TAIL: "The feathers at the back that help with steering.",
+    EGGS: "Oval cases in which baby chicks grow.",
+  }),
+  hunt("Show a Feeling", "😊", 1, 4, "What might a smile or a frown tell you?", {
+    MOODS: "Ways you feel that can last for a while.",
+    GLAD: "Happy that something good happened.",
+    SAD: "Unhappy, like when you miss a friend.",
+    MAD: "Angry, like when someone breaks your toy.",
+    CALM: "Quiet and peaceful inside.",
+    PROUD: "Pleased about something you worked hard to do.",
+  }),
+  hunt("Mix It Up", "🧁", 1, 5, "Stir the batter and watch it rise.", {
+    BAKING: "Cooking food with dry heat in an oven.",
+    FLOUR: "A soft powder made by grinding grains such as wheat.",
+    BOWL: "A deep round dish for mixing things.",
+    PAN: "The dish that gives a cake its shape.",
+    OVEN: "The hot space where a cake cooks.",
+    MIX: "To stir things together.",
+  }),
+  hunt("Whiskers and Wags", "🐾", 1, 4, "Animals that need our care at home.", {
+    PETS: "Animals people keep as companions.",
+    DOG: "A furry friend that barks.",
+    CAT: "A furry friend with whiskers that can purr.",
+    FISH: "A pet that lives in a tank of water.",
+    BIRD: "A pet with a beak and feathers.",
+    RABBIT: "A hopping pet with long ears.",
+  }),
+  hunt("Make a Picture", "🎨", 1, 5, "Dip, dab and let the paper dry.", {
+    PAINT: "A colored liquid you can spread to make a picture.",
+    BRUSH: "A handle with hairs at the end for making strokes.",
+    DOT: "A little round mark.",
+    LINE: "A mark that travels from one point to another.",
+    RED: "The color of a ripe strawberry.",
+    PAPER: "A thin sheet made from pressed fibers.",
+  }),
+  hunt("Step by Step", "🦘", 1, 5, "How many ways can your feet move?", {
+    MOVES: "Different actions you can do with your body.",
+    HOP: "Jump up and land on the same foot.",
+    RUN: "Move so fast that both feet leave the ground between steps.",
+    SKIP: "Take a step and a hop, then switch feet.",
+    WALK: "Move one foot at a time, keeping at least one on the ground.",
+    BOUNCE: "Spring up and down, as on a trampoline.",
+  }),
+  hunt("Ready to Play", "🧸", 1, 4, "Bits and pieces from the playroom.", {
+    TOYS: "Things made for children to play with.",
+    TOP: "Spin this on its point and see how long it stays up.",
+    BALL: "A round thing you can throw or catch.",
+    DOLL: "A toy made to look like a person.",
+    BLOCK: "Stack one on another to build a tower.",
+    KITE: "A toy the wind lifts while you hold its string.",
+  }),
+  hunt("Watch It Grow", "🌱", 1, 5, "Dig a little hole for a plant.", {
+    GARDEN: "A patch of ground where you grow plants.",
+    SEED: "A tiny package with a baby plant inside.",
+    DIRT: "Loose earth you can dig with a shovel.",
+    LEAF: "A flat plant part that catches sunlight to make food.",
+    WORM: "A long animal with no legs that digs little tunnels.",
+    BUD: "A baby leaf or flower that has not opened yet.",
+  }),
+  hunt("Find My Face", "👃", 1, 5, "Look in a mirror and point to these parts.", {
+    FACES: "The fronts of our heads, where our smiles show.",
+    EYES: "You blink these to keep them moist.",
+    NOSE: "Sniff with this to smell a flower.",
+    CHIN: "The bottom of your face, below your mouth.",
+    LIPS: "Press these together to say an M sound.",
+    BROW: "The ridge just above your eye.",
+  }),
+  hunt("All Aboard", "🚂", 1, 5, "Listen for the clack of wheels on rails.", {
+    TRAIN: "A line of linked cars traveling on tracks.",
+    TRACK: "Two rails that guide the wheels.",
+    TICKET: "A pass that says you can ride.",
+    SEAT: "The place you sit during the trip.",
+    DOORS: "These open to let passengers on and off.",
+  }),
+
+  // Medium — make things, play sports and explore the world.
+  hunt("Under the Stars", "⛺", 2, 5, "Pack for a night in the woods.", {
+    CAMPING: "Sleeping away from home in the outdoors.",
+    TENT: "A cloth shelter held up by poles.",
+    TRAIL: "A path marked out for walkers.",
+    COMPASS: "A tool whose magnetic needle helps you find north.",
+    LANTERN: "A light in a case you can carry or hang.",
+    STOVE: "A portable cooker for warming up a meal.",
+  }),
+  hunt("Count the Legs", "🐞", 2, 5, "A spider has two legs too many for this club.", {
+    INSECTS: "Animals with six legs and three main body parts as adults.",
+    ANT: "A tiny worker that can leave a scent trail to food.",
+    BEETLE: "Its hard front wings protect the flying wings underneath.",
+    MOTH: "A cousin of the butterfly that often flies at night.",
+    CRICKET: "The male rubs his wings together to chirp.",
+    FLY: "Unlike a bee, it has just one pair of wings for flying.",
+  }),
+  hunt("At the Shore", "🐚", 2, 6, "Look between the rocks when the sea pulls back.", {
+    TIDEPOOL: "A pocket of sea water left among the rocks at low tide.",
+    MUSSEL: "A shellfish that anchors itself with strong threads.",
+    URCHIN: "A spiny round animal with tiny tube feet.",
+    SHRIMP: "A small relative of the lobster that can dart backward.",
+    ALGAE: "Sunlight users that range from tiny green specks to giant kelp.",
+    SNAIL: "A slow traveler with one broad foot and a spiral shell.",
+  }),
+  hunt("Center Stage", "🎭", 2, 6, "The lights dim. Who remembers their lines?", {
+    THEATER: "A building where people watch live plays.",
+    ACTOR: "A person who plays a part in a show.",
+    SCRIPT: "The written words and directions for a play.",
+    COSTUME: "Clothing that helps turn a performer into a character.",
+    CURTAIN: "A hanging cloth that hides the stage until the show begins.",
+    SCENE: "One part of a play, usually set in a single place.",
+    PROPS: "Objects a performer uses, like a pretend phone.",
+  }),
+  hunt("Goal Rush", "⚽", 2, 6, "One ball, two nets and a field full of feet.", {
+    SOCCER: "A team sport played mostly with your feet.",
+    TACKLE: "Challenge another player to take the ball with your feet.",
+    DRIBBLE: "Move with the ball by giving it little taps.",
+    GOAL: "Score one when the whole ball crosses the line between the posts.",
+    KEEPER: "The player who can use hands inside their own penalty area.",
+    REFEREE: "The person who blows a whistle to enforce the rules.",
+  }),
+  hunt("Set Sail", "⛵", 2, 5, "Catch a breeze and steer out of the harbor.", {
+    SAILING: "Traveling by boat with the help of wind.",
+    MAST: "A tall pole that holds up the sails.",
+    HULL: "The main body of a boat, where it meets the water.",
+    RUDDER: "A flat blade in the water that turns a boat.",
+    ANCHOR: "A heavy hook that grips the bottom to hold a boat in place.",
+    DECK: "The floor you walk on aboard a ship.",
+    KEEL: "A long fin below a sailboat that helps keep it from sliding sideways.",
+  }),
+  hunt("Mission Control", "🤖", 2, 6, "Build a helper that can sense, think and move.", {
+    ROBOTS: "Machines that follow instructions to carry out tasks.",
+    MOTOR: "A part that turns energy into motion.",
+    SENSOR: "A part that detects changes, like a light getting brighter.",
+    CODE: "Instructions written in a language a computer can follow.",
+    BATTERY: "A device that stores chemical energy and supplies electricity.",
+    GEARS: "Wheels whose teeth fit together to pass on motion.",
+    ARM: "A jointed part that reaches out to pick things up.",
+  }),
+  hunt("A Slice to Share", "🍕", 2, 5, "Build a hot pie with a crispy edge.", {
+    PIZZA: "A flat bread baked with toppings and often cut into wedges.",
+    DOUGH: "A soft mixture of flour and water you can stretch.",
+    SAUCE: "A thick liquid often made with tomatoes.",
+    OLIVE: "A small fruit with a pit that can be pressed for oil.",
+    CRUST: "The firm baked edge you can hold.",
+    CORN: "A topping of yellow kernels cut off a cob.",
+    PEPPER: "A vegetable topping that can be sweet or spicy.",
+  }),
+  hunt("In the Workshop", "🛠️", 2, 5, "Find the right tool for each job.", {
+    TOOLBOX: "A case for carrying things you use to make repairs.",
+    HAMMER: "Swing the flat end to drive a nail into wood.",
+    SAW: "A row of sharp teeth cuts through wood as the blade moves.",
+    WRENCH: "Grip a nut with this and twist it tight.",
+    DRILL: "A spinning tool for making holes.",
+    NUT: "A ring with grooves inside that screws onto a bolt.",
+    LEVEL: "A bubble between two lines tells you if a shelf is straight.",
+  }),
+  hunt("Postmarked", "✉️", 2, 5, "Send a message across the country on paper.", {
+    MAILBOX: "The place where your letters arrive.",
+    STAMP: "A small label showing that delivery has been paid for.",
+    ADDRESS: "The street, city and other details telling a carrier where to go.",
+    LETTER: "A written message to another person.",
+    PACKAGE: "Something wrapped or boxed up to send.",
+    ENVELOPE: "A paper pocket you seal around a message.",
+  }),
+  hunt("Cold Feet", "🧊", 2, 5, "Animals of the far north, where sea ice forms.", {
+    ARCTIC: "The cold region around the North Pole.",
+    WALRUS: "A whiskered swimmer with two long tusks.",
+    SEAL: "A flippered mammal with a warm layer of fat called blubber.",
+    HARE: "A fast runner with big back feet and long ears.",
+    FOX: "A bushy-tailed hunter whose fur can turn white in winter.",
+    NARWHAL: "A whale with a long spiral tusk that is really a tooth.",
+  }),
+  hunt("A Dry Place", "🌵", 2, 5, "Take plenty of water. Rain rarely falls here.", {
+    DESERT: "A region with very little rain or snow.",
+    CAMEL: "A traveler that stores fat in one or two humps.",
+    DUNE: "A hill of sand piled up by the wind.",
+    OASIS: "A green spot where water reaches the surface.",
+    SUN: "Its rays make the sand hot in the Sahara.",
+    CACTUS: "A plant that holds water in its thick stem.",
+    LIZARD: "A scaly reptile that may bask on a warm rock.",
+  }),
+  hunt("Hide and Seek", "🦉", 2, 5, "Meet the animals in the woods.", {
+    FOREST: "A large area covered with trees.",
+    OWL: "A bird with soft feathers that help it fly quietly.",
+    DEER: "A hoofed animal that can grow a new set of antlers every year.",
+    BADGER: "A short-legged burrower with powerful digging claws.",
+    SQUIRREL: "An animal that hides nuts and sometimes plants trees by mistake.",
+    MOOSE: "The largest member of the deer family.",
+    ELK: "A big deer whose call sounds like a bugle.",
+  }),
+  hunt("What Time Is It?", "⏰", 2, 5, "Follow the hands as they go around the dial.", {
+    CLOCK: "A device that tells the time.",
+    HOUR: "The time it takes the long minute hand to go all the way around.",
+    MINUTE: "Sixty of these fit in one hour.",
+    SECOND: "One tick of a typical wall clock.",
+    NOON: "Twelve o’clock in the middle of the day.",
+    ALARM: "A sound set to go off at a chosen time.",
+  }),
+  hunt("Hidden Treasure", "🏴‍☠️", 2, 6, "An X on the map marks the spot.", {
+    PIRATES: "People who rob ships at sea.",
+    CHEST: "A large box with a lid to guard valuables.",
+    ISLAND: "Land with water on all sides.",
+    SHOVEL: "A tool with a broad blade for digging in the sand.",
+    COINS: "Flat pieces of metal used as money.",
+    MAP: "A drawing from above that can show where to dig.",
+    RUBY: "A precious stone known for its deep red color.",
+  }),
+  hunt("Checkmate", "♟️", 2, 5, "Six kinds of pieces share a board of 64 squares.", {
+    CHESS: "A game of strategy where each side starts with sixteen pieces.",
+    PAWNS: "These pieces move forward but capture diagonally.",
+    ROOK: "It looks like a castle tower and moves in straight rows or columns.",
+    KNIGHT: "The horse-shaped piece jumps in an L shape.",
+    BISHOP: "It moves diagonally and always stays on the same color.",
+    QUEEN: "This piece combines the moves of a rook and a bishop.",
+    KING: "Protect this piece from checkmate.",
+  }),
+  hunt("Spring Blooms", "🌷", 2, 5, "Pick a colorful bouquet.", {
+    FLOWERS: "The parts of many plants where seeds form.",
+    ROSE: "Its fragrant blooms often grow on stems with sharp prickles.",
+    DAISY: "Its yellow center is really a crowd of tiny flowers.",
+    TULIP: "A cup-shaped spring bloom that grows from a bulb.",
+    POPPY: "Its delicate petals look like crumpled tissue paper.",
+    LILY: "A bloom with six showy parts and long pollen-covered tips.",
+  }),
+  hunt("Up and Away", "🛫", 2, 6, "Buckle up before takeoff.", {
+    AIRPORT: "A place where planes land and take off.",
+    PILOT: "A person trained to fly an aircraft.",
+    RUNWAY: "A long strip where a plane speeds up to lift off.",
+    TOWER: "The high room where controllers direct planes.",
+    GATE: "The numbered place where you wait to board.",
+    PASSENGER: "A person traveling aboard the plane.",
+  }),
+  hunt("In the Ring", "🎪", 2, 6, "Look up to see a daring act under the big top.", {
+    CIRCUS: "A show with acrobats, clowns and other performers.",
+    JUGGLER: "A performer who keeps tossing and catching several things at once.",
+    TRAPEZE: "A short swinging bar hanging from two ropes.",
+    CLOWN: "A comic performer who tries to make you laugh.",
+    ACROBAT: "A performer who does flips and balances.",
+    TENT: "The big cloth roof and walls that shelter the show.",
+  }),
+  hunt("Tapping Out a Beat", "🪘", 2, 6, "Count to four and clap along.", {
+    RHYTHM: "The pattern of long and short sounds and pauses.",
+    TEMPO: "How fast or slow the beat goes.",
+    REST: "A sign telling a musician how long to stay silent.",
+    STOMP: "Bring your foot down hard to mark the beat.",
+    DRUM: "An instrument whose stretched surface shakes when struck.",
+    SHAKER: "An instrument with little pieces inside that rattle.",
+  }),
+
+  // Tricky — technical vocabulary, global geography and wordplay.
+  hunt("Ready to Erupt", "🌋", 3, 6, "Rock melts below ground and pours out above.", {
+    VOLCANO: "An opening where melted rock, ash and gas can escape from Earth.",
+    MAGMA: "Melted rock beneath Earth’s surface.",
+    LAVA: "The new name for melted rock once it reaches the surface.",
+    CRATER: "A bowl-shaped hollow around a volcanic opening.",
+    PUMICE: "A volcanic rock so full of gas bubbles that it can float.",
+    OBSIDIAN: "Dark volcanic glass formed when lava cools very quickly.",
+    ASH: "Tiny fragments of rock and glass blasted into the air.",
+    GAS: "A substance that spreads out to fill space. Steam escaping a vent is one.",
+  }),
+  hunt("Chart the Heavens", "🔭", 3, 6, "Find patterns of stars in the night sky.", {
+    CONSTELLATIONS: "Named regions of the sky, often linked to pictures made of stars.",
+    ORION: "The hunter with three bright stars in a row for a belt.",
+    CYGNUS: "The swan whose bright stars form the Northern Cross.",
+    LEO: "The lion with a curve of stars like a backward question mark.",
+    LYRA: "The little harp that contains the bright star Vega.",
+    DRACO: "The dragon winding between the Great and Little Bears.",
+    ARIES: "The ram with the golden fleece in Greek myth.",
+  }),
+  hunt("Pulling in Pairs", "🧲", 3, 5, "Opposite poles stick together.", {
+    MAGNETS: "Objects with a north pole and a south pole that can pull on iron.",
+    ATTRACT: "Pull toward one another, as unlike poles do.",
+    REPEL: "Push apart, as two north poles do.",
+    FIELD: "The invisible region where a magnetic force can act.",
+    IRON: "A metal found in steel that sticks strongly to a magnet.",
+    COMPASS: "A direction finder whose needle lines up with Earth’s magnetic field.",
+  }),
+  hunt("Secret of the Leaf", "🌿", 3, 6, "A green factory turns sunshine into food.", {
+    PHOTOSYNTHESIS: "How a plant uses light energy to build sugars from water and carbon dioxide.",
+    OXYGEN: "The gas leaves release that we need to breathe.",
+    WATER: "A liquid carried up from the roots through tiny tubes.",
+    LIGHT: "Energy from the Sun that powers the process.",
+    SUGAR: "Food the plant makes and uses to grow.",
+    STOMATA: "Tiny pores that open and close to let gases in and out of a leaf.",
+  }),
+  hunt("Chips Off the Block", "💎", 3, 6, "Scratch, streak and shine help identify these natural solids.", {
+    MINERALS: "Natural solids with atoms arranged in repeating patterns.",
+    QUARTZ: "A common mineral found in sand and used to keep watches ticking.",
+    TALC: "The softest mineral on the Mohs scale. A fingernail scratches it easily.",
+    DIAMOND: "A crystal of carbon that tops the Mohs hardness scale.",
+    TOPAZ: "A hard gemstone that can be golden yellow or blue.",
+    HALITE: "The mineral name for ordinary table salt.",
+    GYPSUM: "A soft mineral used to make plaster and wallboard.",
+  }),
+  hunt("Seats of Power", "🏛️", 3, 5, "Where do these countries’ governments meet?", {
+    CAPITALS: "Cities that serve as centers of government.",
+    OTTAWA: "Canada’s capital stands across a river from the province of Quebec.",
+    TOKYO: "Japan’s capital on the island of Honshu.",
+    NAIROBI: "Kenya’s capital has a national park where wild lions roam.",
+    LIMA: "Peru’s capital sits beside the Pacific Ocean.",
+    MADRID: "Spain’s capital lies near the center of the country.",
+    ROME: "Italy’s capital was once the center of an ancient empire.",
+  }),
+  hunt("Go with the Flow", "🏞️", 3, 5, "Follow the current from the mountains to the sea.", {
+    RIVERS: "Large natural streams of moving water.",
+    SOURCE: "The place where a stream begins.",
+    TRIBUTARY: "A smaller stream that flows into a larger one.",
+    MEANDER: "A sweeping bend in a winding channel.",
+    DELTA: "Land built up as flowing water slows and drops sand and mud.",
+    ESTUARY: "A coastal place where fresh water mixes with salty ocean water.",
+  }),
+  hunt("Fair Shares", "🍰", 3, 6, "Share one cake in equal pieces.", {
+    FRACTIONS: "Numbers that can describe parts of a whole.",
+    NUMERATOR: "The top number, showing how many parts we count.",
+    DENOMINATOR: "The bottom number, showing how many equal parts make one whole.",
+    HUNDREDTH: "One of a hundred equal shares.",
+    HALF: "One of two equal shares.",
+    EIGHTH: "One of eight equal shares.",
+  }),
+  hunt("Lift That Load", "⚙️", 3, 6, "Trade distance for force to make heavy work easier.", {
+    MACHINES: "Devices that can change the size or direction of a force.",
+    LEVER: "A stiff bar that turns around a support, like a seesaw.",
+    PULLEY: "A grooved wheel that guides a rope, like the one on a flagpole.",
+    WEDGE: "A tool that tapers to an edge and pushes things apart.",
+    SCREW: "A sloping path wrapped around a cylinder.",
+    RAMP: "A slope you can push a cart up instead of lifting it.",
+    AXLE: "A shaft through the center of a wheel.",
+    WHEEL: "The round part that turns around an axle.",
+  }),
+  hunt("No Backbone", "🪼", 3, 6, "These animals manage without a spine.", {
+    INVERTEBRATES: "Animals without a backbone, from worms to giant squid.",
+    SPONGE: "An animal that feeds by filtering water through its pores.",
+    CORAL: "Tiny animals that can live together and build reefs.",
+    JELLYFISH: "A drifting animal with a soft bell and stinging tentacles.",
+    LOBSTER: "A crustacean that sheds its hard outer shell to grow.",
+    SLUG: "A soft crawler related to snails, usually without a visible shell.",
+    WASP: "A six-legged insect that can build a paper nest.",
+  }),
+  hunt("Journey of a Drop", "🌧️", 3, 6, "A puddle vanishes, a cloud forms and rain falls.", {
+    WATERCYCLE: "The continuous journey of water between land, sea and air.",
+    EVAPORATION: "Liquid water escapes from a surface as an invisible gas.",
+    VAPOR: "The invisible gas form of water.",
+    CONDENSATION: "Water vapor cools into drops, like those on a cold glass.",
+    RUNOFF: "Water that flows across the ground after rain or melting snow.",
+    RAIN: "Drops of water falling from clouds.",
+  }),
+  hunt("Frame of Bones", "🦴", 3, 6, "From the crown of your head to your shins.", {
+    SKELETON: "The framework of bones that supports your body.",
+    FEMUR: "The bone in your thigh, the longest in your body.",
+    TIBIA: "The larger of the two bones in your lower leg.",
+    RADIUS: "The forearm bone on the thumb side.",
+    SKULL: "The bony case that protects your brain.",
+    PELVIS: "The ring of bones that connects the spine to the legs.",
+    PATELLA: "The small bone that protects the front of your knee.",
+  }),
+  hunt("Pencil Patrol", "✍️", 3, 5, "What job does each word do in a sentence?", {
+    GRAMMAR: "The rules for putting words together to make sentences.",
+    NOUNS: "Words that name people, places, things or ideas.",
+    VERBS: "Words for actions or states, like run or seem.",
+    ADJECTIVES: "Words that describe nouns, like tiny in tiny frogs.",
+    ADVERB: "A word like quietly that can tell how an action happens.",
+    PRONOUN: "A word like they or she that can stand in for a name.",
+  }),
+  hunt("Twin Sounds", "👂", 3, 6, "Say each pair aloud. Same sound, different spelling!", {
+    HOMOPHONES: "Words that sound alike even though they have different meanings.",
+    FLOUR: "The fine white powder a baker uses to make bread.",
+    FLOWER: "A bloom visited by bees.",
+    KERNEL: "One grain of corn, like the kind you pop.",
+    COLONEL: "An army officer who ranks just below a brigadier general.",
+    PEAR: "An orchard fruit with a rounded base.",
+    PAIR: "Two things that go together, like socks.",
+  }),
+  hunt("Read Both Ways", "🪞", 3, 6, "Flip each answer after the golden one. It reads the same!", {
+    PALINDROME: "A word or phrase that reads the same forward and backward.",
+    LEVEL: "Perfectly flat, with neither side higher.",
+    RADAR: "A system that bounces radio waves off objects to locate them.",
+    KAYAK: "A narrow boat moved with a double-ended paddle.",
+    CIVIC: "Having to do with a city or its citizens.",
+    ROTOR: "A spinning part, like the one that lifts a helicopter.",
+    EYE: "The organ that lets you see.",
+    NOON: "The middle of the day.",
+  }),
+  hunt("Painting with Words", "🪶", 3, 6, "Look for patterns of sound and surprising comparisons.", {
+    POETRY: "Writing that uses sound, rhythm and images to express ideas.",
+    SIMILE: "A comparison using like or as, such as quick as lightning.",
+    METAPHOR: "A comparison that calls one thing another, like a sea of faces.",
+    STANZA: "A group of lines in a poem, separated from the next by space.",
+    RHYME: "Matching end sounds, as in glow and snow.",
+    VERSE: "Writing arranged in lines, often with a regular beat.",
+  }),
+  hunt("Set Your Course", "🧭", 3, 6, "Which way? How far? Where on Earth?", {
+    NAVIGATION: "Finding your position and choosing a route to a destination.",
+    LATITUDE: "How far north or south of the equator you are, in degrees.",
+    LONGITUDE: "How far east or west of the prime meridian you are, in degrees.",
+    EQUATOR: "The imaginary line halfway between the poles.",
+    SCALE: "A map key that shows how far an inch or a centimeter represents.",
+    ROUTE: "A path from one place to another.",
+    EAST: "The compass direction where the Sun rises at the equinox.",
+  }),
+  hunt("All Roads Lead Here", "🏺", 3, 5, "A mighty empire grew on the banks of the Tiber.", {
+    ROMANS: "The people of an ancient city that grew into a vast empire.",
+    AQUEDUCT: "A channel that carried fresh water into a city, sometimes over arches.",
+    SENATE: "A council that advised leaders and debated public matters.",
+    FORUM: "An open square where people met, traded and made speeches.",
+    LATIN: "The language that gave rise to Spanish, French and Italian.",
+    LEGION: "A large division of the army with thousands of soldiers.",
+    TOGA: "A long cloth draped around the body by citizens.",
+  }),
+  hunt("Around and Across", "📐", 3, 5, "What can you measure in a circle or a triangle?", {
+    GEOMETRY: "The study of shapes, sizes and positions.",
+    ANGLE: "The amount of turn between two rays with the same starting point.",
+    RADIUS: "A line segment from the center of a circle to its edge.",
+    DIAMETER: "A line segment across a circle through its center.",
+    PERIMETER: "The total distance around a flat shape.",
+    AREA: "The amount of surface inside a shape, measured in square units.",
+  }),
+  hunt("Seasonal Travelers", "🦋", 3, 6, "Each traveler makes a seasonal journey by land, sea or air.", {
+    MIGRATION: "A regular journey animals make to find food, warmer weather or a place to breed.",
+    MONARCH: "An orange butterfly that can travel from Canada to Mexico.",
+    CARIBOU: "A northern deer that travels in herds across the tundra.",
+    SALMON: "A fish that can return from the ocean to lay eggs in its home stream.",
+    GOOSE: "A long-necked bird that often flies in a V with its flock.",
+    HUMPBACK: "A whale that feeds in cool waters and has calves in warmer seas.",
+  }),
 ];
 
 /* ---------- build + verify ---------- */
@@ -557,22 +1107,27 @@ function tracePathCount(grid, W, H, word) {
 
 const problems = [];
 const result = PUZZLES.map((p, pi) => {
-  const b = build(p.width, p.words);
+  const b = build(p.width, p.words, p.vary && p.tier);
   const label = `#${pi} ${p.name}`;
-  if (!p.tier) problems.push(`${label}: missing tier`);
+  if (PUZZLES.findIndex(h => h.name === p.name) !== pi) problems.push(`${label}: duplicate hunt name`);
+  if (![1, 2, 3].includes(p.tier)) problems.push(`${label}: invalid tier`);
   if (p.words.filter(w => w.spangram).length !== 1) problems.push(`${label}: needs exactly one spangram`);
 
   const names = b.words.map(w => w.word);
+  if (new Set(names).size !== names.length) problems.push(`${label}: duplicate word`);
   names.forEach(w => {
     // the runtime needs >= 3 letters before it will test a selection
+    if (!/^[A-Z]+$/.test(w)) problems.push(`${label}: ${w} must use letters only`);
     if (w.length < 3) problems.push(`${label}: ${w} is shorter than 3 letters`);
     if (!p.defs || !p.defs[w]) problems.push(`${label}: ${w} has no definition`);
     if (tracePathCount(b.grid, b.width, b.height, w) < 1) problems.push(`${label}: ${w} is not traceable!`);
-    // a word that is a prefix of a longer one in the same hunt confuses
-    // the runtime's tap-by-tap matcher, which waits for the longer word
+    // Taps are accepted in either direction. A short word at either end
+    // could be accepted before the player finishes spelling a longer one.
     names.forEach(o => {
-      if (o !== w && o.length > w.length && o.indexOf(w) === 0 && names.indexOf(w) < names.indexOf(o))
-        problems.push(`${label}: ${w} is a prefix of ${o}`);
+      if (o === w) return;
+      const reversed = w.split("").reverse().join("");
+      if (o.startsWith(w) || o.endsWith(w) || o.startsWith(reversed) || o.endsWith(reversed))
+        problems.push(`${label}: ${w} can match an end of ${o}`);
     });
   });
   Object.keys(p.defs || {}).forEach(k => {

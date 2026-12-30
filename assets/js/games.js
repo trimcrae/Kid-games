@@ -259,7 +259,8 @@ const GAMES = [
   {
     title: "Crossword",
     emoji: "✏️",
-    blurb: "28 themed mini crosswords — Minecraft, Bluey, silent letters, shapes & a real grown-up tier. Hints teach you the spelling rule before they give a letter.",
+    flag:  "32 new crosswords",
+    blurb: "60 themed mini crosswords — Minecraft, Bluey, silent letters, shapes & a real grown-up tier. Hints teach you the spelling rule before they give a letter.",
     url:   "games/crossword/",
     ages:  "6+",
     kids:  ["jeannie","cory","shannon","tristan"],
@@ -270,7 +271,8 @@ const GAMES = [
   {
     title: "Word Strands",
     emoji: "🧶",
-    blurb: "Trace the hidden theme words through a grid of letters — every letter belongs to a word! 27 hunts from rhymes to Greek myths, and each word tells you what it means.",
+    flag:  "60 new hunts",
+    blurb: "Trace the hidden theme words through a grid of letters — every letter belongs to a word! 87 hunts from rhymes to Greek myths, and each word tells you what it means.",
     url:   "games/strands/",
     ages: "5+",
     kids:  ["jeannie","cory","shannon","tristan"],
@@ -292,7 +294,8 @@ const GAMES = [
   {
     title: "Connections",
     emoji: "🔗",
-    blurb: "Sort 16 cards into 4 secret groups of 4 — 47 puzzles from picture cards for Ellie to a properly tricky grown-up set. Every group explains why it belongs. Logic, vocabulary & science!",
+    flag:  "100 new puzzles",
+    blurb: "Sort 16 cards into 4 secret groups of 4 — 147 puzzles from picture cards for Ellie to a properly tricky grown-up set. Every group explains why it belongs. Logic, vocabulary & science!",
     url:   "games/connections/",
     ages: "3+",
     kids: ["jeannie","cory","ellie","shannon","tristan"],

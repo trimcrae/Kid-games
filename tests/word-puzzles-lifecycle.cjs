@@ -135,6 +135,36 @@ async function crossword(page, base, touch) {
   assert.equal((await readSave(page, "crossword.v1")).p1.secs, 5);
 }
 
+// Filtering must keep the same saved puzzle indexes, even when a tier is selected.
+async function puzzleCollections(page, base) {
+  for (const [game, original, levels, chips] of [
+    ["connections", 47, [12, 18, 24, 24, 22], ".tier-chip"],
+    ["strands", 27, [20, 20, 20], ".tier-tab"],
+    ["crossword", 28, [8, 10, 8, 6], ".lvl-chip"],
+  ]) {
+    await page.goto(base + "/games/" + game + "/#new");
+    const names = page.locator(".puz-card h3");
+    const added = await names.allTextContents();
+    assert.equal(added.length, levels.reduce((a, b) => a + b), game);
+    const byLevel = [];
+    for (const [i, count] of levels.entries()) {
+      await page.locator(chips).nth(i + 1).click();
+      assert.equal(await names.count(), count, game + " tier " + (i + 1));
+      byLevel.push(...await names.allTextContents());
+    }
+    assert.deepEqual(byLevel.sort(), added.slice().sort(), game + " tiers cover the new puzzles");
+    const last = await names.last().textContent();
+    await names.last().click();
+    assert.ok((await page.locator("#puz-title").textContent()).includes(last), game + " opens the requested board");
+    await page.locator("#quit-btn").click();
+    await page.locator(chips).first().click();
+    await page.locator("#new-only").uncheck();
+    const all = await names.allTextContents();
+    assert.deepEqual(all.slice(original), added, game + " original order retained");
+    assert.equal(new Set(all).size, all.length, game + " titles are distinct");
+  }
+}
+
 async function main() {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -153,10 +183,11 @@ async function main() {
         const time = new Date("2026-10-01T12:00:00Z");
         await page.clock.install({ time });
         await page.clock.pauseAt(time);
+        await puzzleCollections(page, base);
         await connections(page, base);
         await crossword(page, base, !!device.hasTouch);
         assert.deepEqual(errors, [], "Word puzzles produce no browser exceptions");
-        console.log(`PASS word puzzles: ${name}, duplicate submit, disabled cards, solve/hint cancellation, stopped/restored clocks, Clear and crossing direction`);
+        console.log(`PASS word puzzles: ${name}, new collections, duplicate submit, disabled cards, solve/hint cancellation, stopped/restored clocks, Clear and crossing direction`);
       } finally { await context.close(); }
     }
   } finally {

@@ -152,7 +152,10 @@
       <p style="font-weight:bold;color:var(--pink);font-size:1.2rem;margin-top:0;" id="puz-progress">Pick a crossword:</p>
       <p class="streak-line" id="streak-line" aria-live="polite"></p>
       <div class="lvl-row" id="level-chips" role="group" aria-label="Choose how tricky"></div>
-      <div class="lvl-row"><button class="btn" id="surprise-btn">🎲 Surprise me!</button></div>
+      <div class="lvl-row">
+        <label class="puzzle-filter"><input id="new-only" type="checkbox" /> New puzzles only</label>
+        <button class="btn" id="surprise-btn">🎲 Surprise me!</button>
+      </div>
       <div class="puz-grid" id="puz-grid"></div>
     </section>
 
@@ -199,6 +202,6 @@
 
   <script src="../../assets/js/sfx.js"></script>
   <script src="../../assets/js/confetti.js"></script>
-  <script src="crossword.js"></script>
+  <script src="crossword.js?v=more-puzzles"></script>
 </body>
 </html>
