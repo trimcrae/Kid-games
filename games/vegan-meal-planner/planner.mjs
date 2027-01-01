@@ -1,4 +1,4 @@
-import {CATEGORIES, LIBRARY} from './recipe-library.mjs?v=library1';
+import {CATEGORIES, LIBRARY} from './recipe-library.mjs?v=kids1';
 
 const UNITS = [
   ['cup', 'volume', 48, 'cups', 'c', 'cup', 'cups'], ['tbsp', 'volume', 3, 'tbsp', 'tbsp', 'tbs', 'tablespoon','tablespoons'],
@@ -117,14 +117,9 @@ export function aggregate(recipes, selected) {
     return {id:g.id,label,signature:label,section:aisle(g.name),recipes:[...g.seen]};
   }).sort((a,b)=>a.section.localeCompare(b.section)||a.label.replace(/^[0-9. /]+\s+/,'').localeCompare(b.label.replace(/^[0-9. /]+\s+/,'')));
 }
-const recipe = (id,title,ingredients,directions,category,serves=4) => ({id,title,serves,category,ingredients:ingredients.split('\n').map(parseLine),directions});
-export const starter = [
-  recipe('lemon-chickpea','Lemony chickpea bowls','2 cups cooked chickpeas\n1 cup dry quinoa\n1 cucumber\n1 bell pepper\n1 lemon\n2 tbsp olive oil\n1 clove garlic\n1/2 tsp salt','Cook the quinoa according to the package. Dice the cucumber and pepper. Whisk lemon juice, olive oil, minced garlic and salt. Toss with the drained chickpeas and vegetables and serve over quinoa.','Lunch'),
-  recipe('bean-tacos','Black bean & sweet potato tacos','2 sweet potatoes\n2 cups cooked black beans\n8 tortillas\n1 lime\n1 avocado\n1 tbsp olive oil\n1 tsp ground cumin\n1/2 tsp salt','Heat the oven to 425°F. Cube the sweet potatoes, toss with oil, cumin and salt, and roast until tender, about 25 minutes. Warm the beans and tortillas. Fill and top with avocado and lime.','Dinner'),
-  recipe('red-lentil','Tomato red lentil soup','1 cup dry red lentils\n1 can diced tomatoes (14.5 oz)\n1 yellow onion\n2 carrots\n2 cloves garlic\n4 cups vegetable broth\n1 tbsp olive oil\n1 tsp ground cumin\n1 lemon','Dice the onion and carrots and soften in oil about 6 minutes. Stir in minced garlic and cumin, then rinsed lentils, tomatoes and broth. Simmer until the lentils are tender, about 20 minutes. Finish with lemon. Check that the broth is vegan.','Lunch'),
-  recipe('citrus-tofu','Crispy orange tofu & broccoli','1 block extra-firm tofu (14 oz)\n1 lb broccoli\n1 cup dry brown rice\n1 orange\n2 tbsp tamari\n1 tbsp maple syrup\n2 tbsp cornstarch\n1 tbsp olive oil\n1 clove garlic','Cook the rice according to the package. Pat tofu dry; cube and toss it with cornstarch and oil. Roast it and broccoli at 425°F until browned, about 25 minutes. Simmer orange juice, tamari, maple syrup and minced garlic until slightly reduced; toss with the tofu and serve over rice.','Dinner'),
-  ...LIBRARY.map(([id,category,title,serves,lines,directions])=>recipe(id,title,lines.split(';').join('\n'),directions,category,serves))
-];
+export const starter = LIBRARY.map(([id,category,title,serves,lines,directions,kidTitle,kidDirections])=>({
+  id,category,title,serves,ingredients:lines.split(';').map(parseLine),directions,kidTitle,kidDirections
+}));
 const KEY='mcrae-vegan-planner-v1';
 const $=id=>document.getElementById(id);
 const has=(o,k)=>Object.hasOwn(o,k);
@@ -169,7 +164,7 @@ function visibleRecipes(){
     if(active==='Selected'&&!has(state.picks,r.id))return false;
     if(active==='My recipes'&&!r.id.startsWith('local-'))return false;
     if(CATEGORIES.includes(active)&&r.category!==active)return false;
-    const hay=simplify([r.title,r.category||'my recipes',...r.ingredients.map(i=>i.name)].join(' '));
+    const hay=simplify([r.title,r.kidTitle||'',r.category||'my recipes',...r.ingredients.map(i=>i.name)].join(' '));
     return terms.every(t=>hay.includes(t));
   });
 }
@@ -194,14 +189,19 @@ function renderCards(){
     function change(){const n=Number(size.value); if(!Number.isInteger(n)||n<1||n>60){size.value=state.picks[r.id]??r.serves;say('Choose between 1 and 60 servings.');}if(selected.checked)state.picks[r.id]=Number(size.value);else delete state.picks[r.id];card.classList.toggle('selected',selected.checked);save();renderList();}
     selected.addEventListener('change',()=>{change();if(filter.value==='Selected'&&!selected.checked){renderCards();filter.focus();}});
     size.addEventListener('change',()=>{if(size.validity.valid && size.value)selected.checked=true;change();});
-    const info=element('details');info.append(element('summary','Ingredients & directions · serves '+r.serves));
+    const info=element('details'), summary=element('summary','Ingredients & directions · serves '+r.serves);
+    info.append(summary);
+    if(r.kidDirections){
+      summary.append(element('span',r.kidTitle?'For kids · '+r.kidTitle:'Kid version','kid-title'));
+      info.append(element('p',r.kidDirections,'directions kid-directions'));
+    }
     const items=element('ul',undefined,'ingredients');
     for(const i of r.ingredients)items.append(element('li',i.original||amountLabel(i.amount,unitFor(i.unit),i.name,canonical(i.name))));
     info.append(items);if(r.directions)info.append(element('p',r.directions,'directions'));card.append(info);
     if(r.id.startsWith('local-')){
       const actions=element('div',undefined,'actions'), edit=element('button','Edit recipe'), del=element('button','Delete recipe');
       edit.type=del.type='button';
-      edit.addEventListener('click',()=>{editing=r.id;const f=$('recipe-form').elements;f.title.value=r.title;f.serves.value=r.serves;f.ingredients.value=r.source;f.directions.value=r.directions||'';$('cancel-edit').hidden=false;$('add').open=true;f.title.focus();});
+      edit.addEventListener('click',()=>{editing=r.id;const f=$('recipe-form').elements;f.title.value=r.title;f.serves.value=r.serves;f.ingredients.value=r.source;f.directions.value=r.directions||'';f.kidDirections.value=r.kidDirections||'';$('cancel-edit').hidden=false;$('add').open=true;f.title.focus();});
       del.addEventListener('click',()=>{if(!confirm('Delete “'+r.title+'” from this browser?'))return;state.custom=state.custom.filter(x=>x.id!==r.id);delete state.picks[r.id];if(editing===r.id)resetForm();save();renderCards();renderList();say('Recipe deleted.');});
       actions.append(edit,del);card.append(actions);
     }
@@ -238,7 +238,7 @@ $('recipe-form').addEventListener('submit',e=>{
   try{ingredients=source.split('\n').map(s=>s.trim()).filter(Boolean).map(parseLine);}catch(e){say(e.message);return;}
   if(!ingredients.length || !Number.isInteger(serves)||serves<1||serves>60){say('Enter at least one ingredient and 1–60 servings.');return;}
   const id=editing||'local-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
-  const r={id,title,serves,ingredients,source,directions:f.directions.value.trim()};
+  const r={id,title,serves,ingredients,source,directions:f.directions.value.trim(),kidDirections:f.kidDirections.value.trim()};
   if(editing)state.custom=state.custom.map(x=>x.id===id?r:x);else state.custom.push(r);
   state.picks[id]=state.picks[id]||serves;save();resetForm();$('add').open=false;filter.value='My recipes';search.value='';resetBrowse();renderList();say('Recipe saved and added to the grocery list.');
 });
@@ -249,7 +249,7 @@ $('copy-list').addEventListener('click',()=>copy(formatList(aggregate(all(),stat
 $('clear-checks').addEventListener('click',()=>{state.checked=Object.create(null);save();renderList();say('All grocery items unchecked.');});
 $('copy-prompt').addEventListener('click',()=>{
   const request=$('ai-request').value.trim();
-  const prompt='Write one practical vegan recipe for 4 servings'+(request?' that fits this request: '+request:'. Prefer a quick family dinner')+'. No animal ingredients, including honey, dairy, eggs, or fish sauce. Return only a JSON object with title (string, max 100 characters), servings (integer), ingredients (array of strings formatted amount | unit | grocery ingredient), and directions (one string with short cooking steps). Use decimals or simple fractions; use - when there is no unit or measured amount. Use shopping names and US kitchen units; put preparation notes in the directions. Do not claim the recipe was tested.';
+  const prompt='Write one practical vegan recipe for 4 servings'+(request?' that fits this request: '+request:'. Prefer a quick family dinner')+'. No animal ingredients, including honey, dairy, eggs, or fish sauce. Return only a JSON object with title (string, max 100 characters), servings (integer), ingredients (array of strings formatted amount | unit | grocery ingredient), directions (one string with short cooking steps), and kidDirections (one string up to 1000 characters). Choose a recipe that also works for picky kids. In kidDirections, say when to set aside their share and how to serve it with the same ingredients and no separate cooking batch. Use decimals or simple fractions; use - when there is no unit or measured amount. Use shopping names and US kitchen units; put preparation notes in the directions. Do not claim the recipe was tested.';
   copy(prompt,$('ai-prompt'),$('ai-label'),'Prompt copied. Paste it into ChatGPT.');
 });
 $('import-recipe').addEventListener('click',()=>{
@@ -257,10 +257,11 @@ $('import-recipe').addEventListener('click',()=>{
     const raw=$('ai-recipe').value.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1');
     const r=JSON.parse(raw), ing=r?.ingredients;
     if(typeof r?.title!=='string'||!clean(r.title)||r.title.length>100||!Number.isInteger(r.servings)||r.servings<1||r.servings>60||!Array.isArray(ing)||!ing.length||ing.some(i=>typeof i!=='string'||!i.trim()||/[\r\n]/.test(i))||ing.join('\n').length>7000||typeof r.directions!=='string'||r.directions.length>8000) throw Error();
+    if(r.kidDirections!==undefined && (typeof r.kidDirections!=='string'||r.kidDirections.length>1000))throw Error();
     ing.forEach(parseLine);
     const f=$('recipe-form').elements;
-    if ((editing || f.title.value.trim() || f.ingredients.value.trim() || f.directions.value.trim()) && !confirm('Replace the unsaved recipe in the form?')) return;
-    resetForm();f.title.value=r.title;f.serves.value=r.servings;f.ingredients.value=ing.join('\n');f.directions.value=r.directions;$('add').open=true;f.title.focus();say('Review the ingredients, then save the recipe.');
+    if ((editing || f.title.value.trim() || f.ingredients.value.trim() || f.directions.value.trim() || f.kidDirections.value.trim()) && !confirm('Replace the unsaved recipe in the form?')) return;
+    resetForm();f.title.value=r.title;f.serves.value=r.servings;f.ingredients.value=ing.join('\n');f.directions.value=r.directions;f.kidDirections.value=r.kidDirections||'';$('add').open=true;f.title.focus();say('Review the ingredients, then save the recipe.');
   }catch{say('Paste the full JSON recipe from ChatGPT, or add the ingredients manually.');}
 });
 renderCards();renderList();

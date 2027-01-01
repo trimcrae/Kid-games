@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vegan Meal Planner | McRae Arcade</title>
 <link rel="stylesheet" href="../../assets/css/style.css">
-<link rel="stylesheet" href="planner.css?v=library1">
-<script type="module" src="planner.mjs?v=library1"></script>
+<link rel="stylesheet" href="planner.css?v=kids1">
+<script type="module" src="planner.mjs?v=kids1"></script>
 </head>
 <body class="meal-planner">
 <main class="planner">
@@ -23,7 +23,7 @@
 <div class="layout">
 <section class="panel" id="recipes" aria-labelledby="recipes-title">
 <div class="section-heading"><div><p class="section-kicker">01 / Plan</p><h2 id="recipes-title">Recipe library</h2></div><div class="library-actions"><a class="quiet-link" href="#add-ai" id="ai-shortcut">Import from AI</a><a class="quiet-link" href="#add" id="add-shortcut">+ Add a recipe</a></div></div>
-<p class="muted">Check any recipe to add it to the list. Servings update the totals.</p>
+<p class="muted">Each built-in recipe has a kid version you can make from the same batch. Check a recipe and count everyone in the servings total.</p>
 <div class="filters"><label>Search the library<input id="recipe-search" type="search" placeholder="Try chickpeas or noodles"></label><label>Show<select id="recipe-filter"></select></label></div>
 <p class="results-count" id="results-count" aria-live="polite"></p>
 <div id="cards"></div>
@@ -36,6 +36,7 @@
 <label>Ingredients, one per line <textarea name="ingredients" required rows="7" maxlength="7000" placeholder="2 cups chickpeas&#10;1 lemon&#10;1/2 tsp salt"></textarea></label>
 <p class="hint">Paste a plain ingredient list, or use <code>amount | unit | ingredient</code> to specify an exact amount. Use <code>-</code> for no unit or for an ingredient without a measured amount.</p>
 <label>Directions (optional) <textarea name="directions" rows="4" maxlength="8000" placeholder="Paste or write the cooking steps."></textarea></label>
+<label>Kid version (optional) <textarea name="kidDirections" rows="3" maxlength="1000" placeholder="When to set a portion aside and how to serve it using the same ingredients."></textarea></label>
 <button class="primary" type="submit">Save and select recipe</button>
 <button type="button" id="cancel-edit" hidden>Cancel edit</button>
 </form>
