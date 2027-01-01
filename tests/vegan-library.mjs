@@ -8,9 +8,12 @@ assert.deepEqual(names.slice(0,4),['lemon-chickpea','bean-tacos','red-lentil','c
 for (const c of ['Breakfast','Lunch','Dinner','Sides & Snacks']) assert.ok(starter.filter(r=>r.category===c).length>=6);
 for(const r of starter){
   assert.ok(r.directions.length>150,r.id);
+  assert.ok(r.kidTitle?.trim() && r.kidTitle!==r.title,r.id);
+  assert.ok(r.kidDirections?.length>100 && r.kidDirections!==r.directions,r.id);
   assert.ok(r.ingredients.length>=5,r.id);
   for(const i of r.ingredients)assert.ok(i.amount>0,r.id+': '+i.name);
 }
+assert.equal(new Set(starter.map(r=>r.kidDirections)).size,starter.length,'each kid version has its own instructions');
 assert.deepEqual(readState(storage).custom,[]);
 assert.deepEqual(Object.keys(readState(storage).picks),[],'library entries should not auto-select');
 const oldCustom={id:'local-dal',title:'Family dal',serves:2,ingredients:[parseLine('1 cup dry red lentils')],source:'1 cup dry red lentils',directions:'Simmer.'};
