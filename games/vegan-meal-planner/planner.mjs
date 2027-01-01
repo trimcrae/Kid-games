@@ -1,4 +1,4 @@
-import {CATEGORIES, LIBRARY} from './recipe-library.mjs?v=kids1';
+import {CATEGORIES, LIBRARY, NEW_RECIPES} from './recipe-library.mjs?v=family100';
 
 const UNITS = [
   ['cup', 'volume', 48, 'cups', 'c', 'cup', 'cups'], ['tbsp', 'volume', 3, 'tbsp', 'tbsp', 'tbs', 'tablespoon','tablespoons'],
@@ -31,8 +31,13 @@ function unitFor(s) {
   const key = simplify(s === '-' ? '' : s);
   return units.get(key) ?? {label:key,family:'extra:'+key,factor:1,plural:key};
 }
-const plurals = new Map(Object.entries({'chickpea':'chickpeas','lemon':'lemons','lime':'limes','carrot':'carrots','onion':'onions','red onion':'red onions','yellow onion':'yellow onions','cucumber':'cucumbers','bell pepper':'bell peppers','tomato':'tomatoes','potato':'potatoes','sweet potato':'sweet potatoes','avocado':'avocados','tortilla':'tortillas','scallion':'scallions','zucchini':'zucchini','apple':'apples','banana':'bananas'}));
-const singulars = new Map([...plurals].map(([one,many])=>[many,one]));
+const plurals = new Map(Object.entries({'chickpea':'chickpeas','lemon':'lemons','lime':'limes','carrot':'carrots','onion':'onions','red onion':'red onions','yellow onion':'yellow onions','cucumber':'cucumbers','bell pepper':'bell peppers','tomato':'tomatoes','potato':'potatoes','sweet potato':'sweet potatoes','avocado':'avocados','tortilla':'tortillas','scallion':'scallions','zucchini':'zucchini','apple':'apples','banana':'bananas',
+  'eggplant':'eggplants','orange':'oranges','pear':'pears','mango':'mangoes','peach':'peaches','plum':'plums','radish':'radishes',
+  'corn tortilla':'corn tortillas','vegan english muffin':'vegan English muffins',
+  'vegan baguette roll':'vegan baguette rolls','vegan dumpling wrapper':'vegan dumpling wrappers',
+  'sheet nori':'sheets nori','romaine leaf':'romaine leaves','rice paper wrapper':'rice paper wrappers',
+  'fully cooked vegan sausage':'fully cooked vegan sausages','vegan puff pastry sheet':'vegan puff pastry sheets'}));
+const singulars = new Map([...plurals].map(([one,many])=>[simplify(many),one]));
 function canonical(name) {
   const s = simplify(name);
   // Unambiguous aliases only. Fresh/dried, different varieties and package sizes stay distinct.
@@ -93,7 +98,9 @@ function amountLabel(a,u,name,key) {
 }
 function aisle(name) {
   if (/^frozen\b/i.test(name)) return 'Fridge & freezer';
-  if (/chickpea|lentil|beans?|(?:dry |brown |white )?rice|quinoa|pasta|oats|couscous|bread|tortilla|crushed tomato|diced tomatoes \(|tomato paste|tomato sauce|coconut milk|orzo|spaghetti|pitas|burger buns/i.test(name)) return 'Pantry';
+  if (/^(?:vegan (?:butter|puff pastry sheets?|pizza dough|dumpling wrappers?)|shredded vegan mozzarella|fully cooked vegan sausages?|cooked seitan|white miso|orange juice)$/i.test(name)) return 'Fridge & freezer';
+  if (/^(?:fresh (?:mint|dill|chives)|green beans|snow peas|(?:red|green) cabbage|baby bok choy|kale|romaine (?:leaf|leaves)|arugula|Brussels sprouts|cooked beets|eggplants?|parsnips?|radish(?:es)?|strawberries|raspberries|pears?|peach(?:es)?|mango(?:es)?|plums?)$/i.test(name)) return 'Produce';
+  if (/vinegar|applesauce|pineapple chunks in juice|chickpea|lentil|beans?|(?:dry |brown |white )?rice|quinoa|pasta|oats|couscous|bread|tortilla|crushed tomato|diced tomatoes \(|tomato paste|tomato sauce|coconut milk|orzo|spaghetti|pitas|burger buns/i.test(name)) return 'Pantry';
   if (/onion|celery|mushroom|cauliflower|squash|scallion|fresh basil|lemon|lime|carrot|pepper(?! flakes)|cucumber|apple|banana|cilantro|parsley|avocado|broccoli|zucchini|spinach|tomat|potato|orange|ginger|garlic/i.test(name) && !/powder|ground|canned|jar|dried|oil|flake|black pepper|frozen/i.test(name)) return 'Produce';
   if (/tofu|tempeh|milk|yogurt|frozen|hummus/i.test(name)) return 'Fridge & freezer';
   return 'Pantry';
@@ -147,20 +154,23 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{say('
 function say(message){$('toast').textContent=message; clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',5200);}
 const all=()=>[...starter,...state.custom];
 const filter=$('recipe-filter'), search=$('recipe-search');
-const displayCategories=['All recipes',...CATEGORIES,'My recipes','Selected'];
+const newRecipeIds=new Set(NEW_RECIPES.map(([id])=>id));
+const displayCategories=['All recipes','New recipes',...CATEGORIES,'My recipes','Selected'];
 for(const c of displayCategories)filter.append(element('option',c));
+if(new URLSearchParams(location.search).get('show')==='new')filter.value='New recipes';
 let limit=12;
 function resetBrowse(){limit=12;renderCards();}
 filter.addEventListener('change',resetBrowse);
 search.addEventListener('input',resetBrowse);
 $('more-recipes').addEventListener('click',()=>{
-  const firstNew=limit;limit+=12;renderCards();
+  const firstNew=limit;limit+=12;renderCards(firstNew);
   $('cards').children[firstNew]?.querySelector('input')?.focus({preventScroll:true});
 });
 function visibleRecipes(){
   const active=filter.value;
   const terms=simplify(search.value).split(/\s+/).filter(Boolean);
   return all().filter(r=>{
+    if(active==='New recipes'&&!newRecipeIds.has(r.id))return false;
     if(active==='Selected'&&!has(state.picks,r.id))return false;
     if(active==='My recipes'&&!r.id.startsWith('local-'))return false;
     if(CATEGORIES.includes(active)&&r.category!==active)return false;
@@ -169,12 +179,12 @@ function visibleRecipes(){
   });
 }
 function resetForm(){editing=null;$('recipe-form').reset();$('cancel-edit').hidden=true;}
-function renderCards(){
-  const out=$('cards');out.replaceChildren();
+function renderCards(startAt=0){
+  const out=$('cards');if(!startAt)out.replaceChildren();
   const shown=visibleRecipes();
   $('results-count').textContent=shown.length ? 'Showing '+Math.min(shown.length,limit)+' of '+shown.length+' recipes' : 'No recipes match this view';
   $('more-recipes').hidden=shown.length<=limit;
-  for(const r of shown.slice(0,limit)){
+  for(const r of shown.slice(startAt,limit)){
     const active=has(state.picks,r.id);
     const card=element('article',undefined,'recipe'+(active?' selected':''));
     const head=element('div',undefined,'recipe-head'), label=element('label',undefined,'recipe-choice');
