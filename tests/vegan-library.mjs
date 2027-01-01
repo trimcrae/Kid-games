@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
 import {aggregate, parseLine, readState, starter} from '../games/vegan-meal-planner/planner.mjs';
+import {NEW_RECIPES} from '../games/vegan-meal-planner/recipe-library.mjs';
 const storage={getItem:()=>null};
 const names = starter.map(x=>x.id);
-assert.equal(starter.length,33);
+assert.equal(starter.length,133);
+assert.equal(NEW_RECIPES.length,100);
+assert.deepEqual(starter.slice(33).map(r=>r.id),NEW_RECIPES.map(([id])=>id));
+for(const field of ['title','kidTitle','directions']){
+  assert.equal(new Set(starter.map(r=>r[field])).size,starter.length,field);
+}
 assert.equal(new Set(names).size,names.length);
 assert.deepEqual(names.slice(0,4),['lemon-chickpea','bean-tacos','red-lentil','citrus-tofu']);
-for (const c of ['Breakfast','Lunch','Dinner','Sides & Snacks']) assert.ok(starter.filter(r=>r.category===c).length>=6);
+for(const [category,count] of Object.entries({Breakfast:25,Lunch:25,Dinner:30,'Sides & Snacks':20})){
+  assert.equal(NEW_RECIPES.filter(row=>row[1]===category).length,count,category);
+}
 for(const r of starter){
+  assert.match(r.id,/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  assert.ok(Number.isInteger(r.serves)&&r.serves>=1&&r.serves<=60,r.id);
   assert.ok(r.directions.length>150,r.id);
   assert.ok(r.kidTitle?.trim() && r.kidTitle!==r.title,r.id);
   assert.ok(r.kidDirections?.length>100 && r.kidDirections!==r.directions,r.id);
@@ -33,4 +43,10 @@ const breakfasts=aggregate(starter,{'apple-pie-overnight-oats':8,'peanut-butter-
 assert.ok(breakfasts.some(x=>x.label==='5 1/2 cups unsweetened oat milk'));
 const curry=aggregate(starter,{'chickpea-coconut-curry':4,'bean-spinach-skillet':4});
 assert.ok(curry.some(x=>x.label==='2.16667 cups canned coconut milk'));
-console.log('Vegan library: 33 unique measured recipes, four categories, legacy saves and serving aggregation verified.');
+const mixed=aggregate(starter,{'citrus-tofu':4,'beet-orange-quinoa':4,'green-bean-crumbs':2,'green-curry-noodles':4});
+assert.ok(mixed.some(x=>x.label==='3 oranges'&&x.section==='Produce'));
+assert.ok(mixed.some(x=>x.label==='1/2 lb green beans'&&x.section==='Produce'));
+assert.ok(mixed.some(x=>x.label==='2 cups green beans'&&x.section==='Produce'));
+const everything=aggregate(starter,Object.fromEntries(starter.map(r=>[r.id,r.serves])));
+assert.equal(new Set(everything.flatMap(item=>item.recipes)).size,starter.length);
+console.log('Vegan library: 133 unique measured recipes, four categories, legacy saves and serving aggregation verified.');

@@ -25,13 +25,30 @@ const server=createServer((req,res)=>{
       await page.goto(url);
       await page.locator('.recipe').first().waitFor();
       assert.equal(await page.locator('.recipe').count(),12);
-      assert.match(await page.locator('#results-count').innerText(),/12 of 33/);
+      assert.match(await page.locator('#results-count').innerText(),/12 of 133/);
       await page.locator('#more-recipes').click();
       assert.equal(await page.locator('.recipe').count(),24);
-      await page.locator('#more-recipes').click();
-      assert.equal(await page.locator('.recipe .kid-title').count(),33);
-      assert.equal(await page.locator('.recipe .kid-directions').count(),33);
+      await page.locator('.recipe summary').first().click();
+      await page.evaluate(()=>{
+        const more=document.querySelector('#more-recipes');
+        for(let i=0;i<10&&!more.hidden;i++)more.click();
+      });
+      assert.equal(await page.locator('#more-recipes').isHidden(),true);
+      assert.equal(await page.locator('.recipe .kid-title').count(),133);
+      assert.equal(await page.locator('.recipe .kid-directions').count(),133);
+      assert.equal(await page.locator('.recipe details').first().evaluate(d=>d.open),true);
       const filter=page.locator('#recipe-filter'), search=page.locator('#recipe-search');
+      await filter.selectOption('New recipes');
+      assert.match(await page.locator('#results-count').innerText(),/12 of 100/);
+      await search.fill('mini bean sliders');
+      assert.equal(await page.locator('.recipe').count(),1);
+      await page.locator('.recipe summary').click();
+      assert.match(await page.locator('.kid-directions:visible').innerText(),/paprika/);
+      const burger=page.getByRole('checkbox',{name:'Black bean & oat burgers'});
+      await burger.check();
+      assert.equal(await page.getByRole('checkbox',{name:'2 cups cooked black beans'}).isVisible(),true);
+      await burger.uncheck();
+      await filter.selectOption('All recipes');
       await search.fill('crispy tofu dippers');
       assert.equal(await page.locator('.recipe').count(),1);
       await page.getByText('For kids · Crispy tofu dippers').click();
@@ -42,7 +59,7 @@ const server=createServer((req,res)=>{
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       await search.fill('');
       await filter.selectOption('Breakfast');
-      assert.equal(await page.locator('.recipe').count(),6);
+      assert.match(await page.locator('#results-count').innerText(),/12 of 31/);
       await search.fill('blueberry');
       assert.equal(await page.locator('.recipe').count(),1);
       await page.getByText('Ingredients & directions · serves 6').click();
@@ -90,6 +107,9 @@ const server=createServer((req,res)=>{
       await page.locator('#ai-recipe').fill(JSON.stringify(imported));
       await page.locator('#import-recipe').click();
       assert.equal(await page.getByLabel('Kid version (optional)').inputValue(),kidNote);
+      await page.goto(new URL('?show=new#recipes',url).href);
+      assert.equal(await filter.inputValue(),'New recipes');
+      assert.match(await page.locator('#results-count').innerText(),/12 of 100/);
       assert.deepEqual(errors,[]);
       await page.close();
     }
